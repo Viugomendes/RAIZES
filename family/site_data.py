@@ -12,22 +12,26 @@ It is a JavaScript file (not JSON) so that it also works when the exported
 site is opened straight from the disk, where browsers refuse to "fetch" files.
 """
 import datetime
+import html
 import json
 import re
 from pathlib import Path
 
 from django.conf import settings
 from django.utils import timezone
+from django.utils.html import strip_tags
 
 from access.config import central_person_identifier
 
 from .dates import PartialDate
 from .graph import load_family_graph
 from .images import AVATAR, LARGE, THUMB, variant_url
+from .markup import LinkTargets, render_text
 from .models import TEXT_SECTIONS, Person, Photo, Place, Recipe, Union
 
 NEWS_DAYS = 30  # "new on the site" shows what was first published in these days
 _QUOTE_LINE = re.compile(r"^\s*>\s?(.*)$")
+_LIST_NUMBER = re.compile(r"^\s*(\d+)\.")
 
 
 def _date(value: PartialDate | None) -> list[int] | None:
@@ -44,8 +48,15 @@ def _url(name: str, width: int) -> str:
     return variant_url(name, width).lstrip("/")
 
 
-def _phrases(person: Person) -> list[str]:
-    """Quotes ("> ...") written in the texts of a person."""
+def _plain_text(text: str, targets: LinkTargets, video_id: str | None) -> str:
+    """The text as it reads on the page, without marks: links keep their words."""
+    # "1962. ..." would become the first item of a list and lose its number.
+    text = _LIST_NUMBER.sub(r"\1\\.", text)
+    return " ".join(html.unescape(strip_tags(render_text(text, targets, video_id).html)).split())
+
+
+def _phrases(person: Person, targets: LinkTargets) -> list[str]:
+    """Quotes ("> ...") written in the texts of a person, as plain text."""
     found = []
     for key, _title in TEXT_SECTIONS:
         if key in settings.RAIZES_HIDDEN_SECTIONS:
@@ -56,7 +67,7 @@ def _phrases(person: Person) -> list[str]:
             if match:
                 lines.append(match[1].strip())
             elif lines:
-                text = " ".join(part for part in lines if part)
+                text = _plain_text(" ".join(lines), targets, person.youtube_id)
                 if text:
                     found.append(text)
                 lines = []
@@ -185,6 +196,16 @@ def build_site_data(today: datetime.date | None = None, served: bool = False) ->
             }
         )
 
+    places = {
+        place.slug: {"name": place.name, "lat": place.latitude, "lon": place.longitude}
+        for place in Place.objects.all()
+    }
+
+    targets = LinkTargets(
+        people={identifier: person.full_name for identifier, person in people.items()},
+        places={slug: place["name"] for slug, place in places.items()},
+        recipes={recipe["slug"]: recipe["title"] for recipe in recipes},
+    )
     people_data = []
     phrases = []
     for identifier in graph.people:  # ordered by birth, like the kinship rules
@@ -217,7 +238,7 @@ def build_site_data(today: datetime.date | None = None, served: bool = False) ->
                 "recipes": recipe_counts.get(identifier, 0),
             }
         )
-        phrases += [{"text": text, "person": identifier} for text in _phrases(person)]
+        phrases += [{"text": text, "person": identifier} for text in _phrases(person, targets)]
 
     stored_unions = {union.pk: union for union in Union.objects.all()}
     unions = []
@@ -234,11 +255,6 @@ def build_site_data(today: datetime.date | None = None, served: bool = False) ->
                 "children": [list(child) for child in record.children],
             }
         )
-
-    places = {
-        place.slug: {"name": place.name, "lat": place.latitude, "lon": place.longitude}
-        for place in Place.objects.all()
-    }
 
     dates = _served_dates() if served else _published_dates(today)
     oldest = (today - datetime.timedelta(days=NEWS_DAYS)).isoformat()
