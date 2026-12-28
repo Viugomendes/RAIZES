@@ -6,8 +6,11 @@
 # Backups hold the private data and .env.
 /backups/
 
-# The exported site (it contains whatever data was exported).
+# The exported site (it contains whatever data was exported), and the two folders
+# an export uses while it runs.
 /dist/
+/dist.raizes-new/
+/dist.raizes-old/
 
 # Secrets and local configuration.
 .env

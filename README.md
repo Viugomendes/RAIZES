@@ -202,7 +202,9 @@ Press `Ctrl+C` in the terminal to stop the server.
 
 After `export_site`, double-click `dist/index.html`: the site works straight
 from the disk. If some text links to a person who does not exist, the export
-stops and lists what needs fixing.
+stops and lists what needs fixing. The new site is written in a folder beside
+`dist/` (`dist.raizes-new/`) and takes its place only when it is complete: if
+an export fails, the previous site stays as it was.
 
 Opened from the disk, the map images may not show (OpenStreetMap refuses
 requests that do not come from a website address). With `servir` and on a

@@ -1,9 +1,11 @@
 """The static export: the whole site as files that open without Django."""
+import itertools
 import json
 import re
 import tempfile
 from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 from django.conf import settings
 from django.core.management import call_command
@@ -11,7 +13,7 @@ from django.core.management.base import CommandError
 from django.test import override_settings
 from django.utils import translation
 
-from family.export import ExportError, export_site, find_dead_links
+from family.export import MARKER, ExportError, export_site, find_dead_links
 from family.models import Clip, Person, Photo, Recipe
 
 from .test_demo import DemoFamilyTestCase
@@ -267,6 +269,106 @@ class ExportSafetyTests(ExportTestCase):
 
         self.assertTrue(dead)
         self.assertTrue(all("bento-carvalho-1993" in problem for problem in dead))
+
+
+class ExportSwapTests(ExportTestCase):
+    """The new site takes the place of the previous one only when it is complete."""
+
+    def setUp(self):
+        super().setUp()
+        # One small page, different each time: rendering the whole site is slow.
+        exports = itertools.count()
+
+        def write_one_page(folder):
+            (folder / "pt-br").mkdir()
+            (folder / "pt-br" / "index.html").write_text(f"export {next(exports)}")
+            return 1
+
+        patched = mock.patch("family.export._render_pages", side_effect=write_one_page)
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def snapshot(self):
+        """Every file beside and inside the output folder, with its contents."""
+        parent = self.output.parent
+        return {
+            path.relative_to(parent).as_posix(): path.read_bytes()
+            for path in parent.rglob("*")
+            if path.is_file()
+        }
+
+    def test_a_failure_while_writing_leaves_the_previous_export_untouched(self):
+        export_site(self.output)
+        before = self.snapshot()
+
+        for step in ("_write_media", "_make_links_relative"):
+            for error in (ExportError("broken"), OSError("disk full"), KeyboardInterrupt()):
+                with (
+                    self.subTest(step=step, error=error),
+                    mock.patch(f"family.export.{step}", side_effect=error),
+                    self.assertRaises(type(error)),
+                ):
+                    export_site(self.output)
+                self.assertEqual(self.snapshot(), before)
+
+    def test_a_swap_that_fails_puts_the_previous_export_back(self):
+        export_site(self.output)
+        before = self.snapshot()
+
+        for step in (1, 2):  # the old site out, the new one in
+            calls = []
+
+            def fail_once(source, target):
+                calls.append(target)
+                if len(calls) == step:
+                    raise PermissionError("in use")
+                source.rename(target)
+
+            with (
+                self.subTest(step=step),
+                override_settings(RAIZES_EXPORT_DIR=self.output),
+                mock.patch("config.files.rename", side_effect=fail_once),
+                mock.patch("family.export.update_history") as history,
+                self.assertRaisesRegex(ExportError, "in use"),
+            ):
+                export_site()
+            self.assertEqual(self.snapshot(), before)
+            history.assert_not_called()
+
+    def test_a_run_cut_off_during_the_swap_is_repaired_by_the_next_one(self):
+        export_site(self.output)
+        before = self.snapshot()
+        # The power went out with the old site moved and the new one not yet in place.
+        self.output.rename(self.output.with_name("dist.raizes-old"))
+        half_done = self.output.with_name("dist.raizes-new")
+        half_done.mkdir()
+        (half_done / MARKER).write_text("")
+        (half_done / "half.html").write_text("half")
+
+        # Even when the next export fails, the old site is back.
+        with mock.patch("family.export._write_media", side_effect=ExportError("broken")):
+            with self.assertRaises(ExportError):
+                export_site(self.output)
+        self.assertEqual(self.snapshot(), before)
+
+        export_site(self.output)
+        self.assertEqual([path.name for path in self.output.parent.iterdir()], ["dist"])
+        self.assertFalse((self.output / "half.html").exists())
+
+    def test_a_folder_of_the_user_beside_the_export_is_never_erased(self):
+        for name in ("dist.raizes-new", "dist.raizes-old"):
+            with self.subTest(name=name):
+                folder = self.output.with_name(name)
+                folder.mkdir()
+                (folder / "family-photos.txt").write_text("precious")
+
+                with self.assertRaisesRegex(ExportError, name):
+                    export_site(self.output)
+
+                self.assertEqual((folder / "family-photos.txt").read_text(), "precious")
+                self.assertFalse(self.output.exists())
+                (folder / "family-photos.txt").unlink()
+                folder.rmdir()
 
 
 class ExportCommandTests(ExportTestCase):
