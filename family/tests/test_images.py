@@ -14,10 +14,13 @@ from family.images import (
     LARGE,
     THUMB,
     VariantError,
+    make_clean_copy,
     make_variant,
     variant_url,
 )
 from family.models import Clip, Person, Photo, Recipe
+
+from . import media_samples
 
 
 def save_image(path: Path, size=(3000, 2000), exif_gps=False, orientation=None) -> None:
@@ -183,6 +186,33 @@ class SameCopyAtTheSameTimeTests(VariantTestCase):
         self.assertEqual(self.files_in_the_cache(), [])
 
 
+class MakeCleanCopyTests(VariantTestCase):
+    def setUp(self):
+        super().setUp()
+        self.original = self.media / "clips" / "a.mp3"
+        self.original.parent.mkdir(parents=True)
+        self.original.write_bytes(media_samples.mp3())
+
+    def test_the_copy_is_clean_and_the_original_is_untouched(self):
+        copy = make_clean_copy("clips/a.mp3")
+
+        self.assertEqual(copy.read_bytes(), media_samples.mp3_sound())
+        self.assertEqual(self.original.read_bytes(), media_samples.mp3())
+
+    def test_the_copy_is_made_only_once(self):
+        copy = make_clean_copy("clips/a.mp3")
+
+        with mock.patch("family.images.clean_recording", side_effect=AssertionError):
+            self.assertEqual(make_clean_copy("clips/a.mp3"), copy)
+
+    def test_a_damaged_or_missing_recording_is_refused(self):
+        self.original.write_bytes(b"not a song")
+
+        for name in ("clips/a.mp3", "clips/none.mp3", "../a.mp3"):
+            with self.subTest(name=name), self.assertRaises(VariantError):
+                make_clean_copy(name)
+
+
 class VariantUrlTests(SimpleTestCase):
     def test_address_of_a_copy(self):
         self.assertEqual(variant_url("photos/big.png", THUMB), f"/media/v/{THUMB}/photos/big.png.jpg")
@@ -248,14 +278,25 @@ class ClipViewTests(VariantTestCase, TestCase):
         save_image(self.media / "people" / "lia.png", exif_gps=True)
         clip = self.media / "clips" / "conversa.mp3"
         clip.parent.mkdir(parents=True, exist_ok=True)
-        clip.write_bytes(b"ID3 not really a song")
+        clip.write_bytes(media_samples.mp3())
         Clip.objects.create(file="clips/conversa.mp3")
 
     def test_a_clip_is_served(self):
         response = self.client.get("/media/clips/conversa.mp3")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(b"".join(response.streaming_content), b"ID3 not really a song")
+        self.assertEqual(response["Content-Type"], "audio/mpeg")
+        # Without its labels (title, place, phone model): see test_recordings.py.
+        self.assertEqual(b"".join(response.streaming_content), media_samples.mp3_sound())
+
+    def test_a_clip_that_cannot_be_cleaned_is_not_served_and_the_owner_is_told(self):
+        (self.media / "clips" / "conversa.mp3").write_bytes(b"not a song")
+
+        with self.assertLogs("family.views", "ERROR") as logs:
+            response = self.client.get("/media/clips/conversa.mp3")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("clips/conversa.mp3", logs.output[0])
 
     def test_other_files_of_the_media_folder_are_never_served(self):
         for path in (

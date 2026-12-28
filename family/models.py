@@ -19,6 +19,7 @@ from django.utils.translation import gettext_lazy as _
 from .dates import PartialDate
 from .fields import PartialDateField, parse_stored_date
 from .identifiers import MAX_LENGTH, is_valid_identifier, suggest_identifier
+from .recordings import RecordingError, clean_recording
 from .youtube import extract_video_id
 
 # The free texts of a person's page: (field name, title of the section).
@@ -574,8 +575,8 @@ class Photo(models.Model):
         _("file"),
         upload_to="photos/",
         help_text=_(
-            "The original stays on this computer. The site only receives smaller "
-            "copies, without the hidden data of the file (camera, GPS)."
+            "The family only sees smaller copies, without the hidden data of the "
+            "file (camera, GPS). The original is kept whole and is never published."
         ),
     )
     date = PartialDateField(
@@ -614,10 +615,19 @@ class Photo(models.Model):
         return parse_stored_date(self.date)
 
 
-# Clips are copied to the site as they are, so they must be small.
+# Clips are never made smaller for the site, so they must be small already.
 CLIP_MAX_BYTES = 25 * 1024 * 1024  # the limit of one file on Cloudflare Pages
 AUDIO_EXTENSIONS = ("mp3", "m4a", "ogg", "oga", "wav")
 VIDEO_EXTENSIONS = ("mp4", "webm")
+CLIP_TYPES = {
+    "mp3": "audio/mpeg",
+    "m4a": "audio/mp4",
+    "ogg": "audio/ogg",
+    "oga": "audio/ogg",
+    "wav": "audio/wav",
+    "mp4": "video/mp4",
+    "webm": "video/webm",
+}
 
 
 def validate_clip_size(file) -> None:
@@ -631,6 +641,30 @@ def validate_clip_size(file) -> None:
         )
 
 
+def validate_clip_is_clean(file) -> None:
+    """Refuse a new recording whose hidden data cannot be removed for the site."""
+    extension = file.name.rpartition(".")[2].lower()
+    # Only a new file: the ones already saved are checked in the panel's list and
+    # when the site is exported. The other problems have their own messages.
+    if file._committed or extension not in CLIP_TYPES or file.size > CLIP_MAX_BYTES:
+        return
+    file.open()
+    try:
+        clean_recording(file.read(), extension)
+    except RecordingError:
+        raise ValidationError(
+            _(
+                "The hidden data of this recording (GPS, phone model) cannot be removed: "
+                "the file is damaged, is not really a .%(extension)s file or is of an "
+                "unknown kind. Convert it to mp3 or mp4 and try again."
+            ),
+            code="clip_not_clean",
+            params={"extension": extension},
+        ) from None
+    finally:
+        file.seek(0)
+
+
 class Clip(models.Model):
     """A short audio or video recording, shown inside the site."""
 
@@ -640,12 +674,12 @@ class Clip(models.Model):
         validators=[
             FileExtensionValidator(AUDIO_EXTENSIONS + VIDEO_EXTENSIONS),
             validate_clip_size,
+            validate_clip_is_clean,
         ],
         help_text=_(
             "Audio (mp3, m4a, ogg, wav) or short video (mp4, webm), up to 25 MB. "
-            "Long interviews go on YouTube. The file goes to the site as it is: "
-            "phone videos may carry hidden data (GPS, phone model), so prefer "
-            "audio or a video already cleaned."
+            "Long interviews go on YouTube. The site receives a copy without the "
+            "hidden data of the file (GPS, phone model); the original is kept whole."
         ),
     )
     caption = models.CharField(_("caption"), max_length=300, blank=True)

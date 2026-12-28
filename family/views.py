@@ -1,4 +1,5 @@
 """The pages: each function gathers the data and fills a template."""
+import logging
 from pathlib import Path
 
 from django.conf import settings
@@ -7,13 +8,15 @@ from django.shortcuts import get_object_or_404, render
 
 from access.middleware import is_exporting
 
-from .images import VariantError, is_known_image, make_variant, parse_variant_path
+from .images import VariantError, is_known_image, make_clean_copy, make_variant, parse_variant_path
 from .markup import LinkTargets, render_text
-from .models import Clip, Person, Photo, Recipe
+from .models import CLIP_TYPES, Clip, Person, Photo, Recipe
 from .person_page import build_person_page
 from .site_data import site_data_script
 from .strings import map_strings, mural_strings, search_strings, tree_strings
 from .tree_page import build_tree_page
+
+logger = logging.getLogger(__name__)
 
 
 def home(request):
@@ -90,7 +93,8 @@ def media_variant(request, path):
 
 
 def media_clip(request, path):
-    """A clip as it is: only a file of the clips folder that the database knows.
+    """A clip without its hidden data: only a file of the clips folder that the
+    database knows.
 
     Never django.views.static.serve: it would turn "clips/../people/x.png" into
     the original photo, with its hidden data.
@@ -103,4 +107,10 @@ def media_clip(request, path):
     file = (media_root / path).resolve()
     if (media_root / "clips").resolve() not in file.parents or not file.is_file():
         raise Http404
-    return FileResponse(open(file, "rb"))
+    try:
+        copy = make_clean_copy(path)
+    except VariantError as error:
+        # The visitor sees nothing; the owner sees it here and in the panel.
+        logger.error("Recording not served: %s", error)
+        raise Http404 from None
+    return FileResponse(open(copy, "rb"), content_type=CLIP_TYPES.get(copy.suffix[1:]))

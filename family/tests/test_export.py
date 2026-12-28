@@ -16,6 +16,7 @@ from django.utils import translation
 from family.export import MARKER, ExportError, export_site, find_dead_links
 from family.models import Clip, Person, Photo, Recipe
 
+from . import media_samples
 from .test_demo import DemoFamilyTestCase
 
 
@@ -186,12 +187,38 @@ class ExportedMediaTests(ExportTestCase):
         self.assertTrue(all(name.startswith(("v/", "clips/")) for name in names))
         self.assertEqual(find_dead_links(self.output), [])
 
-    def test_recordings_are_copied_as_they_are(self):
+    def test_recordings_without_hidden_data_are_copied_as_they_are(self):
         export_site(self.output)
 
         clip = Clip.objects.get()
         copied = self.output / "media" / clip.file.name
         self.assertEqual(copied.read_bytes(), (Path(settings.MEDIA_ROOT) / clip.file.name).read_bytes())
+
+    def use_recording(self, content):
+        original = Path(settings.MEDIA_ROOT) / Clip.objects.get().file.name
+        # The files are shared by the tests of this class: put it back afterwards.
+        self.addCleanup(original.write_bytes, original.read_bytes())
+        original.write_bytes(content)
+        return original
+
+    def test_the_hidden_data_of_a_recording_is_not_exported(self):
+        original = self.use_recording(media_samples.wav())
+
+        export_site(self.output)
+
+        exported = (self.output / "media" / "clips" / original.name).read_bytes()
+        self.assertEqual(exported, media_samples.wav_sound())
+        self.assertEqual(original.read_bytes(), media_samples.wav())
+
+    def test_a_recording_that_cannot_be_cleaned_stops_the_export(self):
+        original = self.use_recording(b"not a recording")
+
+        with self.assertRaises(ExportError) as caught:
+            export_site(self.output)
+
+        self.assertEqual(len(caught.exception.problems), 1)
+        self.assertIn(original.name, caught.exception.problems[0])
+        self.assertFalse((self.output / "media" / "clips" / original.name).exists())
 
     def test_missing_original_stops_the_export_with_a_clear_message(self):
         photo = Photo.objects.first()

@@ -1,7 +1,8 @@
-"""Smaller copies of the photos, the only ones that reach the site.
+"""Clean copies of the photos and recordings, the only ones that reach the site.
 
-The original files stay in the media folder on the owner's computer. The
-site uses JPEG copies of a few fixed widths, made with Pillow:
+The original files stay in the media folder. Recordings are copied without
+their hidden data (see recordings.py). For the photos, the site uses JPEG
+copies of a few fixed widths, made with Pillow:
 
 - turned upright when the camera stored the photo sideways;
 - without the hidden data of the file (camera model, date, GPS position);
@@ -20,6 +21,8 @@ from django.conf import settings
 from django.db.models import FileField, ImageField
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from .recordings import RecordingError, clean_recording
+
 TREE = 128  # round photo inside the circles of the tree
 AVATAR = 320  # main photo of a person
 THUMB = 480  # gallery thumbnails, search results
@@ -29,6 +32,7 @@ WIDTHS = (TREE, AVATAR, THUMB, LARGE)
 URL_PREFIX = "v"  # /media/v/<width>/<original name>.jpg
 QUALITY = 82
 CACHE_VERSION = 2  # 2: JPEG comments are removed too
+RECORDING_VERSION = 1
 
 
 class VariantError(Exception):
@@ -72,6 +76,15 @@ def _original(name: str) -> Path:
     return path
 
 
+def _key(version: int, name: str, original: Path) -> str:
+    """The name of a copy. It changes when the original changes, so a stale copy
+    is never used, and with the version, when the way copies are made changes."""
+    stat = original.stat()
+    return hashlib.sha256(
+        f"{version}|{name}|{stat.st_size}|{stat.st_mtime_ns}".encode()
+    ).hexdigest()[:20]
+
+
 def _put_in_cache(cached: Path, write) -> None:
     """Write a copy with `write(temporary_path)` and give it its final name.
 
@@ -99,14 +112,7 @@ def make_variant(name: str, width: int) -> Path:
     if width not in WIDTHS:
         raise VariantError(f"unknown width: {width}")
     original = _original(name)
-    stat = original.stat()
-    # The key changes when the original changes, so a stale copy is never used.
-    # CACHE_VERSION changes when the way copies are made changes, so old
-    # copies are made again.
-    key = hashlib.sha256(
-        f"{CACHE_VERSION}|{name}|{stat.st_size}|{stat.st_mtime_ns}".encode()
-    ).hexdigest()[:20]
-    cached = Path(settings.RAIZES_CACHE_DIR) / f"{width}" / f"{key}.jpg"
+    cached = Path(settings.RAIZES_CACHE_DIR) / f"{width}" / f"{_key(CACHE_VERSION, name, original)}.jpg"
     if cached.is_file():
         return cached
 
@@ -133,6 +139,22 @@ def make_variant(name: str, width: int) -> Path:
             )
     except (UnidentifiedImageError, OSError) as error:
         raise VariantError(f"not an image: {name!r}") from error
+    return cached
+
+
+def make_clean_copy(name: str) -> Path:
+    """Make (or reuse) the copy of a recording without its hidden data."""
+    original = _original(name)
+    extension = original.suffix.lower()
+    key = _key(RECORDING_VERSION, name, original)
+    cached = Path(settings.RAIZES_CACHE_DIR) / "clips" / f"{key}{extension}"
+    if cached.is_file():
+        return cached
+    try:
+        content = clean_recording(original.read_bytes(), extension[1:])
+        _put_in_cache(cached, lambda temporary: temporary.write_bytes(content))
+    except (RecordingError, OSError) as error:
+        raise VariantError(f"the recording cannot be cleaned: {name!r}") from error
     return cached
 
 

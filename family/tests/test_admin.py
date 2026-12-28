@@ -1,11 +1,18 @@
 """The admin panel: where the owner fills in the family, on their own computer."""
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 
 from family.models import ChildLink, Clip, Person, Photo, Place, Recipe, Union
 
+from . import media_samples
+from .base import IsolatedFilesMixin
 from .test_models import make_person, make_union
 
 PERSON_FORM = {
@@ -397,3 +404,39 @@ class AdminSiteTests(AdminTestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertIn("/painel/login/", response["Location"])
+
+
+class ClipAdminTests(IsolatedFilesMixin, AdminTestCase):
+    def upload(self, name, content):
+        return self.client.post(
+            reverse("admin:family_clip_add"), {"file": SimpleUploadedFile(name, content), "caption": "Conversa"}
+        )
+
+    def test_a_good_recording_is_accepted_and_kept_whole(self):
+        for name, make in (("a.mp3", media_samples.mp3), ("b.MP4", media_samples.mp4), ("c.webm", media_samples.webm)):
+            with self.subTest(name=name):
+                response = self.upload(name, make())
+
+                self.assertEqual(response.status_code, 302)
+                clip = Clip.objects.latest("id")
+                self.assertEqual((Path(settings.MEDIA_ROOT) / clip.file.name).read_bytes(), make())
+
+    def test_a_recording_that_cannot_be_cleaned_is_refused(self):
+        for name, content in (("a.mp3", b"not a song"), ("a.mp4", media_samples.webm()), ("a.exe", b"x")):
+            with self.subTest(name=name):
+                response = self.upload(name, content)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(len(response.context["errors"]), 1)
+                self.assertFalse(Clip.objects.exists())
+
+    def test_an_old_recording_that_cannot_be_cleaned_is_pointed_out_in_the_list(self):
+        self.upload("a.mp3", media_samples.mp3())
+        clip = Clip.objects.get()
+        address = reverse("admin:family_clip_changelist")
+        self.assertEqual(list(self.client.get(address, follow=True).context["messages"])[1:], [])
+
+        (Path(settings.MEDIA_ROOT) / clip.file.name).write_bytes(b"not a song")
+
+        (message,) = self.client.get(address).context["messages"]
+        self.assertIn("Conversa", str(message))

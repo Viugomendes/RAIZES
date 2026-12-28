@@ -23,6 +23,7 @@ from access.models import SiteSettings, ViewerDevice
 from access.tests import clear_caches
 from family.export import export_site
 from family.models import Clip, Photo
+from family.tests import media_samples
 from family.tests.base import DemoFamilyTestCase
 from family.tests.test_images import save_image
 
@@ -249,7 +250,7 @@ class GateTests(TestCase):
         Photo.objects.create(image="photos/avo.jpg")
         clip = media / "clips" / "conversa.mp3"
         clip.parent.mkdir(parents=True)
-        clip.write_bytes(b"ID3 not really a song")
+        clip.write_bytes(media_samples.mp3())
         Clip.objects.create(file="clips/conversa.mp3")
         self.enter()
 

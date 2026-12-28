@@ -15,6 +15,7 @@ from django.utils.translation import gettext_lazy as _
 from access.admin_site import site
 
 from .datecheck import person_date_warnings, union_date_warnings
+from .images import VariantError, make_clean_copy
 from .markup import LinkTargets
 from .models import TEXT_SECTIONS, ChildLink, Clip, Person, Photo, Place, Recipe, Union
 from .textcheck import person_problems, texts_mentioning, union_problems
@@ -183,6 +184,23 @@ class ClipAdmin(admin.ModelAdmin):
     search_fields = ("caption", "people__given_name", "people__surname")
     autocomplete_fields = ("people",)
     fields = ("file", "caption", "date", "people")
+
+    def changelist_view(self, request, extra_context=None):
+        # Recordings from before the check at upload, or damaged on the disk.
+        for clip in Clip.objects.all() if request.method == "GET" else ():
+            try:
+                make_clean_copy(clip.file.name)
+            except VariantError:
+                messages.warning(
+                    request,
+                    _(
+                        "The recording “%(clip)s” is not shown on the site: the file is "
+                        "missing, or its hidden data (GPS, phone model) cannot be removed. "
+                        "Convert it to mp3 or mp4 and upload it again."
+                    )
+                    % {"clip": clip},
+                )
+        return super().changelist_view(request, extra_context)
 
 
 @admin.register(Recipe, site=site)

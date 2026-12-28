@@ -29,7 +29,7 @@ from access.middleware import exporting
 from config.files import rename, swap
 
 from .models import Clip
-from .images import URL_PREFIX, VariantError, make_variant, media_fields, parse_variant_path
+from .images import URL_PREFIX, VariantError, make_clean_copy, make_variant, media_fields, parse_variant_path
 from .site_data import update_history
 from .textcheck import all_text_problems
 
@@ -275,8 +275,8 @@ def _write_media(output_dir: Path) -> None:
 
     Photos are never copied: each address of a smaller copy found in the
     pages ("/media/v/480/photos/x.png.jpg") is made from the original. Clips
-    are copied as they are. Originals, unused photos and everything else in
-    the media folder stay on the owner's computer.
+    are copied without their hidden data. Originals, unused photos and
+    everything else in the media folder are not published.
     """
     media_dir = output_dir / settings.MEDIA_URL.strip("/")
     media_root = Path(settings.MEDIA_ROOT).resolve()
@@ -315,6 +315,13 @@ def _write_media(output_dir: Path) -> None:
             source = (media_root / relative).resolve()
             if path not in known_clips or media_root / "clips" not in source.parents or not source.is_file():
                 problems.append(_("Missing file: %(file)s") % {"file": path})
+                continue
+            try:
+                source = make_clean_copy(path)
+            except VariantError:
+                problems.append(
+                    _("Recording whose hidden data cannot be removed: %(file)s") % {"file": path}
+                )
                 continue
         # The folder is created only after the address was checked.
         destination.parent.mkdir(parents=True, exist_ok=True)
