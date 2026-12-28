@@ -22,6 +22,18 @@ from .test_models import make_person, make_union
 from .test_site import without_lazy_scripts
 
 
+def contrast(one: str, other: str) -> float:
+    """How well two colours are told apart, as in WCAG (1 to 21)."""
+
+    def luminance(colour):
+        channels = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        red, green, blue = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+    low, high = sorted((luminance(one), luminance(other)))
+    return (high + 0.05) / (low + 0.05)
+
+
 def lightness(colour: str) -> float:
     red, green, blue = (int(colour[i : i + 2], 16) for i in (1, 3, 5))
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
@@ -47,6 +59,24 @@ class NodeStyleTests(SimpleTestCase):
         near, far = self.style(distance=1).fill, self.style(distance=5).fill
 
         self.assertGreater(lightness(far), lightness(near))
+
+    def test_everybody_stands_out_from_the_background_in_both_themes(self):
+        # The page, the stripes behind the generations and the box of the legend.
+        css = (settings.BASE_DIR / "static" / "css" / "site.css").read_text(encoding="utf-8")
+        backgrounds = set(re.findall(r"--(?:tree-bg|tree-band|surface): (#[0-9a-f]{6});", css))
+
+        self.assertEqual(len(backgrounds), 5)  # white twice in the light theme
+        for distance in range(5):
+            for deceased in (False, True):
+                for background in backgrounds:
+                    with self.subTest(distance=distance, deceased=deceased, background=background):
+                        self.assertGreaterEqual(contrast(self.style(distance, deceased).stroke, background), 3)
+
+    def test_each_step_away_is_paler_and_the_furthest_clearly_so(self):
+        shades = [lightness(self.style(distance=d).fill) for d in range(5)]
+
+        self.assertEqual(shades, sorted(set(shades)))
+        self.assertGreater(contrast(self.style(distance=0).fill, self.style(distance=4).fill), 1.4)
 
     def test_person_not_linked_to_the_centre_is_the_smallest(self):
         self.assertEqual(self.style(distance=None).radius, self.style(distance=9).radius)
@@ -216,6 +246,15 @@ class TreePageTests(DemoFamilyTestCase):
         ):
             with self.subTest(text=text):
                 self.assertIn(text, legend)
+
+    def test_legend_of_the_distance_is_equal_to_the_drawing(self):
+        item = re.search(r"<li>((?:(?!<li>).)*)Mais longe", self.html, re.DOTALL).group(1)
+        circles = re.findall(r'r="([\d.]+)" fill="([^"]+)"', item)
+
+        self.assertEqual(
+            circles,
+            [(f"{RADII[step] / 4:g}", _mix_with_white(PERSON_COLOR, FADES[step])) for step in (0, 2, 4)],
+        )
 
     def test_legend_is_translated(self):
         html = self.client.get("/es/tree/").content.decode()
