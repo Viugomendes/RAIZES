@@ -27,3 +27,5 @@ npm run render    # generar el MP4
 - La música es una pieza original (`herramientas/musica.py`), con los
   instrumentos de FluidR3 GM (licencia MIT).
 - Tipografías: Gelasio e Inter (licencia SIL OFL).
+
+El vídeo vertical para móvil, con voz y subtítulos, está en [`vertical/`](vertical/).

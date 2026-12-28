@@ -1,0 +1,21 @@
+<svg class="hero-tree" viewBox="0 0 420 380" aria-hidden="true" focusable="false">
+  <defs><clipPath id="leaf" clipPathUnits="objectBoundingBox"><circle cx="0.5" cy="0.5" r="0.5"></circle></clipPath></defs>
+  <g class="hero-crown">
+    <circle cx="210" cy="120" r="104"></circle><circle cx="118" cy="146" r="82"></circle><circle cx="302" cy="146" r="82"></circle>
+    <circle cx="66" cy="204" r="52"></circle><circle cx="354" cy="204" r="52"></circle>
+  </g>
+  <g class="hero-wood">
+    <path class="trunk" d="M196 306c4-40 4-74 2-108h24c-2 34-2 68 2 108z"></path>
+    <path d="M210 236c-6-50-60-48-86-78M210 236c6-50 60-48 86-78M206 262c-18-34-86-24-130-48M214 262c18-34 86-24 130-48M210 200v-60M204 206c-8-44-34-72-48-118M216 206c8-44 34-72 48-120"></path>
+  </g>
+  <path class="hero-ground" d="M40 306h340"></path>
+  <g class="hero-roots"><path d="M200 306c-8 28-46 22-78 44M206 306c-4 28-22 34-34 60M214 306c4 28 22 34 34 60M220 306c8 28 46 22 78 44M210 306v62M160 328c-22 4-46 2-70 12M260 328c22 4 46 2 70 12"></path></g>
+  <circle class="hero-leaf" cx="210" cy="118" r="44"></circle><image href="/media/v/320/people/lia-carvalho-1996.png.jpg" x="166" y="74" width="88" height="88" preserveAspectRatio="xMidYMid slice" clip-path="url(#leaf)"></image>
+  <circle class="hero-leaf" cx="118" cy="142" r="34"></circle><image href="/media/v/320/people/vicente-carvalho-1910.png.jpg" x="84" y="108" width="68" height="68" preserveAspectRatio="xMidYMid slice" clip-path="url(#leaf)"></image>
+  <circle class="hero-leaf" cx="302" cy="142" r="34"></circle><image href="/media/v/320/people/dalva-oliveira-1944.png.jpg" x="268" y="108" width="68" height="68" preserveAspectRatio="xMidYMid slice" clip-path="url(#leaf)"></image>
+  <circle class="hero-leaf" cx="150" cy="62" r="30"></circle><image href="/media/v/320/people/rui-pinheiro-1965.png.jpg" x="120" y="32" width="60" height="60" preserveAspectRatio="xMidYMid slice" clip-path="url(#leaf)"></image>
+  <circle class="hero-leaf" cx="270" cy="60" r="30"></circle><image href="/media/v/320/people/vitor-figueira-1975.png.jpg" x="240" y="30" width="60" height="60" preserveAspectRatio="xMidYMid slice" clip-path="url(#leaf)"></image>
+  <circle class="hero-leaf" cx="64" cy="206" r="27"></circle><image href="/media/v/320/people/iris-salgueiro-1994.png.jpg" x="37" y="179" width="54" height="54" preserveAspectRatio="xMidYMid slice" clip-path="url(#leaf)"></image>
+  <circle class="hero-leaf" cx="356" cy="206" r="27"></circle><image href="/media/v/320/people/theo-carvalho-2021.png.jpg" x="329" y="179" width="54" height="54" preserveAspectRatio="xMidYMid slice" clip-path="url(#leaf)"></image>
+  
+</svg>

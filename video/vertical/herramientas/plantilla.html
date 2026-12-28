@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<title>Raízes: vídeo vertical</title>
+<script src="assets/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Fraunces";src:url("assets/fonts/fraunces-latin-wght-normal.woff2") format("woff2");font-weight:100 900}
+@font-face{font-family:"Inter";src:url("assets/fonts/inter-latin-400-normal.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"Inter";src:url("assets/fonts/inter-latin-600-normal.woff2") format("woff2");font-weight:600}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#33291f}
+#main{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"Fraunces",serif;color:#2a2622}
+.capa{position:absolute;inset:0;overflow:hidden}
+/* Árbol */
+#arbol-capa{background:#fff}
+#cam{position:absolute;left:0;top:0;width:1973px;height:1374px;transform-origin:0 0}
+#arbol{display:block;overflow:visible}
+#arbol .bands rect{fill:#f7f3eb}
+#arbol .child-line{fill:none;stroke:#8f867c;stroke-width:1.8}
+#arbol .child-line.adoptive{stroke-dasharray:9 4 2 4}
+#arbol .child-line.foster{stroke-dasharray:.1 4.5;stroke-linecap:round;stroke-width:2}
+#arbol .union-line{fill:none;stroke:#4d463f;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+#arbol .union-line.ended{stroke-dasharray:7 8;stroke-width:3}
+#arbol .union-line.dating{stroke-dasharray:.1 7.5}
+#arbol .union-line.lone{stroke-width:2}
+#arbol .union-node{fill:#fff;stroke:#4d463f;stroke-width:1.6}
+#arbol .ring,#arbol .deceased .dot{fill:#fff}
+#arbol .hueco{fill:#fff;stroke:#b9b0a3;stroke-width:1.6;stroke-dasharray:4 4}
+#arbol text{fill:#2a2622;font-family:"Inter",sans-serif;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}
+#cifra{position:absolute;left:0;top:190px;width:1080px;text-align:center;opacity:0}
+#cifra b{font-size:190px;line-height:1;font-weight:640;color:#3f5a36;font-variant-numeric:lining-nums tabular-nums}
+#cifra span{display:block;font-size:60px;font-weight:500}
+/* Página de Dalva */
+#pagina{background:#faf7f1;clip-path:circle(0px at 540px 700px)}
+#pagina-img{position:absolute;left:0;top:130px;width:1080px}
+#velo{position:absolute;inset:0;background:#2a2622;opacity:0}
+.ficha{position:absolute;border-radius:38px;overflow:hidden;background:#fff;box-shadow:0 30px 70px rgba(30,20,10,.42);opacity:0}
+.ficha img{display:block;width:100%}
+#f-fotos{left:90px;top:170px;width:900px}
+#f-amor{left:50px;top:420px;width:980px}
+#f-gustos{left:40px;top:520px;width:1000px}
+.marca{position:absolute;height:64px;background:#ffd65c;mix-blend-mode:multiply;border-radius:8px;transform-origin:0 50%;transform:scaleX(0)}
+/* Puerta */
+#puerta{background:#3f5a36;visibility:hidden}
+#tel{position:absolute;left:120px;top:-535px;width:840px;height:1819px;border-radius:84px;box-shadow:0 0 0 16px #1d1916,0 50px 90px rgba(0,0,0,.35);overflow:hidden;background:#faf7f1}
+#tel img{position:absolute;left:0;top:0;width:840px}
+#escrita{clip-path:inset(1290px 722px 435px 100px)}
+#llena{position:absolute;inset:0;background:#3f5a36;clip-path:circle(0px at 540px 1066px)}
+/* Foto */
+#foto{background:radial-gradient(circle at 50% 42%,#5a4837,#33291f 78%)}
+#foto-mov{position:absolute;inset:0;transform-origin:540px 849px}
+#papel{position:absolute;left:36px;top:306px;width:1008px;height:1248px;background:#fbf8f2;box-shadow:0 40px 80px rgba(0,0,0,.45)}
+#papel div{position:absolute;left:24px;top:24px;width:960px;height:1200px;overflow:hidden}
+#papel img{position:absolute;left:-450px;top:-20px;width:1860px}
+#anio{position:absolute;left:0;top:112px;width:1080px;text-align:center;font-size:178px;line-height:1;font-weight:640;color:#faf7f1;font-variant-numeric:lining-nums tabular-nums}
+.nombre{position:absolute;top:612px;height:84px;line-height:80px;padding:0 26px;border-radius:14px;background:#faf7f1;font-size:52px;font-weight:600;white-space:nowrap;box-shadow:0 10px 22px rgba(0,0,0,.3)}
+.nombre i{position:absolute;left:50%;bottom:-16px;margin-left:-14px;border:14px solid transparent;border-top-color:#faf7f1;border-bottom:0}
+.nombre>div{position:absolute;inset:0}
+#aro{position:absolute;left:424px;top:733px;width:232px;height:232px;opacity:0}
+#aro circle{fill:none;stroke:#ffd65c;stroke-width:9;stroke-dasharray:30 18;stroke-linecap:round}
+#duda{position:absolute;left:440px;width:200px;top:540px;text-align:center;font-size:190px;line-height:1;font-weight:700;color:#ffd65c;opacity:0;text-shadow:0 8px 20px rgba(0,0,0,.45)}
+#gran-nombre{position:absolute;left:0;width:1080px;top:395px;text-align:center;opacity:0}
+#gran-nombre span{display:inline-block;padding:6px 54px 26px;background:#faf7f1;color:#3f5a36;border-radius:26px;font-size:250px;line-height:1;font-weight:700;letter-spacing:-.03em;box-shadow:0 26px 60px rgba(0,0,0,.45)}
+/* Cierre */
+#cierre{background:#faf7f1;visibility:hidden}
+#cierre svg{position:absolute;left:99px;top:158px;width:882px;height:798px;overflow:visible}
+#cierre .hero-crown circle{fill:#dfe8d5}
+#cierre .hero-wood path{fill:none;stroke:#8a6a4a;stroke-width:8;stroke-linecap:round}
+#cierre .hero-wood .trunk{fill:#8a6a4a;stroke:none}
+#cierre .hero-ground{stroke:#cfc6b8;stroke-width:1.5}
+#cierre .hero-roots path{fill:none;stroke:#8a6a4a;stroke-width:3;stroke-linecap:round}
+#cierre .hero-leaf{fill:#fff}
+#marca-t{position:absolute;left:0;top:948px;width:1080px;text-align:center;font-size:172px;line-height:1;font-weight:680;letter-spacing:-.03em;color:#3f5a36}
+#lema{position:absolute;left:0;top:1176px;width:1080px;text-align:center;font-size:54px;line-height:1.2;font-weight:500;opacity:0}
+#url{position:absolute;left:70px;top:1292px;width:940px;height:122px;border-radius:61px;background:#2a2622;color:#fff;font:600 47px/122px "Inter",sans-serif;text-align:center;letter-spacing:-.01em;opacity:0}
+/* Toque y subtítulos */
+.toque{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(42,38,34,.38);border:5px solid rgba(255,255,255,.85);opacity:0}
+.sub{position:absolute;left:0;top:1150px;width:1080px;text-align:center;opacity:0}
+.sub span{display:inline-block;padding:12px 30px 16px;border-radius:20px;background:#2a2622;color:#fff;font:600 62px/1.25 "Inter",sans-serif;letter-spacing:-.015em;white-space:nowrap}
+.sub b{font-weight:600;color:#2a2622;background:#ffd65c;border-radius:10px;padding:0 12px;margin:0 -2px}
+</style>
+</head>
+<body>
+<div id="main" data-composition-id="main" data-start="0" data-duration="36.8" data-width="1080" data-height="1920">
+  <div class="capa" id="arbol-capa"><div id="cam" data-layout-allow-overflow data-layout-ignore><!-- ARBOL --></div>
+    <div id="cifra"><b id="num">52</b><span>personas, seis generaciones</span></div></div>
+  <div class="capa" id="pagina"><img id="pagina-img" src="assets/pagina.png" alt="" /><div id="velo"></div>
+    <div class="ficha" id="f-fotos"><img src="assets/c-fotos.png" alt="" /></div>
+    <div class="ficha" id="f-amor"><img src="assets/c-amor.png" alt="" /></div>
+    <div class="ficha" id="f-gustos"><img src="assets/c-gustos.png" alt="" /><div class="marca" id="m1" style="left:536px;top:313px;width:412px"></div><div class="marca" id="m2" style="left:38px;top:386px;width:306px"></div></div>
+  </div>
+  <div class="capa" id="puerta"><div id="tel" data-layout-allow-overflow><img src="assets/clave.png" alt="" /><img id="escrita" src="assets/clave-escrita.png" alt="" /></div><div id="llena"></div></div>
+  <div class="capa" id="cierre"><!-- PORTADA --><div id="marca-t">Raízes</div><div id="lema">Gratis y de código abierto</div><div id="url">github.com/Viugomendes/RAIZES</div></div>
+  <div class="capa" id="foto"><div id="foto-mov">
+      <div id="papel"><div><img id="boda" src="assets/boda.png" alt="" /></div></div>
+      <svg id="aro" viewBox="0 0 232 232"><circle cx="116" cy="116" r="108" /></svg>
+      <div class="nombre" id="n1" style="left:94px">Anselmo<i></i></div>
+      <div class="nombre" id="n2" style="left:457px">Dalva<i></i></div>
+      <div class="nombre" id="n3" style="left:805px">Olga<i></i></div>
+      <div id="duda">?</div>
+    </div>
+    <div id="gran-nombre"><span>Dalva</span></div>
+    <div id="anio">2026</div></div>
+  <div class="toque" id="t1"></div><div class="toque" id="t2"></div><div class="toque" id="t3"></div>
+  <!-- SUBS -->
+</div>
+<script>
+(() => {
+  const tl = gsap.timeline({ paused: true });
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+  const toque = (s, x, y, t) => { gsap.set(s, { left: x, top: y });
+    tl.fromTo(s, { opacity: 0, scale: 1.8 }, { opacity: 1, scale: 1, duration: .2, ease: "power2.out" }, t).to(s, { opacity: 0, scale: 1.5, duration: .28 }, t + .24); };
+  const pop = (s, t, o = {}) => tl.fromTo(s, { opacity: 0, scale: .3, ...o }, { opacity: 1, scale: 1, duration: .38, ease: "back.out(2)", immediateRender: false }, t);
+
+  // 1 · La foto pierde los nombres (0 a 7,8)
+  const anio = { v: 2026 }, pintaAnio = () => { $("#anio").textContent = Math.round(anio.v); };
+  const cae = (s, t, lado) => tl.to(s, { rotation: 26 * lado, transformOrigin: lado > 0 ? "0% 0%" : "100% 0%", duration: .22, ease: "power1.out" }, t)
+    .to(s, { y: 1150, x: 60 * lado, rotation: 74 * lado, duration: .6, ease: "power2.in" }, t + .2).set(s, { opacity: 0 }, t + .82);
+  const vuelve = (s, t) => tl.set(s, { opacity: 1 }, t).fromTo(s, { y: 1150, rotation: 60 }, { y: 0, x: 0, rotation: 0, duration: .5, ease: "power3.out", immediateRender: false }, t);
+  tl.fromTo("#foto-mov", { scale: .97, rotation: -1.8 }, { scale: .93, rotation: -1.2, duration: 2.3, ease: "power1.out" }, 0);
+  tl.fromTo("#boda", { filter: "grayscale(1) brightness(.82)" }, { filter: "grayscale(0) brightness(1)", duration: .8, ease: "power1.inOut" }, 2.5);
+  cae("#n3", .3, 1); cae("#n1", 1.0, -1);
+  tl.fromTo("#n2", { rotation: 0 }, { rotation: 9, transformOrigin: "0% 0%", duration: .3, ease: "back.out(3)" }, 1.62);
+  tl.fromTo(anio, { v: 2026 }, { v: 1961, duration: .95, ease: "power2.inOut", onUpdate: pintaAnio }, 2.42);
+  tl.to("#n2", { rotation: 0, duration: .3 }, 2.6); vuelve("#n1", 2.75); vuelve("#n3", 2.95);
+  ["#n1", "#n2", "#n3"].forEach((s, i) => tl.to(s, { scale: 1.16, duration: .13, yoyo: true, repeat: 1, ease: "power1.out" }, 4.2 + i * .28));
+  tl.to(anio, { v: 2026, duration: .85, ease: "power2.inOut", onUpdate: pintaAnio }, 5.74);
+  tl.to("#boda", { filter: "grayscale(1) brightness(.7)", duration: .9 }, 5.8);
+  cae("#n1", 5.95, -1); cae("#n3", 6.2, 1); cae("#n2", 6.5, 1);
+  tl.to("#foto-mov", { rotation: 0, duration: .5 }, 6.9);
+
+  // 2 · La cara de Dalva se convierte en su sitio del árbol (7,4 a 13,5)
+  const cam = $("#cam"), c = { x: 203.3, y: 515.3, s: 4.5, px: 540, py: 849 };
+  const pintaCam = () => { cam.style.transform = `translate(${c.px - c.s * (c.x + 1236)}px, ${c.py - c.s * (c.y + 40)}px) scale(${c.s})`; };
+  pintaCam();
+  let previa = { ...c };
+  const viaje = (a, t, d, ease = "power2.inOut") => { const de = previa, u = { u: 0 };
+    tl.fromTo(u, { u: 0 }, { u: 1, duration: d, ease, immediateRender: false, onUpdate: () => { const k = u.u, s = de.s * Math.pow(a.s / de.s, k); const f = Math.abs(a.s - de.s) < 1e-6 ? k : (s - de.s) / (a.s - de.s);
+      // El punto mirado avanza al ritmo del zoom para que la cámara no dé bandazos.
+      const g = Math.abs(a.s - de.s) < 1e-6 ? k : (1 / de.s - 1 / s) / (1 / de.s - 1 / a.s);
+      c.s = s; c.x = de.x + (a.x - de.x) * g; c.y = de.y + (a.y - de.y) * g; c.px = de.px + (a.px - de.px) * f; c.py = de.py + (a.py - de.py) * f; pintaCam(); } }, t); previa = a; };
+  tl.fromTo("#foto", { clipPath: "circle(1500px at 540px 849px)" }, { clipPath: "circle(112px at 540px 849px)", duration: .55, ease: "power3.inOut" }, 7.3);
+  tl.to("#foto", { opacity: 0, duration: .16 }, 7.84).set("#foto", { visibility: "hidden" }, 8.02);
+  const gente = $$("#arbol .persona-v"), quien = (id) => $("#p-" + id);
+  const nace = (el, t) => { tl.fromTo(el.querySelector(".cuerpo"), { opacity: 0, scale: .2 }, { opacity: 1, scale: 1, duration: .36, ease: "back.out(2.2)" }, t);
+    tl.to(el.querySelector(".hueco"), { opacity: 0, duration: .15 }, t + .15); };
+  const lineas = (sel, t, d = .5) => tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: d }, t);
+  const hechos = new Set(), pon = (id, t) => { const e = quien(id); if (e && !hechos.has(e)) { hechos.add(e); nace(e, t); } };
+  gsap.set(quien("dalva-oliveira-1944").querySelector(".hueco"), { opacity: 0 });
+  hechos.add(quien("dalva-oliveira-1944"));
+  tl.fromTo("#p-dalva-oliveira-1944 text", { opacity: 0 }, { opacity: 1, duration: .3 }, 7.95);
+  tl.fromTo("#p-dalva-oliveira-1944", { scale: 1 }, { scale: 1.12, duration: .14, yoyo: true, repeat: 1 }, 7.86);
+  lineas("#arbol .bands", 7.4, .1);
+  lineas("#arbol .child-lines, #arbol .union-lines, #arbol .union-nodes", 8.35, .45);
+  viaje({ x: 150, y: 540, s: 3, px: 540, py: 700 }, 8.3, 1.1);
+  pon("anselmo-figueira-1940", 9.95);
+  viaje({ x: 205, y: 690, s: 1.68, px: 540, py: 760 }, 10.3, .6);
+  const hijos = ["alvaro-figueira-1962","cecilia-figueira-1964","marta-figueira-1966","edgar-figueira-1968","helena-figueira-1970","ines-figueira-1972","vitor-figueira-1975","lara-figueira-1978"];
+  hijos.forEach((id, i) => pon(id, 10.52 + i * .07));
+  viaje({ x: -560, y: 930, s: 1.85, px: 540, py: 760 }, 11.05, .6);
+  ["lia-carvalho-1996","bento-carvalho-1993","nina-pinheiro-2007","otavio-pinheiro-1990","pedro-figueira-1990","luisa-figueira-1992","clara-nogueira-1995","jonas-nogueira-2001","sofia-ipe-2006"].forEach((id, i) => pon(id, 11.34 + i * .06));
+  const final = { x: -249.5, y: 534, s: .535, px: 540, py: 790 };
+  viaje(final, 11.95, .95);
+  gente.filter((e) => !hechos.has(e)).map((e) => [Math.hypot(+e.dataset.cx + 560, +e.dataset.cy - 960), e]).sort((a, b) => a[0] - b[0]).forEach(([, e], i, a) => nace(e, 12.0 + .7 * i / a.length));
+  const num = { v: 1 };
+  tl.fromTo("#cifra", { opacity: 0, y: -30 }, { opacity: 1, y: 0, duration: .35, ease: "power3.out" }, 12.5);
+  tl.fromTo(num, { v: 18 }, { v: 52, duration: .75, ease: "power1.out", immediateRender: false, onUpdate: () => { $("#num").textContent = Math.round(num.v); } }, 12.35);
+
+  // 3 · Su página (13,3 a 19,7)
+  const dx = final.px + final.s * (203.3 - final.x), dy = final.py + final.s * (515.3 - final.y);
+  toque("#t1", dx, dy, 13.15);
+  tl.fromTo("#pagina", { clipPath: `circle(0px at ${dx}px ${dy}px)` }, { clipPath: `circle(1700px at ${dx}px ${dy}px)`, duration: .6, ease: "power2.inOut" }, 13.4);
+  tl.fromTo("#pagina-img", { scale: 1.12, transformOrigin: "50% 20%" }, { scale: 1, duration: .8, ease: "power3.out" }, 13.45);
+  tl.to("#pagina-img", { y: -330, duration: .9, ease: "power2.inOut" }, 15.05);
+  const ficha = (s, t, rot) => tl.fromTo(s, { opacity: 1, y: 1500, rotation: rot * 3 }, { opacity: 1, y: 0, rotation: rot, duration: .45, ease: "power3.out", immediateRender: false }, t);
+  tl.to("#velo", { opacity: .55, duration: .35 }, 16.0);
+  ficha("#f-fotos", 16.05, -2); ficha("#f-amor", 16.98, 1.6);
+  tl.to("#f-fotos", { y: -150, scale: .92, duration: .45, ease: "power2.inOut" }, 16.98);
+  ficha("#f-gustos", 17.86, 0);
+  tl.to("#f-fotos", { y: -260, scale: .86, duration: .45, ease: "power2.inOut" }, 17.86).to("#f-amor", { y: -190, scale: .95, duration: .45, ease: "power2.inOut" }, 17.86);
+  tl.fromTo("#m1", { scaleX: 0 }, { scaleX: 1, duration: .3, ease: "power2.inOut" }, 18.6).fromTo("#m2", { scaleX: 0 }, { scaleX: 1, duration: .25, ease: "power2.out" }, 18.9);
+
+  // 4 · La puerta (19,6 a 22,5)
+  tl.set("#puerta", { visibility: "visible" }, 19.55);
+  tl.fromTo("#puerta", { y: 1920 }, { y: 0, duration: .5, ease: "power3.out", immediateRender: false }, 19.55);
+  tl.fromTo("#tel", { y: 500 }, { y: 0, duration: .65, ease: "power3.out" }, 19.6);
+  tl.fromTo("#escrita", { clipPath: "inset(1290px 722px 435px 100px)" }, { clipPath: "inset(1290px 530px 435px 100px)", duration: .8, ease: "steps(8)" }, 20.55);
+  toque("#t2", 540, 1066, 21.6);
+  tl.fromTo("#llena", { clipPath: "circle(0px at 540px 1066px)" }, { clipPath: "circle(1500px at 540px 1066px)", duration: .42, ease: "power2.in" }, 21.8);
+
+  // 5 · ¿Quién es? (22,2 a 28,6)
+  tl.set("#foto", { visibility: "visible", opacity: 1, clipPath: "circle(0px at 540px 849px)" }, 22.1);
+  tl.set(["#n1", "#n2", "#n3"], { opacity: 0, x: 0, y: 0, rotation: 0 }, 22.1).set("#anio", { opacity: 0 }, 22.1);
+  tl.to("#foto", { clipPath: "circle(1500px at 540px 849px)", duration: .5, ease: "power2.out" }, 22.18);
+  tl.fromTo("#foto-mov", { scale: .93 }, { scale: 1.26, duration: 3.0, ease: "power1.inOut", immediateRender: false }, 22.2);
+  tl.fromTo("#aro", { opacity: 0, scale: 1.5, rotation: -40 }, { opacity: 1, scale: 1, rotation: 0, duration: .4, ease: "back.out(1.6)" }, 22.75);
+  tl.to("#aro", { rotation: 70, duration: 2.2, ease: "none" }, 23.15);
+  pop("#duda", 23.95);
+  toque("#t3", 540, 849, 25.35);
+  tl.to("#duda", { opacity: 0, scale: .4, duration: .15 }, 25.6);
+  tl.to("#aro circle", { strokeDasharray: "700 0", duration: .12 }, 25.6);
+  tl.fromTo("#gran-nombre", { opacity: 0, scale: 1.9 }, { opacity: 1, scale: 1, duration: .24, ease: "power4.in" }, 25.82);
+  tl.to("#boda", { filter: "grayscale(0) brightness(1.04)", duration: .35 }, 26.04);
+  tl.fromTo("#foto-mov", { x: 0 }, { x: 9, duration: .05, yoyo: true, repeat: 5, ease: "none", immediateRender: false }, 26.06);
+  tl.to("#foto-mov", { scale: .93, duration: .7, ease: "power2.inOut" }, 27.05);
+  tl.to("#gran-nombre", { y: -150, scale: .86, duration: .6, ease: "power2.inOut" }, 27.05);
+  pop("#n1", 27.62, { rotation: 0 }); pop("#n3", 27.84, { rotation: 0 });
+
+  // 6 · Cierre (28,5 a 36,8)
+  tl.set("#cierre", { visibility: "visible" }, 28.45);
+  tl.to("#gran-nombre", { opacity: 0, scale: .5, duration: .25, ease: "power2.in" }, 28.45);
+  tl.to("#foto", { clipPath: "circle(108px at 540px 849px)", duration: .5, ease: "power3.inOut" }, 28.5);
+  tl.to("#foto", { x: 193.2, y: -392.8, scale: .661, transformOrigin: "540px 849px", duration: .5, ease: "power2.inOut" }, 28.85);
+  tl.to("#foto", { opacity: 0, duration: .15 }, 29.3);
+  tl.fromTo(".hero-crown circle", { scale: 0, transformOrigin: "50% 50%" }, { scale: 1, duration: .5, stagger: .06, ease: "back.out(1.4)" }, 28.75);
+  tl.fromTo(".hero-wood", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .4, ease: "power2.out" }, 28.7);
+  tl.fromTo(".hero-roots path", { strokeDashoffset: 300, strokeDasharray: 300 }, { strokeDashoffset: 0, duration: 1.1, ease: "power2.out" }, 28.95);
+  $$("#cierre .hoja").forEach((h, i) => { if (h.id === "hoja-dalva") tl.set(h, { opacity: 0 }, 28.4).set(h, { opacity: 1 }, 29.3); else tl.fromTo(h, { scale: 0 }, { scale: 1, duration: .38, ease: "back.out(2)" }, 29.35 + i * .1); });
+  tl.fromTo("#marca-t", { clipPath: "inset(-20% 100% -20% -2%)" }, { clipPath: "inset(-20% -2% -20% -2%)", duration: .5, ease: "power3.out" }, 30.42);
+  tl.fromTo("#url", { opacity: 0, y: 60, scale: .9 }, { opacity: 1, y: 0, scale: 1, duration: .4, ease: "back.out(1.6)" }, 32.5);
+  tl.to("#url", { scale: 1.05, duration: .16, yoyo: true, repeat: 1 }, 33.35);
+  tl.fromTo("#lema", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: .3, ease: "power2.out" }, 33.95);
+
+  // Subtítulos
+  $$(".sub").forEach((s) => { tl.set(s, { opacity: 1 }, +s.dataset.de).fromTo(s, { scale: .9 }, { scale: 1, duration: .12, ease: "power2.out", immediateRender: false }, +s.dataset.de).set(s, { opacity: 0 }, +s.dataset.a); });
+  tl.set({}, {}, 36.8);
+  window.__timelines = window.__timelines || {}; window.__timelines["main"] = tl;
+})();
+</script>
+</body>
+</html>
