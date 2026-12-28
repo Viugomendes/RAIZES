@@ -96,6 +96,31 @@ def build_settings(**values):
     return json.loads(result.stdout), ""
 
 
+class StaticFolderTests(SimpleTestCase):
+    def test_a_new_copy_of_the_project_starts_without_a_warning(self):
+        """WhiteNoise warns that .build/static does not exist, but nobody needs it."""
+        code = (
+            "from django.conf import settings; from django.core.wsgi import get_wsgi_application;"
+            "settings.STATIC_ROOT = settings.BASE_DIR / 'no-such-folder'; get_wsgi_application()"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=BASE_DIR,
+            env={
+                **os.environ,
+                "DJANGO_SETTINGS_MODULE": "config.settings",
+                "RAIZES_SECRET_KEY": "only-for-this-test",
+                "RAIZES_DATASET": "demo",
+                "RAIZES_DEBUG": "false",
+            },
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+
 class SettingsTests(SimpleTestCase):
     def build(self, **values):
         built, error = build_settings(**values)
