@@ -10,7 +10,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.utils.translation import gettext as _
 
-from access.management.commands.backup import JOURNAL_SUFFIXES, make_backup
+from access.management.commands.backup import JOURNAL_SUFFIXES, LEFT_OUT, make_backup
 from config.env import owner_only
 
 # The data folders a backup can hold, and the database inside each one.
@@ -48,6 +48,11 @@ class Command(BaseCommand):
             _("This backup does not belong here (unexpected entry: %(name)s).") % {"name": name}
         )
 
+    def left_out(self, name):
+        """An older backup may still hold a folder that no longer travels."""
+        parts = PurePosixPath(name.replace("\\", "/")).parts
+        return len(parts) > 1 and parts[1] in LEFT_OUT
+
     def handle(self, *args, **options):
         archive = Path(options["archive"])
         if not archive.is_file():
@@ -61,6 +66,7 @@ class Command(BaseCommand):
             entries = [(info, self.target(info.filename)) for info in zipped.infolist()]
             if not entries:
                 raise CommandError(_("The backup is empty."))
+            entries = [entry for entry in entries if not self.left_out(entry[0].filename)]
             self.save_what_is_there(entries)
             for info, target in entries:
                 if info.is_dir():

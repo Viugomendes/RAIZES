@@ -346,6 +346,23 @@ class BackupTests(TempProject, TestCase):
         self.assertEqual(self.env.read_text("utf-8"), "RAIZES_LANGUAGE=es\n")
         self.assertFalse((self.data / "cache").exists())
 
+    def test_the_emails_folder_is_neither_saved_nor_restored(self):
+        # Without a mail server the password reset links are written there.
+        self.fill()
+        (self.data / "emails").mkdir()
+        (self.data / "emails" / "reset.log").write_text("https://x/reset/secret", "utf-8")
+        archive = self.make_backup()
+        with zipfile.ZipFile(archive) as zipped:
+            self.assertFalse([name for name in zipped.namelist() if "emails" in name])
+
+        # A backup from before this rule still has them.
+        with zipfile.ZipFile(archive, "a") as zipped:
+            zipped.writestr("data/emails/old.log", "https://x/reset/old")
+        self.empty_data()
+        run("restaurar", str(archive))
+
+        self.assertFalse((self.data / "emails").exists())
+
     def test_restore_overwrites_and_first_saves_what_was_there(self):
         self.fill()
         archive = self.make_backup()

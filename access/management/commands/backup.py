@@ -11,7 +11,9 @@ from django.utils.translation import gettext as _
 
 from config.env import owner_only
 
-LEFT_OUT = {"cache"}  # the photo copies are made again on demand
+# Folders of the data folder that never travel: the photo copies (made again on
+# demand) and the e-mails written as files (links to change a panel password).
+LEFT_OUT = {"cache", "emails"}
 JOURNAL_SUFFIXES = ("-wal", "-shm", "-journal")
 
 

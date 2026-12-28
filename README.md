@@ -502,7 +502,7 @@ written as files in `data/emails/` (or `demo/emails/`), and `instalar` shows
 the panel password once on the screen (write it down right away).
 
 Without e-mail, the "forgot my password" link is also written to a file in
-`data/emails/`, and those files go into every backup. After using the link,
+`data/emails/`. That folder is never part of a backup. After using the link,
 delete the file.
 
 A Gmail account with an "app password" is free and enough for a family:
