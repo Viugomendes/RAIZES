@@ -184,13 +184,17 @@ A few details:
 - `restaurar`: the copy wins. Stop `servir` first. The data folder and `.env`
   become exactly the ones of the copy: a photo added after it was made does
   not stay. Whatever was there before is first saved in
-  `backups/antes-de-restaurar-....zip` (without `cache/` and `emails/`). If
-  something fails, everything stays as it was. If `media/` was a link to
-  another disk, the restored photos go to a normal `media/` folder, and the
-  ones on the other disk are left there untouched. The database of an older
-  version is brought up to date by itself. A copy made by a newer version is
-  refused: update the code first. A damaged database here does not stop it:
-  the damaged file is saved as it is.
+  `backups/antes-de-restaurar-....zip` (without `cache/` and `emails/`), even
+  if its database is damaged. If something fails, everything goes back to how
+  it was.
+  - A copy from an older version is brought up to date by itself. One from a
+    newer version is refused: update the code first.
+  - If the power goes out in the middle, run the same command again: the copy
+    is put back whole. When the site is fine, delete any folder left in the
+    project whose name starts with `restaurar-`: it holds your family's
+    private data.
+  - If `media/` was a link to another disk, the restored photos go to a normal
+    `media/` folder, and the ones on the other disk are left there untouched.
 - `load_demo` erases and recreates the invented family's data. It prints its
   view password: the one in `RAIZES_DEMO_PASSWORD` in `.env`, or a new one
   every time. It refuses to run with the real family.
