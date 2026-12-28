@@ -8,7 +8,7 @@ from django.test import TestCase
 
 from family.demo import draw_scene
 from family.export import export_site
-from family.models import Person, Photo, Place, Recipe
+from family.models import ChildLink, Person, Photo, Place, Recipe
 from family.site_data import build_site_data
 
 from .base import IsolatedFilesMixin
@@ -126,6 +126,21 @@ class HiddenBirthExportTests(HiddenBirthTestCase):
                 for name in places:
                     with self.subTest(person=person, secret=secret, file=name):
                         self.assertRegex(files[name].lower(), secrets[secret])
+
+    def test_the_order_of_the_lists_tells_nothing_more_than_the_year(self):
+        bia = make_person("Bia", "Ruiz", birth_date="2009-06-10")
+        make_union(self.dalva, self.rui, children=[bia])
+        ChildLink.objects.create(union=self.ana.unions_as_partner1.get(), child=bia)
+        self.hide()
+        exports = []
+        for leo, dalva in (("2009-01-05", "1931-01-05"), ("2009-12-20", "1931-12-20")):
+            Person.objects.filter(pk=self.leo.pk).update(birth_date=leo)
+            Person.objects.filter(pk=self.dalva.pk).update(birth_date=dalva)
+            exports.append(self.export())
+
+        january, december = exports
+        self.assertEqual(january.keys(), december.keys())
+        self.assertEqual([name for name in january if january[name] != december[name]], [])
 
     def test_the_search_knows_the_other_ways_of_writing_a_date(self):
         for secret, text in (
