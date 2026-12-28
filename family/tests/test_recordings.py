@@ -151,6 +151,24 @@ class SoundTests(SimpleTestCase):
         with self.assertRaises(RecordingError):
             clean_recording(samples.ogg_opus() + bytes(4) + SECRET, "ogg")
 
+    def test_text_after_the_header_of_an_ogg_is_refused(self):
+        original = samples.ogg_opus()
+        header = samples.ogg_page(0, [b"OpusHead" + bytes(11) + SECRET], flags=2)
+
+        with self.assertRaises(RecordingError):
+            clean_recording(header + original[original.index(b"OggS", 4) :], "ogg")
+
+    def test_text_after_the_numbers_of_a_wav_is_taken_out(self):
+        original = samples.wav_sound()
+        numbers = original[20:36]
+        for content in (numbers + SECRET, numbers + b"\0\0" + SECRET):
+            with self.subTest(size=len(content)):
+                body = b"WAVE" + samples.chunk(b"fmt ", content) + samples.chunk(b"fact", bytes(4) + SECRET) + original[36:]
+                clean = clean_recording(b"RIFF" + struct.pack("<I", len(body)) + body, "wav")
+
+                self.assertNotIn(SECRET[:8], clean)
+                self.assertIn(samples.chunk(b"fmt ", numbers), clean)
+
 
 class Mp4Tests(SimpleTestCase):
     def sound(self, entry=None, samples_=(b"sound 1", b"sound 2")):
@@ -171,6 +189,32 @@ class Mp4Tests(SimpleTestCase):
 
                 self.assertIn(samples.box(b"esds", b"settings"), clean)
                 self.assertNotIn(b"Fone", clean)
+
+    def test_sound_whose_real_size_is_elsewhere_is_refused(self):
+        original = samples.mp4(self.sound())
+        sizes = original.index(b"stsz") + 8
+
+        with self.assertRaises(RecordingError):
+            clean_recording(original[:sizes] + samples.numbers(1) + original[sizes + 4 :], "mp4")
+
+    def test_boxes_with_a_long_size(self):
+        original = samples.mp4()
+
+        clean = clean_recording(original + samples.long_box(b"uuid", SECRET), "mp4")
+
+        self.assertEqual(clean[len(original) :], samples.long_box(b"free", bytes(len(SECRET))))
+        for size in (8, 2**64 - 1):
+            broken = struct.pack(">I4sQ", 1, b"uuid", size) + SECRET
+            with self.subTest(size=size), self.assertRaises(RecordingError):
+                clean_recording(original + broken, "mp4")
+
+    def test_a_cover_picture_is_taken_out(self):
+        cover = (b"vide", samples.visual_entry(b"jpeg"), [b"cover picture"], 100, 1000)
+
+        clean = clean_recording(samples.mp4([*self.sound(), cover]), "mp4")
+
+        self.assertIn(b"sound 1", clean)
+        self.assertNotIn(b"cover picture", clean)
 
     def test_pieces_that_add_up_to_more_than_the_file_are_refused(self):
         original = samples.mp4(self.sound(samples_=[b"s" * 3000, b"t"]))
@@ -195,6 +239,15 @@ class Mp4Tests(SimpleTestCase):
 
         self.assertIn(b"soundsound\0", clean)
         self.assertNotIn(SECRET[:4], clean)
+
+    def test_text_after_the_numbers_of_a_box_is_taken_out(self):
+        original = samples.mp4()
+        for name in (b"mvhd", b"tkhd", b"mdhd", b"vmhd", b"smhd", b"stts", b"stsc", b"stsz", b"stco"):
+            with self.subTest(name=name):
+                padded = self.padded(original, name)
+                self.assertGreater(len(padded), len(original))
+
+                self.assertNotIn(b"hidden!!", clean_recording(padded, "mp4"))
 
     def padded(self, data, wanted):
         """The boxes again, with a text at the end of those called `wanted`."""
@@ -263,6 +316,17 @@ class WebmTests(SimpleTestCase):
 
         with self.assertRaises(RecordingError):
             clean_recording(whole, "webm")
+
+    def test_a_group_with_two_blocks_is_refused(self):
+        block = samples.element(0xA1, b"\x82\0\0\0sound")
+        original = samples.webm(live=True)
+        self.assertIn(block, original)
+
+        with self.assertRaises(RecordingError):
+            # The rest of each group is as long as before, with the second block in it.
+            clean_recording(original + samples.element(
+                0x1F43B675, samples.element(0xE7, b"\0"), samples.element(0xA0, block, samples.element(0xA1, b"\x83\0\0\0" + SECRET)),
+            ), "webm")
 
     def test_the_result_is_still_well_formed(self):
         clean = clean_recording(samples.webm(), "webm")

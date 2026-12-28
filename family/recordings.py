@@ -109,6 +109,28 @@ def _free(data, start, content, stop):
     _zero(data, content, stop)
 
 
+def _size_needed(data, name, content):
+    """How long the numbers of a box are, or None for the boxes not listed here."""
+    newer = data[content] == 1  # version 1 has longer dates
+    fixed = {
+        b"mvhd": (100, 112), b"tkhd": (84, 96), b"mdhd": (24, 36),
+        b"vmhd": (12, 12), b"smhd": (8, 8), b"trex": (24, 24),
+    }
+    if name in fixed:
+        return fixed[name][newer]
+    if name == b"stsz":
+        same_size, count = _numbers(data, content, 4, 4, 2)
+        return 12 if same_size else 12 + 4 * count
+    # Lists: how many bytes each line has.
+    lines = {
+        b"stts": 8, b"ctts": 8, b"stsc": 12, b"stss": 4, b"stps": 4, b"stco": 4, b"co64": 8,
+        b"elst": 20 if newer else 12,
+    }
+    if name in lines:
+        return 8 + lines[name] * _numbers(data, content, 4, 4, 1)[0]
+    return None
+
+
 def _clean_boxes(data, start, end, parent):
     """Empty what is not on the list; give (name, content, end) of what is left."""
     left = []
@@ -125,6 +147,9 @@ def _clean_boxes(data, start, end, parent):
             elif name == b"dref":  # the address of another file
                 for _name, _first, entry, entry_stop in _boxes(data, content + 8, stop):
                     _zero(data, entry + 4, entry_stop)
+            needed = _size_needed(data, name, content)
+            if needed is not None:  # nothing may be written after the numbers
+                _zero(data, content + needed, stop)
             left.append((name, content, stop))
     return left
 
@@ -463,9 +488,10 @@ def _clean_webm(data):
         for kind, first, start, end in _clean_elements(data, content, stop, CLUSTER):
             if kind == BLOCK_GROUP:
                 inside = _clean_elements(data, start, end, BLOCK_GROUP)
-                start = next((start for name, _first, start, _end in inside if name == BLOCK), None)
-                if start is None:
+                found = [start for name, _first, start, _end in inside if name == BLOCK]
+                if len(found) != 1:
                     raise RecordingError("damaged file")
+                start = found[0]
             elif kind != SIMPLE_BLOCK:
                 continue
             if _vint(data, start, 8)[2] in tracks:
@@ -521,6 +547,14 @@ def _clean_ogg(data):
         position = stop
     if len(pages) < 3 or not data[pages[0][1] :].startswith((b"\x01vorbis", b"OpusHead")):
         raise RecordingError("unknown kind of sound")
+
+    _start, content, stop = pages[0]
+    length = 30  # Vorbis
+    if data[content : content + 8] == b"OpusHead":
+        # Byte 18: zero for one or two channels; otherwise a list with one byte for each.
+        length = 21 + data[content + 9] if data[content + 18] else 19
+    if stop - content != length:
+        raise RecordingError("damaged file")
 
     # The comments start on the second page and may fill several (a cover picture).
     packet, touched = bytearray(), []
@@ -634,8 +668,14 @@ def _clean_wav(data):
         stop = position + 8 + size
         if stop > len(data):
             raise RecordingError("damaged file")
+        content = data[position + 8 : stop]
+        if name == b"fmt ":
+            kind, *_rest, more = struct.unpack_from("<HHIIHHH", content + bytes(2))
+            content = content[: 16 if kind == 1 else 18 + more]  # 1: plain sound (PCM)
+        elif name == b"fact":
+            content = content[:4]
         if name in (b"fmt ", b"fact", b"data"):
-            chunks[name] = data[position:stop] + bytes(size % 2)
+            chunks[name] = name + struct.pack("<I", len(content)) + content + bytes(len(content) % 2)
         position = stop + size % 2
     if b"fmt " not in chunks or len(chunks[b"data"]) == 8:
         raise RecordingError("no sound")
