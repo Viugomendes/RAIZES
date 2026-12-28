@@ -4,7 +4,9 @@ import time
 
 from django.test import SimpleTestCase
 
-from family.recordings import RecordingError, _boxes, _elements, clean_recording
+from family.recordings import RecordingError, clean_recording
+from family.recordings.mp4 import read_boxes
+from family.recordings.webm import read_elements
 
 from . import media_samples as samples
 from .media_samples import SECRET
@@ -259,7 +261,7 @@ class Mp4Tests(SimpleTestCase):
     def padded(self, data, wanted):
         """The boxes again, with a text at the end of those called `wanted`."""
         result = b""
-        for name, _first, content, stop in _boxes(data, 0, len(data)):
+        for name, _first, content, stop in read_boxes(data, 0, len(data)):
             inside = data[content:stop]
             if name in (b"moov", b"trak", b"mdia", b"minf", b"stbl"):
                 inside = self.padded(inside, wanted)
@@ -284,8 +286,8 @@ class Mp4Tests(SimpleTestCase):
     def test_the_gps_track_becomes_an_empty_box(self):
         clean = clean_recording(samples.mp4(), "mp4")
 
-        (moov,) = [box for box in _boxes(clean, 0, len(clean)) if box[0] == b"moov"]
-        names = [bytes(box[0]) for box in _boxes(clean, *moov[2:])]
+        (moov,) = [box for box in read_boxes(clean, 0, len(clean)) if box[0] == b"moov"]
+        names = [bytes(box[0]) for box in read_boxes(clean, *moov[2:])]
         self.assertEqual(names, [b"mvhd", b"trak", b"trak", b"free", b"free", b"free"])
 
     def test_a_video_with_an_unknown_codec_is_refused(self):
@@ -338,6 +340,6 @@ class WebmTests(SimpleTestCase):
     def test_the_result_is_still_well_formed(self):
         clean = clean_recording(samples.webm(), "webm")
 
-        _head, segment = _elements(clean, 0, len(clean))
-        names = [number for number, *_rest in _elements(clean, *segment[2:])]
+        _head, segment = read_elements(clean, 0, len(clean))
+        names = [number for number, *_rest in read_elements(clean, *segment[2:])]
         self.assertEqual(names, [0x1549A966, 0x1654AE6B, 0x1F43B675, 0x1F43B675, 0xEC, 0xEC])

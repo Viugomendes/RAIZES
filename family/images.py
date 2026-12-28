@@ -1,7 +1,7 @@
 """Clean copies of the photos and recordings, the only ones that reach the site.
 
 The original files stay in the media folder. Recordings are copied without
-their hidden data (see recordings.py). For the photos, the site uses JPEG
+their hidden data (see recordings/). For the photos, the site uses JPEG
 copies of a few fixed widths, made with Pillow:
 
 - turned upright when the camera stored the photo sideways;

@@ -787,7 +787,7 @@ To start the real family after trying the invented one:
 | `family/export.py` | The static export to `dist/` |
 | `family/site_data.py` | The data the browser reads (`data/family.js`) |
 | `family/images.py` | The clean copies of the photos and recordings |
-| `family/recordings.py` | Takes the hidden data out of the recordings |
+| `family/recordings/` | Takes the hidden data out of the recordings (one file for each format) |
 | `static/js/` | News board, search, maps, tree and the kinship rules in the browser |
 | `functions/_middleware.js` | The password on Cloudflare |
 | `demo/family.toml` | The invented family |

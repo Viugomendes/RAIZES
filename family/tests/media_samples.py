@@ -3,7 +3,7 @@ import io
 import struct
 import wave
 
-from family.recordings import _ogg_checksum
+from family.recordings.ogg import ogg_checksum
 
 # Written in every place where a real recording could carry hidden data.
 SECRET = b"-23.0101-045.0202 FonePhone 9"
@@ -64,7 +64,7 @@ def ogg_page(number, packets, flags=0, granule=0, open_end=False, serial=7) -> b
             sizes += bytes([len(packet) % 255])
     page = struct.pack("<4sBBqIIIB", b"OggS", 0, flags, granule, serial, number, 0, len(sizes))
     page += sizes + b"".join(packets)
-    return page[:22] + _ogg_checksum(page) + page[26:]
+    return page[:22] + ogg_checksum(page) + page[26:]
 
 
 def ogg_comments(start, end=b"") -> bytes:
