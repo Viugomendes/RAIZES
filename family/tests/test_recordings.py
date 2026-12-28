@@ -120,6 +120,14 @@ class SoundTests(SimpleTestCase):
             clean_recording(bytes(damaged), "ogg")
 
 
+    def test_a_long_silly_file_is_refused_quickly(self):
+        for content in (b"\xff" * 4_000_000, b"\xff\xfb\x90\xff" * 1_000_000, b"\xff\xfb\x94\x00\x00" * 800_000):
+            with self.subTest(content=content[:5]):
+                start = time.perf_counter()
+                with self.assertRaises(RecordingError):
+                    clean_recording(content, "mp3")
+                self.assertLess(time.perf_counter() - start, 2)
+
     def test_two_kinds_of_sound_joined_in_one_mp3_are_refused(self):
         # A player would stop, or change speed, in the second: it is not lost in silence.
         for labels in (b"", samples.id3v1_label(), samples.mp3()[: -len(samples.mp3_sound())]):
@@ -163,6 +171,30 @@ class Mp4Tests(SimpleTestCase):
 
                 self.assertIn(samples.box(b"esds", b"settings"), clean)
                 self.assertNotIn(b"Fone", clean)
+
+    def test_pieces_that_add_up_to_more_than_the_file_are_refused(self):
+        original = samples.mp4(self.sound(samples_=[b"s" * 3000, b"t"]))
+        place = struct.pack(">I", original.index(b"t" + SECRET))
+        first = struct.pack(">I", original.index(b"s" * 3000))
+        # Both pieces say they are the same 3000 bytes.
+        doubled = original.replace(place, first).replace(samples.numbers(3000, 1), samples.numbers(3000, 3000))
+        self.assertNotEqual(doubled, original)
+
+        with self.assertRaises(RecordingError):
+            clean_recording(doubled, "mp4")
+
+    def test_a_piece_with_more_samples_than_there_are_stops_at_the_last(self):
+        original = samples.mp4(self.sound(samples.sound_entry(b"samr"), [b"soundsound"]))
+        sizes = original.index(b"stsz") + 8
+        runs = original.index(b"stsc") + 16
+        # One piece that promises 5 samples of 5 bytes each, when there are 2.
+        lying = original[:sizes] + samples.numbers(5, 2) + original[sizes + 8 :]
+        lying = lying[:runs] + samples.numbers(5) + lying[runs + 4 :]
+
+        clean = clean_recording(lying, "mp4")
+
+        self.assertIn(b"soundsound\0", clean)
+        self.assertNotIn(SECRET[:4], clean)
 
     def padded(self, data, wanted):
         """The boxes again, with a text at the end of those called `wanted`."""

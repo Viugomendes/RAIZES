@@ -182,6 +182,7 @@ def _track_pieces(data, tables):
     width, table = (8, b"co64") if b"co64" in tables else (4, b"stco")
     if table not in tables or b"stsc" not in tables:
         raise RecordingError("damaged file")
+    total = count
     (count,) = _numbers(data, tables[table], 4, 4, 1)
     starts = _numbers(data, tables[table], 8, width, count)
     (count,) = _numbers(data, tables[b"stsc"], 4, 4, 1)
@@ -191,8 +192,10 @@ def _track_pieces(data, tables):
     pieces, sample, samples = [], 0, 0
     for number, start in enumerate(starts, 1):
         samples = per_piece.get(number, samples)
-        length = same_size * samples or sum(sizes[sample : sample + samples])
-        sample += samples
+        # The last piece may promise more samples than there are.
+        samples_here = min(samples, total - sample)
+        length = same_size * samples_here or sum(sizes[sample : sample + samples_here])
+        sample += samples_here
         pieces.append((start, start + length))
     return pieces
 
@@ -240,7 +243,7 @@ def _fragment_pieces(data, first, content, stop, tracks, usual_sizes):
         if flags & 0x10:
             (usual_size,) = struct.unpack_from(">I", data, position)
         end = base
-        for kind, run, _end in boxes:
+        for kind, run, run_end in boxes:
             if kind != b"trun":
                 continue
             flags, count = _numbers(data, run, 0, 4, 2)
@@ -252,6 +255,8 @@ def _fragment_pieces(data, first, content, stop, tracks, usual_sizes):
             position += 4 * bool(flags & 0x4)
             start = end
             fields = [flag for flag in (0x100, 0x200, 0x400, 0x800) if flags & flag]
+            if position + 4 * count * len(fields) > run_end:
+                raise RecordingError("damaged file")
             if 0x200 in fields:
                 table = struct.unpack_from(f">{count * len(fields)}I", data, position)
                 end += sum(table[fields.index(0x200) :: len(fields)])
@@ -293,6 +298,8 @@ def _clean_mp4(data):
     # the positions of a GPS track, for example, are written among them.
     media = [(content, stop) for name, _first, content, stop in top if name == b"mdat"]
     starts = [content for content, _stop in media]
+    if sum(stop - start for start, stop in pieces) > len(data):
+        raise RecordingError("damaged file")  # the same bytes many times
     kept = bytearray(len(data))
     for start, stop in pieces:
         if start == stop:
@@ -531,8 +538,10 @@ def _clean_ogg(data):
         raise RecordingError("damaged file")
     packet = _empty_comments(packet)
     ends = {start: stop for start, _content, stop in pages}
+    done = 0
     for start, content, length in touched:
-        data[content : content + length], packet = packet[:length], packet[length:]
+        data[content : content + length] = packet[done : done + length]
+        done += length
         data[start + 22 : start + 26] = _ogg_checksum(data[start : ends[start]])
     return data
 
@@ -542,6 +551,9 @@ def _clean_ogg(data):
 MP3_RATES = (44100, 48000, 32000)
 MP3_KBITS = (0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320)
 MP3_KBITS_2 = (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160)
+# How a frame can start: the only places worth looking at.
+MP3_START = re.compile(rb"\xff[\xe2\xe3\xf2\xf3\xfa\xfb][\x10-\xef]")
+MP3_MAX_TRIES = 100_000  # noise has a few thousand false starts, never so many
 MP3_LABEL = re.compile(rb"TAG|APETAGEX|LYRICSBEGIN|ID3")
 
 
@@ -588,12 +600,16 @@ def _clean_mp3(data):
         for byte in data[position + 6 : position + 10]:
             size = size << 7 | byte & 0x7F
         position += 10 + size + (10 if data[position + 5] & 0x10 else 0)
-    sound, kind = bytearray(), None
-    while (position := data.find(b"\xff", position)) >= 0:
+    sound, kind, tries = bytearray(), None, 0
+    while start := MP3_START.search(data, position):
+        position = start.start()
         if not _mp3_run(data, position, kind):
             if _mp3_run(data, position, None):
                 raise RecordingError("two recordings of different kinds joined")
             position += 1
+            tries += 1
+            if tries > MP3_MAX_TRIES:
+                raise RecordingError("not an mp3 file")
             continue
         while (frame := _mp3_frame(data, position)) and kind in (None, frame[1]):
             if not _mp3_is_whole(data, position, *frame):
