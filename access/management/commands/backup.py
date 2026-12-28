@@ -1,9 +1,12 @@
 """`python manage.py backup`: one zip with the data folder and the `.env`."""
 import datetime
 import os
+import shutil
 import sqlite3
 import tempfile
+import time
 import zipfile
+from contextlib import closing
 from pathlib import Path
 
 from django.conf import settings
@@ -17,17 +20,59 @@ from config.files import rename
 # demand) and the e-mails written as files (links to change a panel password).
 LEFT_OUT = {"cache", "emails"}
 JOURNAL_SUFFIXES = ("-wal", "-shm", "-journal")
+PATIENCE = 10  # seconds waiting for a program that keeps the database for itself
 
 
 def snapshot(source: Path, destination: Path) -> None:
     """A consistent copy of a SQLite file, even while the server writes to it."""
+    limit = time.monotonic() + PATIENCE
+
+    def give_up(status, _remaining, _total):
+        # On its own, SQLite would try again for ever.
+        if status in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) and time.monotonic() > limit:
+            raise TimeoutError
+
     origin = sqlite3.connect(source)
     copy = sqlite3.connect(destination)
     try:
-        origin.backup(copy)
+        origin.backup(copy, progress=give_up)
     finally:
         copy.close()
         origin.close()
+
+
+def check_database(database: Path) -> None:
+    """Raise sqlite3.DatabaseError if the file is damaged."""
+    with closing(sqlite3.connect(database)) as opened:
+        (result,) = opened.execute("pragma quick_check(1)").fetchone()
+    if result != "ok":
+        raise sqlite3.DatabaseError(result)
+
+
+def copy_database(database: Path, temp: Path, on_damage=None) -> dict[str, Path]:
+    """The files that go to the zip: {"": snapshot}, or the damaged ones as they are.
+
+    A damaged database stops the backup, unless `on_damage` is given: then that is
+    called, and the file goes to the zip with its journals ("-wal", "-journal").
+    """
+    raw = {}
+    if on_damage:
+        # Before opening it: SQLite may change the journals.
+        for suffix in ("", "-wal", "-journal"):
+            file = Path(f"{database}{suffix}")
+            if file.is_file():
+                raw[suffix] = Path(shutil.copyfile(file, temp / f"raw{suffix}"))
+    copy = temp / "snapshot.db"
+    try:
+        snapshot(database, copy)
+        check_database(copy)
+    except sqlite3.DatabaseError as error:
+        # OperationalError is another kind of problem (a full disk...), not damage.
+        if not on_damage or isinstance(error, sqlite3.OperationalError):
+            raise
+        on_damage()
+        return raw
+    return {"": copy}
 
 
 def files_to_save(data: Path) -> set[Path]:
@@ -56,7 +101,7 @@ def files_to_save(data: Path) -> set[Path]:
     }
 
 
-def write_backup(partial: Path, data: Path, database: Path) -> None:
+def write_backup(partial: Path, data: Path, database: Path, on_damage=None) -> None:
     env = settings.ENV_FILE
     database = database.resolve()
     # Mode "x": two backups in the same second never write the same file.
@@ -69,17 +114,18 @@ def write_backup(partial: Path, data: Path, database: Path) -> None:
         # The database first. A photo added after that is harmless in the copy, and one
         # deleted after that is in this first list: the copy stops instead of lacking it.
         files = files_to_save(data)
-        database_copy = Path(temp) / "snapshot.db"
+        copies = {}
         if database.is_file():
-            snapshot(database, database_copy)
+            copies = copy_database(database, Path(temp), on_damage)
         for path in sorted(files | files_to_save(data)):
-            source = database_copy if path.resolve() == database else path
-            zipped.write(source, f"{data.name}/{path.relative_to(data).as_posix()}")
+            sources = copies if copies and path.resolve() == database else {"": path}
+            for suffix, source in sources.items():
+                zipped.write(source, f"{data.name}/{path.relative_to(data).as_posix()}{suffix}")
         if env.is_file():
             zipped.write(env, ".env")
 
 
-def make_backup(name: str, data: Path, database: Path) -> Path:
+def make_backup(name: str, data: Path, database: Path, on_damage=None) -> Path:
     """Zip the data folder and .env into backups/<name>-YYYY-MM-DD-HHMMSS.zip."""
     folder = settings.RAIZES_BACKUP_DIR
     folder.mkdir(parents=True, exist_ok=True)
@@ -90,7 +136,7 @@ def make_backup(name: str, data: Path, database: Path) -> Path:
     try:
         if archive.exists():
             raise FileExistsError
-        write_backup(partial, data, database)
+        write_backup(partial, data, database, on_damage)
         rename(partial, archive)
     except FileExistsError:
         # An existing backup is never overwritten.
@@ -103,6 +149,13 @@ def make_backup(name: str, data: Path, database: Path) -> Path:
             raise CommandError(
                 _("A file disappeared during the copy (%(file)s). Nothing was saved. Try again.")
                 % {"file": error.filename}
+            )
+        if isinstance(error, TimeoutError):
+            raise CommandError(
+                _(
+                    "Another program is using the database. Nothing was saved. "
+                    "Close it, or wait a moment, and try again."
+                )
             )
         if not isinstance(error, Exception):
             raise
@@ -119,6 +172,12 @@ class Command(BaseCommand):
         return _("Saves the data folder and .env into backups/raizes-YYYY-MM-DD-HHMMSS.zip.")
 
     def handle(self, *args, **options):
-        archive = make_backup("raizes", settings.DATA_DIR, Path(settings.DATABASE_FILE))
+        database = Path(settings.DATABASE_FILE)
+        if not database.is_file() or not database.stat().st_size:
+            raise CommandError(
+                _("There is no family to save yet: the database %(file)s does not exist or is empty.")
+                % {"file": database}
+            )
+        archive = make_backup("raizes", settings.DATA_DIR, database)
         self.stdout.write(self.style.SUCCESS(_("Backup saved: %(file)s") % {"file": archive}))
         self.stdout.write(_("It holds private data and passwords: keep it in a safe place."))

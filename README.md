@@ -189,7 +189,8 @@ A few details:
   another disk, the restored photos go to a normal `media/` folder, and the
   ones on the other disk are left there untouched. The database of an older
   version is brought up to date by itself. A copy made by a newer version is
-  refused: update the code first.
+  refused: update the code first. A damaged database here does not stop it:
+  the damaged file is saved as it is.
 - `load_demo` erases and recreates the invented family's data. It prints its
   view password: the one in `RAIZES_DEMO_PASSWORD` in `.env`, or a new one
   every time. It refuses to run with the real family.

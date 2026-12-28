@@ -17,7 +17,7 @@ from django.db import DatabaseError, connections
 from django.db.migrations.loader import MigrationLoader
 from django.utils.translation import gettext as _
 
-from access.management.commands.backup import LEFT_OUT, make_backup
+from access.management.commands.backup import LEFT_OUT, check_database, make_backup
 from config.env import owner_only
 from config.files import remove_folder, swap
 
@@ -42,10 +42,6 @@ def connected(database):
 
 def applied_migrations(database):
     with closing(sqlite3.connect(database)) as opened:
-        if not opened.execute(
-            "select 1 from sqlite_master where name = 'django_migrations'"
-        ).fetchone():
-            return set()
         return set(opened.execute("select app, name from django_migrations"))
 
 
@@ -157,6 +153,8 @@ class Command(BaseCommand):
                 % {"file": f"{database.parent.name}/{database.name}"}
             )
         try:
+            check_database(database)
+            # Without the table of migrations it is not a database of this site: an error.
             applied = applied_migrations(database)
             migrations = MigrationLoader(None).disk_migrations
             # A migration that joins old ones ("squashed") knows their names.
@@ -204,13 +202,18 @@ class Command(BaseCommand):
                 % {"error": error}
             )
 
+    def say_damaged(self):
+        self.stdout.write(
+            _("The database that was here is damaged. It was saved as it is, and the restore goes on.")
+        )
+
     def save_what_is_there(self, names):
         project = Path(settings.ENV_FILE).parent
         # A backup with only .env: it is saved together with the family in use.
         for name in names or [settings.DATA_DIR.name]:
             folder = project / name
             if settings.ENV_FILE.is_file() or (folder.is_dir() and any(folder.iterdir())):
-                saved = make_backup("antes-de-restaurar", folder, folder / FOLDERS[name])
+                saved = make_backup("antes-de-restaurar", folder, folder / FOLDERS[name], self.say_damaged)
                 self.stdout.write(
                     _("What was there before was saved first in %(file)s.") % {"file": saved}
                 )

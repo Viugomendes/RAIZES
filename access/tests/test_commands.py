@@ -31,6 +31,13 @@ from config.env import get_or_create_secret_key, set_env_values
 
 EMAIL = "dona@example.com"
 # What restaurar says of a backup made before the newest migrations.
+DAMAGED = (
+    "The database that was here is damaged. It was saved as it is, and the restore goes on."
+)
+BUSY = (
+    "Another program is using the database. Nothing was saved. "
+    "Close it, or wait a moment, and try again."
+)
 OLDER = "The backup is from an older version: its database was updated."
 
 
@@ -557,6 +564,83 @@ class BackupTests(TempProject, SimpleTestCase):
             photos = [name for name in zipped.namelist() if name.endswith(".jpg")]
 
         self.assertEqual(photos, ["data/media/foto.jpg"])
+
+    def damage(self, start):
+        """Write over the database of the data folder, from this byte on."""
+        database = self.data / "raizes.sqlite3"
+        content = database.read_bytes()
+        database.write_bytes(content[:start] + b"\xff" * (len(content) - start))
+        return database.read_bytes()
+
+    def test_a_damaged_database_does_not_block_the_restore(self):
+        # That is when a backup is needed. 0: not even a database; 4096: one with broken pages.
+        for start in (0, 4096):
+            with self.subTest(start=start):
+                self.empty_data()
+                self.fill()
+                archive = self.make_backup()
+                damaged = self.damage(start)
+                (self.data / "raizes.sqlite3-journal").write_bytes(b"journal")
+
+                output = run("restaurar", str(archive))
+
+                self.assertEqual(self.rows(), [("Ana",), ("Rui",)])
+                self.assertIn(gettext(DAMAGED), output)
+                (safety,) = self.backups.glob("antes-de-restaurar-*.zip")
+                with zipfile.ZipFile(safety) as zipped:
+                    self.assertEqual(zipped.read("data/raizes.sqlite3"), damaged)
+                    self.assertEqual(zipped.read("data/raizes.sqlite3-journal"), b"journal")
+                    self.assertIn("data/media/foto.jpg", zipped.namelist())
+                safety.unlink()
+                archive.unlink()
+
+    def test_backup_refuses_a_damaged_database(self):
+        for start in (0, 4096):
+            with self.subTest(start=start):
+                self.empty_data()
+                self.fill()
+                self.damage(start)
+
+                with self.assertRaises(CommandError):
+                    run("backup")
+
+                self.assertEqual(list(self.backups.glob("*")), [])
+
+    def test_backup_without_a_database_is_refused(self):
+        self.env.write_text("RAIZES_LANGUAGE=es\n", "utf-8")
+        for make in (lambda: None, (self.data / "raizes.sqlite3").touch):
+            make()
+            with self.assertRaisesRegex(CommandError, "raizes.sqlite3"):
+                run("backup")
+        self.assertFalse(self.backups.exists())
+
+    def test_a_backup_with_a_useless_database_changes_nothing(self):
+        self.fill()
+        good = (self.data / "raizes.sqlite3").read_bytes()
+        before = self.contents()
+        broken_pages = good[:4096] + b"\xff" * (len(good) - 4096)
+        for case, content in {"empty": b"", "text": b"x" * 5000, "pages": broken_pages}.items():
+            with self.subTest(case=case):
+                archive = self.root / "bad.zip"
+                with zipfile.ZipFile(archive, "w") as zipped:
+                    zipped.writestr("data/raizes.sqlite3", content)
+
+                with self.assertRaises(CommandError):
+                    run("restaurar", str(archive))
+
+                self.assertEqual(self.contents(), before)
+                self.assertFalse(self.backups.exists())
+
+    def test_a_busy_database_stops_the_backup_after_a_while(self):
+        self.fill()
+        with closing(sqlite3.connect(self.data / "raizes.sqlite3")) as busy:
+            busy.execute("begin exclusive")
+            with (
+                mock.patch("access.management.commands.backup.PATIENCE", 0.3),
+                self.assertRaisesMessage(CommandError, gettext(BUSY)),
+            ):
+                run("backup")
+        self.assertEqual(list(self.backups.glob("*")), [])
 
     def test_the_backup_env_wins_over_the_one_of_this_computer(self):
         self.fill()
