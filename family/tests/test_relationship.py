@@ -541,6 +541,65 @@ class SeveralUnionsTests(SimpleTestCase):
         self.assertEqual(found.steps, [("b", "esposa"), ("mother", "mãe")])
 
 
+class SharedChildTests(SimpleTestCase):
+    """People linked through a child, a grandchild or a niece of both."""
+
+    def assertName(self, expected, graph, start, end, ended=(), men=""):
+        kinds = {union_id: DIVORCED for union_id in ended}
+        sexes = dict.fromkeys(men.split(), "m")
+        self.assertEqual(names(graph, start, end, sexes, kinds), expected)
+
+    def test_who_raises_my_daughter_and_the_father_of_the_girl_i_raise(self):
+        graph = family(union("father mother", "girl"), union("mother stepfather", foster="girl"))
+        men = "father stepfather"
+
+        self.assertName(("pai de criação de sua filha", "padre de crianza de tu hija"),
+                        graph, "father", "stepfather", ended=[0], men=men)
+        self.assertName(("pai de sua filha de criação", "padre de tu hija de crianza"),
+                        graph, "stepfather", "father", ended=[0], men=men)
+
+    def test_adoptive_mother_of_my_child(self):
+        # The two women are also linked by unions that ended.
+        graph = family(
+            union("me", "girl"), union("adoptive", adoptive="girl"), union("me ex"), union("ex adoptive"),
+        )
+
+        self.assertName(("mãe de sua filha", "madre de tu hija"), graph, "me", "adoptive", ended=[2, 3])
+        self.assertName(("mãe de sua filha", "madre de tu hija"), graph, "adoptive", "me", ended=[2, 3])
+
+    def test_other_grandmother_of_my_granddaughter(self):
+        graph = family(union("me", "son"), union("other", "wife"), union("son wife", "girl"))
+
+        self.assertName(("mãe de sua nora", "madre de tu nuera"), graph, "me", "other", men="son")
+        self.assertName(("avó de sua neta", "abuela de tu nieta"), graph, "me", "other", ended=[2], men="son")
+
+    def test_other_grandmother_of_my_niece(self):
+        graph = family(union("x", "me brother"), union("other", "wife"), union("brother wife", "girl"))
+
+        self.assertName(("mãe de sua cunhada", "madre de tu cuñada"),
+                        graph, "me", "other", men="brother")
+        self.assertName(("avó de sua sobrinha", "abuela de tu sobrina"),
+                        graph, "me", "other", ended=[2], men="brother")
+
+    def test_half_sister_of_my_granddaughter(self):
+        graph = family(union("me", "son"), union("son wife", "girl"), union("wife other", "sister"))
+
+        self.assertName(("meia-irmã de sua neta", "media hermana de tu nieta"),
+                        graph, "me", "sister", ended=[1], men="son")
+
+    def test_my_former_partner_is_not_named_through_our_child(self):
+        graph = family(union("me other", "girl"))
+
+        self.assertName(("sua ex-esposa", "tu exesposa"), graph, "me", "other", ended=[0])
+
+    def test_the_steps_go_through_the_child(self):
+        graph = family(union("me", "son"), union("other", "wife"), union("son wife", "girl"))
+        with translation.override("pt-br"):
+            found = describe(graph, "me", "other", {"son": "m"}, {2: DIVORCED})
+
+        self.assertEqual([person for person, _name in found.steps], ["son", "girl", "wife", "other"])
+
+
 class DistantCousinsTests(SimpleTestCase):
     """A couple whose blood relationship is too distant to have a name."""
 

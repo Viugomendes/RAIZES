@@ -264,10 +264,22 @@ class _Family:
                 if after is not None:
                     yield [*before, Step(partner, PARTNER), *after]
 
-    def _through_unions(self, start: str, end: str) -> list[_Path]:
+    def _through_a_child(self, start: str, end: str) -> Iterator[list[Step]]:
+        """Down to a descendant of the start, or of a sibling, and from there
+        to their other kin: "father of your foster daughter"."""
+        for person in self.graph.people:
+            before = self._kin(start, person) or []
+            links = [step.link for step in before]
+            is_sibling = links == [PARENT, CHILD]
+            if CHILD in links and links.count(PARENT) <= 1 and not is_sibling:
+                after = self._kin(person, end)
+                if after:
+                    yield [*before, *after]
+
+    def _other_paths(self, start: str, end: str) -> list[_Path]:
         """The paths with one union, or with two when one of them is of the
-        start or of the end. Current unions first, then the shortest."""
-        found = list(self._through_one_union(start, end))
+        start or of the end, and those through a child. The best first."""
+        found = [*self._through_one_union(start, end), *self._through_a_child(start, end)]
         for partner in self.graph.partners(start):
             found += [
                 [Step(partner, PARTNER), *steps] for steps in self._through_one_union(partner, end)
@@ -284,13 +296,22 @@ class _Family:
         )
 
     def _preference(self, path: _Path) -> tuple:
+        """Which path to name first; the order is explained in `path`."""
         ended = sum(
             link == PARTNER and not self.is_current(*path.people[position : position + 2])
             for position, link in enumerate(path.links)
         )
-        # The identifiers come last: the order of the people never decides.
         unions = path.links.count(PARTNER)
-        return ended, unions, len(path.links), path.people
+        if unions and not ended:
+            rank = 0
+        elif unions == 1 and path.links[0] == PARTNER:
+            rank = 1  # kin of a former partner
+        elif not unions:
+            rank = 2  # through a child
+        else:
+            rank = 3
+        # The identifiers come last: the order of the people never decides.
+        return rank, ended, unions, len(path.links), path.people, path.links
 
     def path(self, start: str, end: str) -> _Path | None:
         """The path that gives the best name, or any when none has a name.
@@ -299,7 +320,9 @@ class _Family:
         2. Blood and adoption, then those who raised someone.
         3. A short in-law name ("your mother-in-law").
         4. A former partner.
-        5. Other paths through unions: the current ones, then those that ended.
+        5. Other paths: through current unions; kin of a former partner ("aunt
+           of your ex-husband"); through a child ("father of your foster
+           daughter"); through other unions that ended.
         """
         if start == end:
             return None
@@ -309,7 +332,7 @@ class _Family:
             path = _Path(self, start, steps)
             if path.pieces():
                 return path
-        named = [path for path in self._through_unions(start, end) if path.pieces()]
+        named = [path for path in self._other_paths(start, end) if path.pieces()]
         for path in named:
             if tuple(path.links) in _IN_LAWS and len(path.pieces()) == 1:
                 return path
