@@ -1,0 +1,6 @@
+{% load i18n %}<nav class="enter-languages" aria-label="{% translate 'Language' %}">
+    {% for language in enter_languages %}
+      <a class="enter-language" href="{{ language.url }}" lang="{{ language.code }}" hreflang="{{ language.code }}"{% if language.is_current %} aria-current="true"{% endif %}>{% include "access/_language.html" %}</a>
+    {% endfor %}
+    {% include "family/_theme_button.html" %}
+  </nav>

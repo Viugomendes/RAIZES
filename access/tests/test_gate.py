@@ -431,6 +431,15 @@ class GateTests(TestCase):
         self.assertEqual(scripts, ['<script src="/static/js/theme.js">', '<script src="/static/js/reveal.js" defer>'])
         self.assertNotContains(response, " onclick=")
 
+    def test_password_page_tells_an_invited_relative_what_to_do(self):
+        # A suspended, disconnected or expired relative only sees this page.
+        for language, words in (
+            ("pt-br", "Você entrou com um convite pessoal? Peça um novo."),
+            ("es", "¿Entraste con una invitación personal? Pide una nueva."),
+        ):
+            with self.subTest(language=language):
+                self.assertContains(self.client.get(f"/entrar/?lang={language}"), words)
+
     def test_password_page_has_a_show_password_button(self):
         for language, words in (("pt-br", "Mostrar senha"), ("es", "Mostrar contraseña")):
             with self.subTest(language=language):

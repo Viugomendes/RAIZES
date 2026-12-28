@@ -56,6 +56,7 @@ DJANGO_TEXTS = (
         "Deleting the %(object_name)s “%(escaped_object)s” would require deleting the following "
         "protected related objects:"
     ),
+    gettext_noop("Yes, I’m sure"),
     # The pages of a forgotten password: in Spanish Django mixes "tú" and "usted".
     gettext_noop(
         "Forgotten your password? Enter your email address below, and we’ll email "

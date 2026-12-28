@@ -10,6 +10,7 @@ from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 import segno
+from django.conf import settings
 from django.contrib.auth import SESSION_KEY as AUTH_SESSION_KEY
 from django.core.management import CommandError, call_command
 from django.db import OperationalError
@@ -185,8 +186,10 @@ class HandOverTests(TestCase):
         for text, words in ((portuguese, "7 dias"), (spanish, "7 días")):
             self.assertIn("Lia", text)
             self.assertNotIn("Figueira", text)
-            self.assertIn(f"\n{self.URL}\n", text)  # alone on its line, to be tappable
             self.assertIn(words, text)
+        # Alone on its line, to be tappable, and in the language of the message.
+        self.assertIn(f"\n{self.URL}?lang=pt-br\n", portuguese)
+        self.assertIn(f"\n{self.URL}?lang=es\n", spanish)
         self.assertNotEqual(portuguese, spanish)
         with mock.patch("access.invitations.LIFE", datetime.timedelta(days=3)):
             self.assertIn("3 dias", invitations.message(member, self.URL, "pt-br"))
@@ -319,7 +322,7 @@ class InvitePageTests(TestCase):
         for method in ("get", "post"):
             with self.subTest(method=method):
                 response = getattr(self.client, method)(self.url)
-                self.assertContains(response, "Agora você é Bento Figueira Carvalho.")
+                self.assertContains(response, "Neste aparelho, você é Bento Figueira Carvalho.")
                 self.assertContains(response, "Mudar para Lia Figueira Carvalho?")
                 self.assertContains(response, 'name="switch" value="1"')
                 self.assert_not_spent()
@@ -476,6 +479,41 @@ class InvitePageTests(TestCase):
         self.assertContains(response, '<html lang="es">')
         self.assertContains(response, "¡Hola, Lia!")
 
+    def test_the_language_can_be_chosen_and_stays(self):
+        page = self.client.get(self.url, HTTP_ACCEPT_LANGUAGE="pt-br")
+        self.assertContains(page, "Olá, Lia!")
+        self.assertContains(page, 'href="?lang=es"')
+
+        # As the link of a message in Spanish opens it.
+        response = self.client.get(f"{self.url}?lang=es", HTTP_ACCEPT_LANGUAGE="pt-br")
+        self.assertContains(response, "¡Hola, Lia!")
+        self.assertRegex(response.content.decode(), r'<a [^>]*lang="es"[^>]* aria-current="true"')
+        self.assert_not_spent()
+
+        # The button sends the form to the same address, and the site opens in Spanish.
+        self.assertRedirects(
+            self.client.post(f"{self.url}?lang=es", HTTP_ACCEPT_LANGUAGE="pt-br"),
+            "/",
+            fetch_redirect_response=False,
+        )
+        self.assertRedirects(
+            self.client.get("/", HTTP_ACCEPT_LANGUAGE="pt-br"), "/es/", fetch_redirect_response=False
+        )
+
+    def test_an_unknown_language_changes_nothing(self):
+        response = self.client.get(f"{self.url}?lang=xx", HTTP_ACCEPT_LANGUAGE="es")
+
+        self.assertContains(response, "¡Hola, Lia!")
+        self.assertNotIn(settings.LANGUAGE_COOKIE_NAME, response.cookies)
+
+    def test_the_link_of_a_relative_leaves_the_language_of_the_panel_alone(self):
+        self.client.force_login(make_staff(superuser=True))
+
+        response = self.client.get(f"{self.url}?lang=es")
+
+        self.assertContains(response, "El panel está abierto en este navegador")
+        self.assertNotIn(settings.LANGUAGE_COOKIE_NAME, response.cookies)
+
 
 class InvitePanelTests(TestCase):
     def setUp(self):
@@ -581,7 +619,18 @@ class InvitePanelTests(TestCase):
                 else:
                     box = re.search(r'<p class="raizes-warning">(.*?)</p>', html, re.S)[1]
                     self.assertIn(warning, box)
-                    self.assertLess(html.index("raizes-warning"), html.index("<svg viewBox"))
+                # What cannot work on a phone is not offered: only the link, to try it here.
+                only_here = warning in ("só abre neste computador", "servir --rede")
+                for offer in ('class="raizes-qr"', "https://wa.me/", "data-copy="):
+                    self.assertEqual(offer in html, not only_here, offer)
+                self.assertEqual("em uma janela anônima" in html, only_here)
+                self.assertIn('id="invitation-link"', html)
+                # Said once, after the warning and before what is lost.
+                once = "não vai mostrá-lo de novo" if only_here else "não vai mostrar de novo nem o código nem o link"
+                self.assertEqual(html.count(once), 1)
+                self.assertLess(html.index(once), html.index("https://wa.me/" if not only_here else "invitation-link"))
+                if warning:
+                    self.assertLess(html.index("raizes-warning"), html.index(once))
 
     def test_a_get_invites_nobody(self):
         self.client.force_login(make_staff(superuser=True))
@@ -638,6 +687,35 @@ class InvitePanelTests(TestCase):
 
         self.client.force_login(make_staff("tia@example.com", "tia", group=ADMINISTRATORS))
         self.assertEqual(self.client.get(listing).status_code, 403)
+
+    def test_the_list_says_which_invitations_still_work(self):
+        now = timezone.now()
+        cases = {  # name: (what happened to the invitation, in Portuguese, in Spanish)
+            "Lia": ({}, "Válido", "Válida"),
+            "Bento": ({"used_at": now}, "Usado", "Usada"),
+            "Nina": ({"cancelled_at": now}, "Anulado", "Anulada"),
+            "Theo": ({"expires_at": now}, "Vencido", "Vencida"),
+            # Used in time: that it expired later says nothing.
+            "Olga": ({"used_at": now, "expires_at": now}, "Usado", "Usada"),
+        }
+        for name, (change, *_words) in cases.items():
+            invitation, _token = invitations.create(make_member(name), None)
+            if change:
+                Invitation.objects.filter(pk=invitation.pk).update(**change)
+        self.client.force_login(make_staff(superuser=True))
+
+        for position, language in enumerate(("pt-br", "es"), start=1):
+            html = self.client.get(
+                reverse("admin:access_invitation_changelist"), HTTP_ACCEPT_LANGUAGE=language
+            ).content.decode()
+            for name, case in cases.items():
+                with self.subTest(language=language, name=name):
+                    # Right after the name, to be seen on a phone.
+                    self.assertRegex(
+                        html,
+                        rf'>{name} Figueira Carvalho</t[dh]><td class="field-status[^>]*>'
+                        rf'<span class="raizes-status[^>]*>{case[position]}</span>',
+                    )
 
     def test_the_owner_deletes_an_account_with_invitations(self):
         self.client.force_login(make_staff(superuser=True))

@@ -22,6 +22,16 @@
   </p>
   {% endif %}
 
+  <p><strong>
+    {% if this_computer_only %}
+    {% translate "Copy the link now: for safety, this page will not show it again." %}
+    {% else %}
+    {% translate "Send it or show it now: for safety, this page will not show the code or the link again." %}
+    {% endif %}
+  </strong></p>
+
+  {# On a phone neither the code nor the messages would open anything. #}
+  {% if not this_computer_only %}
   <p>{% translate "Is your relative with you? Ask them to point their phone camera at this code." %}</p>
   <div class="raizes-qr" role="img" aria-label="{% translate "QR code of the invitation link" %}">{{ qr }}</div>
 
@@ -37,14 +47,16 @@
     <p role="status" class="raizes-copied"></p>
   </section>
   {% endfor %}
+  {% endif %}
 
   <ul>
     <li>{% blocktranslate with date=invitation.expires_at|date:"d/m/Y H:i" %}It works only once, until {{ date }}.{% endblocktranslate %}</li>
-    <li>{% translate "Copy it now: for safety, this page does not show it again." %}</li>
     <li>{% translate "The earlier links of this person that were not used no longer work." %}</li>
+    {% if not this_computer_only %}
     <li>{% translate "Do not open it in this browser: it is for the phone of your relative." %}</li>
+    {% endif %}
   </ul>
-  <p><label for="invitation-link">{% translate "Only the link, to send only to this person:" %}</label></p>
+  <p><label for="invitation-link">{% if this_computer_only %}{% translate "The link, to try it on this computer in a private window:" %}{% else %}{% translate "Only the link, to send only to this person:" %}{% endif %}</label></p>
   <p><input id="invitation-link" type="text" value="{{ link }}" readonly data-select-all></p>
   <p><a class="button" href="{% url 'admin:family_person_change' person.pk %}">{% translate "Back to the person" %}</a></p>
 </div>

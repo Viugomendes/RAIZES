@@ -260,6 +260,11 @@ button.raizes-invite[hidden] {
     min-height: 44px;
     font-size: 0.9375rem;
   }
+  a.button {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+  }
   .login .submit-row input {
     width: 100%;
   }

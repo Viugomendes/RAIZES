@@ -34,6 +34,30 @@ def safe_next(value: str) -> str:
     return value if _SAFE_NEXT.fullmatch(value or "") else "/"
 
 
+def _choose_language(request) -> str | None:
+    """Use the language of `?lang=` for this answer; None without a known one."""
+    chosen = request.GET.get("lang")
+    if chosen not in dict(settings.LANGUAGES):
+        return None
+    translation.activate(chosen)
+    request.LANGUAGE_CODE = chosen
+    return chosen
+
+
+def _languages(path="", **query) -> list[dict]:
+    """The choice of language of a page (access/_languages.html); no path: the same page."""
+    current = translation.get_language()
+    return [
+        {
+            "code": code,
+            "name": name,
+            "url": f"{path}?{urlencode({'lang': code, **query})}",
+            "is_current": code == current,
+        }
+        for code, name in settings.LANGUAGES
+    ]
+
+
 def enter(request):
     site = SiteSettings.get()
     next_url = safe_next(request.POST.get("next") or request.GET.get("next", ""))
@@ -48,13 +72,7 @@ def enter(request):
     if not site.has_view_password:
         return site_closed(request)
 
-    chosen = request.GET.get("lang")
-    if chosen not in dict(settings.LANGUAGES):
-        chosen = None
-    if chosen:
-        translation.activate(chosen)
-        request.LANGUAGE_CODE = chosen
-
+    chosen = _choose_language(request)
     name = request.POST.get("name", "").strip()[:NAME_MAX]
     error = ""
     status = 200
@@ -72,16 +90,6 @@ def enter(request):
         else:
             error = _("Wrong password. Check it and try again.")
 
-    current = translation.get_language()
-    languages = [
-        {
-            "code": code,
-            "name": language_name,
-            "url": f"{reverse('access:enter')}?{urlencode({'lang': code, 'next': next_url})}",
-            "is_current": code == current,
-        }
-        for code, language_name in settings.LANGUAGES
-    ]
     response = render(
         request,
         "access/enter.html",
@@ -89,7 +97,7 @@ def enter(request):
             "next": next_url,
             "name": name,
             "error": error,
-            "enter_languages": languages,
+            "enter_languages": _languages(reverse("access:enter"), next=next_url),
             "already_in": device is not None,
         },
         status=status,
@@ -115,7 +123,9 @@ def leave(request):
     ):
         translation.activate(language)
         request.LANGUAGE_CODE = language
-        return private(render(request, "access/leave_confirm.html"))
+        return private(
+            render(request, "access/leave_confirm.html", {"enter_languages": _languages()})
+        )
     request.session.pop(SESSION_KEY, None)
     devices.update(revoked=True)
     return redirect(f"{reverse('access:enter')}?{urlencode({'lang': language})}")
@@ -125,6 +135,7 @@ def leave(request):
 @require_http_methods(["GET", "HEAD", "POST"])
 def invite(request, token):
     """A personal invitation. Opening it shows a button; only the button spends it."""
+    chosen = _choose_language(request)
     device = current_device(request)
     # The second tap of whoever just entered. Before the CSRF check, because the
     # first tap changed the token of the form; it changes nothing.
@@ -132,6 +143,9 @@ def invite(request, token):
         response = redirect("/")
     else:
         response = _answer_invitation(request, token)
+    # The site then opens in that language. Not the panel, if the owner opens the link.
+    if chosen and not request.user.is_staff:
+        set_language_cookie(response, chosen)
     # The address holds the token: no other site may learn it.
     response.headers["Referrer-Policy"] = "same-origin"
     return private(response)
@@ -163,7 +177,8 @@ def _answer_invitation(request, token):
 
 
 def _invite_page(request, state, context=None, status=200):
-    return render(request, "access/invite.html", {"state": state, **(context or {})}, status=status)
+    context = {"state": state, "enter_languages": _languages(), **(context or {})}
+    return render(request, "access/invite.html", context, status=status)
 
 
 def _member_of_this_browser(request):

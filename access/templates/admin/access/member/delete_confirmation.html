@@ -1,0 +1,6 @@
+{% extends "admin/delete_confirmation.html" %}
+{% load i18n %}
+{% block content %}
+<ul class="messagelist"><li class="warning">{% translate "The devices of this person will no longer be connected as them. To come back, they will need a new invitation." %}</li></ul>
+{{ block.super }}
+{% endblock %}

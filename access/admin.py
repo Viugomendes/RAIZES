@@ -169,6 +169,8 @@ class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
     list_select_related = ("person",)
     autocomplete_fields = ("person",)
     actions = ["suspend", "reactivate"]
+    # Alphabetical. Not by the name: the database puts "Álvaro" after "Zélia".
+    ordering = ("person__identifier",)
 
     def get_urls(self):
         invite = path(
@@ -232,6 +234,15 @@ class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
             "this_computer_only": urlsplit(url).hostname in ("localhost", "127.0.0.1", "::1"),
         }
         return render(request, "admin/access/member/invitation.html", context)
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is not None:
+            fieldsets[0][1]["description"] = _(
+                "To suspend or reactivate this account, go back to the list of accounts, tick it, "
+                "choose the action and press “Run”."
+            )
+        return fieldsets
 
     def get_readonly_fields(self, request, obj=None):
         # Only the actions change the status: they say what suspending leaves open.
@@ -301,7 +312,8 @@ class InvitationAdmin(OwnerOnlyMixin, admin.ModelAdmin):
     """Only to look: inviting is a button on the page of each person."""
 
     list_display = (
-        "member", "created_at", "created_by", "expires_at", "used_at", "used_device", "cancelled_at",
+        "member", "status", "created_at", "created_by", "expires_at", "used_at", "used_device",
+        "cancelled_at",
     )
     list_display_links = None
     list_select_related = ("member__person", "created_by", "device")
@@ -320,6 +332,18 @@ class InvitationAdmin(OwnerOnlyMixin, admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+    @admin.display(description=_("Status"))
+    def status(self, obj):
+        if obj.used_at:
+            mark, text = "", _("Used")
+        elif obj.cancelled_at:
+            mark, text = "raizes-off", _("Cancelled")
+        elif obj.expires_at <= timezone.now():
+            mark, text = "raizes-off", _("Expired")
+        else:
+            mark, text = "raizes-on", _("Valid")
+        return format_html('<span class="raizes-status {}">{}</span>', mark, text)
 
     @admin.display(description=_("device"))
     def used_device(self, obj):

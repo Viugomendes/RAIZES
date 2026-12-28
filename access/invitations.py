@@ -122,4 +122,4 @@ def message(member: Member, url: str, language: str) -> str:
             "Open this link on your phone and tap the button:\n"
             "%(url)s\n"
             "It works only once, for %(days)d days. It is only for you: please do not forward it."
-        ) % {"name": member.person.given_name, "url": url, "days": LIFE.days}
+        ) % {"name": member.person.given_name, "url": f"{url}?lang={language}", "days": LIFE.days}

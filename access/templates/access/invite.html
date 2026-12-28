@@ -12,6 +12,8 @@
   <script src="{% static 'js/one-tap.js' %}" defer></script>
 </head>
 <body class="enter-page">
+  {% include "access/_languages.html" %}
+
   <main class="enter-door">
     <img class="enter-mark" src="{% static 'icons/favicon.svg' %}" alt="" width="72" height="72">
     {% if state == "wait" %}
@@ -24,7 +26,7 @@
       <h1>{% blocktranslate %}Invitation for {{ name }}{% endblocktranslate %}</h1>
       <p class="notice">{% translate "The panel is open in this browser, so the invitation cannot be used here. It is still good: send the link to your relative, to open it on their phone." %}</p>
     {% elif state == "switch" %}
-      <h1>{% blocktranslate %}You are now {{ current }}.{% endblocktranslate %}</h1>
+      <h1>{% blocktranslate %}On this device, you are {{ current }}.{% endblocktranslate %}</h1>
       <p>{% blocktranslate %}Change to {{ full_name }}?{% endblocktranslate %}</p>
       <p class="enter-lead">{% blocktranslate %}If you change, this device will no longer open the site as {{ current }}. To come back, a new invitation will be needed.{% endblocktranslate %}</p>
       <a class="enter-already" href="{% url 'family:home' %}">{% blocktranslate %}No, I am {{ current }}{% endblocktranslate %}</a>

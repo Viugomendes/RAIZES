@@ -2337,7 +2337,7 @@ body.map-is-full {
   padding: 0.9rem 1.25rem 0;
 }
 
-.enter-languages a {
+.enter-language {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -2347,17 +2347,19 @@ body.map-is-full {
   border-radius: 999px;
   background: var(--surface);
   color: var(--ink);
+  font: inherit;
   font-size: 1rem;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.enter-languages a[aria-current] {
+.enter-language[aria-current] {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 /* The flags only: the theme button beside them keeps its own icon. */
-.enter-languages a svg {
+.enter-language svg {
   width: 26px;
   height: 18px;
   border-radius: 2px;
@@ -2527,6 +2529,16 @@ body.map-is-full {
 .invite-form button {
   width: 100%;
   min-height: 3.4rem;
+}
+
+/* "Yes, I am ...": weaker than "No", but clearly a button that works. */
+.invite-form .leave-button {
+  border: 2px solid var(--line-strong);
+  color: var(--ink);
+}
+
+.invite-form .leave-button:hover {
+  border-color: var(--ink);
 }
 
 .invite-button {

@@ -153,6 +153,43 @@ class MemberPanelTests(TestCase):
                 self.assertEqual(member.status, status)
                 self.assertEqual(other.status, Member.Status.ACTIVE)
 
+    def test_the_accounts_are_in_alphabetical_order(self):
+        self.client.force_login(make_staff(superuser=True))
+        # Accents do not send a name to the end.
+        for name in ("Zélia", "Álvaro", "Bento"):
+            make_member(name)
+
+        html = self.client.get(URL).content.decode()
+
+        self.assertLess(html.index("Álvaro"), html.index("Bento"))
+        self.assertLess(html.index("Bento"), html.index("Zélia"))
+
+    def test_the_page_of_an_account_says_how_to_suspend_it(self):
+        self.client.force_login(make_staff(superuser=True))
+        page = reverse("admin:access_member_change", args=[make_member().pk])
+
+        for language, words in (
+            ("pt-br", "Para suspender ou reativar esta conta"),
+            ("es", "Para suspender o reactivar esta cuenta"),
+        ):
+            with self.subTest(language=language):
+                self.assertContains(self.client.get(page, HTTP_ACCEPT_LANGUAGE=language), words)
+                add = self.client.get(reverse("admin:access_member_add"), HTTP_ACCEPT_LANGUAGE=language)
+                self.assertNotContains(add, words)
+
+    def test_deleting_an_account_says_what_happens_to_the_devices(self):
+        self.client.force_login(make_staff(superuser=True))
+        page = reverse("admin:access_member_delete", args=[make_member().pk])
+
+        for language, words, sure in (
+            ("pt-br", "deixam de estar conectados em nome dela", "Sim, tenho certeza"),
+            ("es", "dejan de estar conectados a su nombre", "Sí, estoy seguro"),
+        ):
+            with self.subTest(language=language):
+                response = self.client.get(page, HTTP_ACCEPT_LANGUAGE=language)
+                self.assertContains(response, words)
+                self.assertContains(response, f'value="{sure}"')
+
     def test_no_bulk_delete_and_the_person_cannot_be_swapped(self):
         self.client.force_login(make_staff(superuser=True))
         member = make_member()
@@ -425,6 +462,14 @@ class MemberDeviceTests(TestCase):
         self.assertContains(response, '<input type="hidden" name="lang" value="es">')
         self.assertContains(response, '<input type="hidden" name="confirm" value="1">')
         self.assertEqual(response["Cache-Control"], "private, no-store")
+        self.assertContains(response, "toca “No salir”")
+        self.assertContains(response, ">No salir</a>")
+        self.assert_open()
+
+        # The other language asks the same question again, and closes nothing.
+        self.assertContains(response, 'name="lang" value="pt-br"')
+        response = self.client.post("/sair/", {"lang": "pt-br"}, HTTP_ACCEPT_LANGUAGE="es")
+        self.assertContains(response, ">Não sair</a>")
         self.assert_open()
 
         response = self.client.post("/sair/", {"lang": "es", "confirm": "1"})

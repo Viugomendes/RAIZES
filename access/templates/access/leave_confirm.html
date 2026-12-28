@@ -10,13 +10,22 @@
   <link rel="stylesheet" href="{% static 'css/site.css' %}">
 </head>
 <body class="enter-page">
+  {# Buttons, not links: this page is the answer to a form. Without "confirm" it only asks again. #}
+  <form class="enter-languages" method="post" action="{% url 'access:leave' %}" aria-label="{% translate 'Language' %}">
+    {% csrf_token %}
+    {% for language in enter_languages %}
+      <button type="submit" class="enter-language" name="lang" value="{{ language.code }}" lang="{{ language.code }}"{% if language.is_current %} aria-current="true"{% endif %}>{% include "access/_language.html" %}</button>
+    {% endfor %}
+    {% include "family/_theme_button.html" %}
+  </form>
+
   <main class="enter-door">
     <img class="enter-mark" src="{% static 'icons/favicon.svg' %}" alt="" width="72" height="72">
     <h1>{% translate "Do you want to leave?" %}</h1>
     <p>{% translate "If you leave, this device will no longer open the family site as you. To come back, you will need a new invitation." %}</p>
-    <p class="enter-lead">{% translate "Did you tap here by mistake? No problem: just stay connected." %}</p>
+    <p class="enter-lead">{% translate "Did you tap here by mistake? No problem: tap “Do not leave”." %}</p>
 
-    <a class="enter-already" href="{% url 'family:home' %}">{% translate "Stay connected" %}</a>
+    <a class="enter-already" href="{% url 'family:home' %}">{% translate "Do not leave" %}</a>
     <form class="leave-form" method="post" action="{% url 'access:leave' %}">
       {% csrf_token %}
       <input type="hidden" name="lang" value="{{ LANGUAGE_CODE }}">

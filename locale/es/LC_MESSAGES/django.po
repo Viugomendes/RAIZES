@@ -936,6 +936,9 @@ msgstr "Contraseña de la familia"
 msgid "Type the family password to see the site."
 msgstr "Escribe la contraseña de la familia para ver el sitio."
 
+msgid "Did you enter with a personal invitation? Ask for a new one."
+msgstr "¿Entraste con una invitación personal? Pide una nueva."
+
 msgid "This device is already connected. Open the site"
 msgstr "Este dispositivo ya está conectado. Abrir el sitio"
 
@@ -1309,17 +1312,26 @@ msgstr "¿Quieres salir?"
 msgid "If you leave, this device will no longer open the family site as you. To come back, you will need a new invitation."
 msgstr "Si sales, este dispositivo ya no abrirá el sitio de la familia como tú. Para volver, necesitarás una nueva invitación."
 
-msgid "Did you tap here by mistake? No problem: just stay connected."
-msgstr "¿Has tocado aquí sin querer? No pasa nada: solo sigue conectado."
+msgid "Did you tap here by mistake? No problem: tap “Do not leave”."
+msgstr "¿Has tocado aquí sin querer? No pasa nada: toca “No salir”."
 
-msgid "Stay connected"
-msgstr "Seguir conectado"
+msgid "Do not leave"
+msgstr "No salir"
 
 msgid "Yes, leave"
 msgstr "Sí, salir"
 
 msgid "The panel login of this person was closed too."
 msgstr "El acceso de esta persona al panel también se cerró."
+
+msgid "The devices of this person will no longer be connected as them. To come back, they will need a new invitation."
+msgstr "Los dispositivos de esta persona dejan de estar conectados a su nombre. Para volver, necesitará una nueva invitación."
+
+msgid "To suspend or reactivate this account, go back to the list of accounts, tick it, choose the action and press “Run”."
+msgstr "Para suspender o reactivar esta cuenta, vuelve a la lista de cuentas, marca la cuenta, elige la acción y pulsa “Ejecutar”."
+
+msgid "Yes, I’m sure"
+msgstr "Sí, estoy seguro"
 
 msgid "Who you want to delete has an account on the site. First the owner of the site must delete the account, under “accounts”."
 msgstr "Quien quieres eliminar tiene una cuenta en el sitio. Antes, el dueño del sitio tiene que borrar la cuenta, en “cuentas”."
@@ -1371,8 +1383,8 @@ msgstr "Invitación para %(name)s"
 msgid "The panel is open in this browser, so the invitation cannot be used here. It is still good: send the link to your relative, to open it on their phone."
 msgstr "El panel está abierto en este navegador, por eso la invitación no se puede usar aquí. Sigue siendo válida: envía el enlace a tu familiar, para que lo abra en su teléfono."
 
-msgid "You are now %(current)s."
-msgstr "Ahora eres %(current)s."
+msgid "On this device, you are %(current)s."
+msgstr "En este dispositivo eres %(current)s."
 
 msgid "Change to %(full_name)s?"
 msgstr "¿Cambiar a %(full_name)s?"
@@ -1398,8 +1410,11 @@ msgstr "Entrar"
 msgid "Invite to the site"
 msgstr "Invitar al sitio"
 
-msgid "Copy it now: for safety, this page does not show it again."
-msgstr "Cópialo ahora: por seguridad, esta página no lo muestra otra vez."
+msgid "Copy the link now: for safety, this page will not show it again."
+msgstr "Copia el enlace ahora: por seguridad, esta página no volverá a mostrarlo."
+
+msgid "Send it or show it now: for safety, this page will not show the code or the link again."
+msgstr "Envíala o muéstrala ahora: por seguridad, esta página no volverá a mostrar ni el código ni el enlace."
 
 msgid "It works only once, until %(date)s."
 msgstr "Funciona una sola vez, hasta el %(date)s."
@@ -1478,6 +1493,21 @@ msgstr "Abrir WhatsApp"
 
 msgid "Only the link, to send only to this person:"
 msgstr "Solo el enlace, para enviar únicamente a esta persona:"
+
+msgid "The link, to try it on this computer in a private window:"
+msgstr "El enlace, para probarlo en este ordenador en una ventana privada:"
+
+msgid "Valid"
+msgstr "Válida"
+
+msgid "Used"
+msgstr "Usada"
+
+msgid "Cancelled"
+msgstr "Anulada"
+
+msgid "Expired"
+msgstr "Vencida"
 
 # --- Parentescos entre dos personas ---
 
