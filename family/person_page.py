@@ -88,7 +88,9 @@ def union_period(union: Union) -> str:
 def relationship_between(graph: FamilyGraph, viewer: Person, person: Person) -> Relationship | None:
     """What the person is to the relative who is looking."""
     sexes = dict(Person.objects.values_list("identifier", "sex"))
-    unions = {union.pk: (union.kind, union.is_ended) for union in Union.objects.all()}
+    # Only what `is_ended` reads: the stories can be long.
+    records = Union.objects.only("kind", "ended", "end_date")
+    unions = {union.pk: (union.kind, union.is_ended) for union in records}
     return describe(graph, viewer.identifier, person.identifier, sexes, unions)
 
 

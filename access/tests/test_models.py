@@ -58,6 +58,16 @@ class ViewerDeviceTests(TestCase):
     def make(self, **kwargs):
         return ViewerDevice.objects.create(password_version=1, **kwargs)
 
+    def test_a_device_is_named_after_its_visitor_and_browser(self):
+        for fields, name in (
+            ({"name": "Vó Dalva", "browser": "Chrome · Android"}, "Vó Dalva · Chrome · Android"),
+            ({"browser": "Safari · iPhone"}, "Safari · iPhone"),
+            ({"name": "Vó Dalva"}, "Vó Dalva"),
+            ({}, "Aparelho conectado"),
+        ):
+            with self.subTest(fields=fields):
+                self.assertEqual(str(self.make(**fields)), name)
+
     def test_device_is_invalid_after_a_password_change_or_when_revoked(self):
         site = SiteSettings.get()
         device = self.make()

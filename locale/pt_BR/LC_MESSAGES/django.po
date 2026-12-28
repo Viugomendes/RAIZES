@@ -1320,6 +1320,9 @@ msgstr "Sim, sair"
 msgid "The panel login of this person was closed too."
 msgstr "O acesso desta pessoa ao painel também foi fechado."
 
+msgid "Who you want to delete has an account on the site. First the owner of the site must delete the account, under “accounts”."
+msgstr "Quem você quer remover tem uma conta no site. Antes, o dono do site precisa apagar a conta, em “contas”."
+
 # --- Invitations (2026-12-28) ---
 
 msgid "Invitation"
@@ -1412,11 +1415,23 @@ msgstr "Voltar para a pessoa"
 msgid "This account is suspended. Reactivate the account before inviting."
 msgstr "Esta conta está suspensa. Reative a conta antes de convidar."
 
+msgid "This person has died: they cannot be invited."
+msgstr "Esta pessoa já faleceu: não dá para convidar."
+
 msgid "Also disconnect every device, of relatives and of visitors."
 msgstr "Desconecta também todos os aparelhos, de familiares e de visitas."
 
-msgid "Check the accounts and the devices in the panel: somebody suspended after this backup is active again."
-msgstr "Confira as contas e os aparelhos no painel: alguém que foi suspenso depois desta cópia está ativo de novo."
+msgid "Check the accounts in the panel: an account suspended after this backup is active again."
+msgstr "Confira as contas no painel: uma conta suspensa depois desta cópia está ativa de novo."
+
+msgid "The family password is the one that was in use when the backup was made."
+msgstr "A senha da família é a que estava em uso quando a cópia foi feita."
+
+msgid "The devices disconnected after this backup are connected again. To disconnect every device, run the same command again with --desconectar at the end."
+msgstr "Os aparelhos desconectados depois desta cópia estão conectados de novo. Para desconectar todos, execute o mesmo comando outra vez com --desconectar no final."
+
+msgid "This backup has no database: no device was disconnected."
+msgstr "Esta cópia não tem banco de dados. Nenhum aparelho foi desconectado."
 
 msgid "Home"
 msgstr "Início"

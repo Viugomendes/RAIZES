@@ -92,6 +92,9 @@ class ViewerDevice(models.Model):
         verbose_name_plural = _("viewer devices")
         ordering = ["-last_seen"]
 
+    def __str__(self) -> str:
+        return " · ".join(filter(None, [self.name, self.browser])) or str(self._meta.verbose_name)
+
     @property
     def is_online(self) -> bool:
         return timezone.now() - self.last_seen <= ONLINE_WINDOW

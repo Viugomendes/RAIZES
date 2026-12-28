@@ -1321,6 +1321,9 @@ msgstr "Sí, salir"
 msgid "The panel login of this person was closed too."
 msgstr "El acceso de esta persona al panel también se cerró."
 
+msgid "Who you want to delete has an account on the site. First the owner of the site must delete the account, under “accounts”."
+msgstr "Quien quieres eliminar tiene una cuenta en el sitio. Antes, el dueño del sitio tiene que borrar la cuenta, en “cuentas”."
+
 # --- Invitations (2026-12-28) ---
 
 msgid "Invitation"
@@ -1413,11 +1416,23 @@ msgstr "Volver a la persona"
 msgid "This account is suspended. Reactivate the account before inviting."
 msgstr "Esta cuenta está suspendida. Reactiva la cuenta antes de invitar."
 
+msgid "This person has died: they cannot be invited."
+msgstr "Esta persona ya falleció: no se puede invitar."
+
 msgid "Also disconnect every device, of relatives and of visitors."
 msgstr "Desconecta también todos los dispositivos, de familiares y de visitas."
 
-msgid "Check the accounts and the devices in the panel: somebody suspended after this backup is active again."
-msgstr "Revisa las cuentas y los dispositivos en el panel: alguien suspendido después de esta copia está activo de nuevo."
+msgid "Check the accounts in the panel: an account suspended after this backup is active again."
+msgstr "Revisa las cuentas en el panel: una cuenta suspendida después de esta copia está activa de nuevo."
+
+msgid "The family password is the one that was in use when the backup was made."
+msgstr "La contraseña de la familia es la que se usaba cuando se hizo la copia."
+
+msgid "The devices disconnected after this backup are connected again. To disconnect every device, run the same command again with --desconectar at the end."
+msgstr "Los dispositivos desconectados después de esta copia están conectados de nuevo. Para desconectarlos todos, ejecuta el mismo comando otra vez con --desconectar al final."
+
+msgid "This backup has no database: no device was disconnected."
+msgstr "Esta copia no tiene base de datos. No se desconectó ningún dispositivo."
 
 msgid "Home"
 msgstr "Inicio"

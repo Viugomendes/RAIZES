@@ -139,10 +139,13 @@ def invite(request, token):
 
 @csrf_protect
 def _answer_invitation(request, token):
-    if request.method == "POST" and ratelimit.attempt(INVITE_SCOPE, ratelimit.client_ip(request)):
-        return _invite_page(request, "wait", status=429)
     invitation = invitations.find(token)
     if invitation is None:
+        # Only what is refused counts: a whole family may enter from one Wi-Fi.
+        if request.method == "POST" and ratelimit.attempt(
+            INVITE_SCOPE, ratelimit.client_ip(request)
+        ):
+            return _invite_page(request, "wait", status=429)
         return _invite_page(request, "refused", status=404)
     names = {"name": invitation.member.person.given_name, "full_name": str(invitation.member)}
     # The panel's login would give the relative 12 hours instead of a year.

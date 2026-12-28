@@ -93,6 +93,48 @@ class MemberPanelTests(TestCase):
                 self.assertEqual(self.client.get(URL).status_code, 403)
                 self.assertNotContains(self.client.get("/painel/"), URL)
 
+    def test_only_the_owner_filters_people_by_their_account(self):
+        make_member()
+        Person.objects.create(given_name="Dalva", surname="Oliveira")
+        people = reverse("admin:family_person_changelist")
+        lookups = ("member__isnull=False", "member=1", "member__status=active", "member__user__isnull=True")
+        self.client.force_login(make_staff(superuser=True))
+        self.assertNotContains(self.client.get(f"{people}?{lookups[0]}"), "Dalva")
+
+        for number, name in enumerate((ADMINISTRATORS, REVIEWERS)):
+            self.client.force_login(
+                make_staff(f"tia{number}@example.com", f"tia{number}", group=name)
+            )
+            self.assertEqual(self.client.get(f"{people}?sex=").status_code, 200)
+            for lookup in lookups:
+                with self.subTest(group=name, lookup=lookup), self.assertLogs("django.security", "ERROR"):
+                    self.assertEqual(self.client.get(f"{people}?{lookup}").status_code, 400)
+
+    def test_deleting_a_person_with_an_account_says_what_to_do(self):
+        member, other = make_member(), make_member("Bento")
+        free = Person.objects.create(given_name="Dalva", surname="Oliveira")
+        listing = reverse("admin:family_person_changelist")
+        text = "Quem você quer remover tem uma conta no site."
+        for number, extra in enumerate(({"superuser": True}, {"group": ADMINISTRATORS})):
+            self.client.force_login(make_staff(f"tia{number}@example.com", f"tia{number}", **extra))
+            page = reverse("admin:family_person_delete", args=[member.person.pk])
+            several = {"action": "delete_selected", "_selected_action": [member.person.pk, other.person.pk]}
+            for name, response in (
+                ("one", self.client.get(page)),
+                ("several", self.client.post(listing, several)),
+            ):
+                with self.subTest(user=extra, page=name):
+                    self.assertContains(response, text)
+                    self.assertContains(response, "o dono do site precisa apagar a conta")
+                    self.assertNotContains(response, "não tem permissão")
+                    self.assertNotContains(response, 'name="post"')
+            # A forged confirmation deletes nothing either.
+            self.client.post(page, {"post": "yes"})
+            self.assertEqual(Member.objects.count(), 2)
+            self.assertNotContains(
+                self.client.get(reverse("admin:family_person_delete", args=[free.pk])), text
+            )
+
     def test_suspend_and_reactivate_actions(self):
         self.client.force_login(make_staff(superuser=True))
         member, other = make_member(), make_member("Bento")
@@ -241,6 +283,25 @@ class MemberDeviceTests(TestCase):
         self.assertEqual(self.seen_member(path="/entrar/"), self.member)
         with override_settings(RAIZES_VIEW_GATE=False):
             self.assertEqual(self.seen_member(), self.member)
+
+    def test_no_cache_keeps_a_page_not_found_with_the_name_of_somebody(self):
+        self.connect_device(self.member)
+        Person.objects.filter(pk=self.member.person_id).update(identifier="lia-1996")
+
+        for path in ("/convite/a/b/", "/entrar/nada/", "/robots.txt/", "/static/nada.css"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(response["Cache-Control"], "private, no-store")
+        self.assertContains(self.client.get("/convite/a/b/"), "lia-1996", status_code=404)
+
+    def test_a_static_file_that_did_not_change_keeps_its_own_cache(self):
+        for status in (200, 304):
+            with self.subTest(status=status):
+                answer = ViewPasswordMiddleware(lambda request: HttpResponse(status=status))(
+                    self.request("/static/css/site.css")
+                )
+                self.assertNotIn("Cache-Control", answer)
 
     def test_a_visitor_is_no_member(self):
         self.connect_device()

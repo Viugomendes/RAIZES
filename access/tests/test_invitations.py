@@ -420,14 +420,22 @@ class InvitePageTests(TestCase):
         for _attempt in range(ratelimit.LIMIT):
             self.assertEqual(self.client.post(path("wrong")).status_code, 404)
 
-        response = self.client.post(self.url)
+        response = self.client.post(path("wrong"))
 
         self.assertContains(response, "Espere 15 minutos", status_code=429)
-        self.assert_not_spent()
         # Another address is not affected, nor is the family password.
-        other = self.client.post(self.url, REMOTE_ADDR="10.0.0.9")
-        self.assertEqual(other.status_code, 302)
+        other = self.client.post(path("wrong"), REMOTE_ADDR="10.0.0.9")
+        self.assertEqual(other.status_code, 404)
         self.assertFalse(ratelimit.attempt("enter", "127.0.0.1"))
+        # A good invitation still works, also from the address that waits.
+        self.assertEqual(self.client.post(self.url).status_code, 302)
+
+    def test_a_whole_family_enters_from_one_address(self):
+        # A party at home: every phone comes from the same Wi-Fi.
+        for number in range(ratelimit.LIMIT + 1):
+            _invitation, token = invitations.create(make_member(f"Parente {number}"), None)
+            with self.subTest(number=number):
+                self.assertEqual(self.client_class().post(path(token)).status_code, 302)
 
     def test_a_good_tap_does_not_forget_the_wrong_ones(self):
         with mock.patch("access.ratelimit.clear") as clear:
@@ -553,6 +561,7 @@ class InvitePanelTests(TestCase):
             ("", False, "192.168.0.7:8000", "home", "só abre no Wi-Fi de casa"),
             ("", False, "localhost:8000", "home", "só abre neste computador"),
             ("", False, "127.0.0.1:8000", "home", "servir --rede"),
+            ("", False, "[::1]:8000", "home", "só abre neste computador"),
             ("http://familia.example.org", False, "localhost:8000", "insecure", "não é protegida"),
         )
         self.client.force_login(make_staff(superuser=True))
@@ -562,7 +571,7 @@ class InvitePanelTests(TestCase):
                 override_settings(
                     RAIZES_PUBLIC_URL=public,
                     RAIZES_PUBLIC_HTTPS=https,
-                    ALLOWED_HOSTS=["localhost", "127.0.0.1", "192.168.0.7"],
+                    ALLOWED_HOSTS=["localhost", "127.0.0.1", "[::1]", "192.168.0.7"],
                 ),
             ):
                 self.assertEqual(invitations.reach(), reach)
@@ -592,6 +601,18 @@ class InvitePanelTests(TestCase):
         self.assertRedirects(response, self.page)
         self.assertContains(response, "Reative a conta antes de convidar")
         self.assertFalse(Invitation.objects.exists())
+
+    def test_somebody_who_died_is_not_invited(self):
+        self.client.force_login(make_staff(superuser=True))
+        # Also without a date of death.
+        Person.objects.filter(pk=self.person.pk).update(deceased=True)
+
+        self.assertNotContains(self.client.get(self.page), "/invite/")
+        response = self.client.post(self.url, follow=True)
+
+        self.assertRedirects(response, self.page)
+        self.assertContains(response, "Esta pessoa já faleceu: não dá para convidar.")
+        self.assertFalse(Member.objects.exists())
 
     def test_the_invite_button_is_hidden_from_the_roles(self):
         for number, name in enumerate((ADMINISTRATORS, REVIEWERS)):
@@ -634,7 +655,10 @@ class InvitePanelTests(TestCase):
 class RestoreTests(TempProject, SimpleTestCase):
     """The copy inside the backup is edited, before it takes the place of what is here."""
 
-    NOTICE = "alguém que foi suspenso depois desta cópia está ativo de novo"
+    NOTICE = "uma conta suspensa depois desta cópia está ativa de novo"
+    CONNECTED = "Os aparelhos desconectados depois desta cópia estão conectados de novo"
+    PASSWORD = "A senha da família é a que estava em uso quando a cópia foi feita"
+    NOTHING_DISCONNECTED = "Nenhum aparelho foi desconectado"
 
     @classmethod
     def setUpClass(cls):
@@ -697,10 +721,27 @@ class RestoreTests(TempProject, SimpleTestCase):
 
         for options, revoked in (([], 0), (["--desconectar"], 1)):
             with self.subTest(options=options):
-                run("restaurar", archive, *options)
+                output = run("restaurar", archive, *options)
+                self.assertIn(self.PASSWORD, output)
+                self.assertEqual(self.CONNECTED in output, not revoked)
+                self.assertEqual("--desconectar" in output, not revoked)
+                self.assertNotIn(self.NOTHING_DISCONNECTED, output)
                 self.assertEqual(
                     self.rows("select revoked from access_viewerdevice"), [(revoked,)] * 2
                 )
+
+    def test_a_backup_without_a_database_disconnects_nothing_and_says_so(self):
+        archive = self.root / "raizes-2026-12-01-000000.zip"
+        with zipfile.ZipFile(archive, "w") as zipped:
+            zipped.writestr(".env", "RAIZES_LANGUAGE=es\n")
+
+        for options, said in (([], False), (["--desconectar"], True)):
+            with self.subTest(options=options):
+                output = run("restaurar", str(archive), *options)
+                self.assertEqual(self.NOTHING_DISCONNECTED in output, said)
+                # Nothing changed in the accounts, the devices or the password.
+                for text in (self.NOTICE, self.CONNECTED, self.PASSWORD):
+                    self.assertNotIn(text, output)
 
     def test_restoring_a_backup_from_before_the_accounts(self):
         # It is brought up to date first, and only then edited.

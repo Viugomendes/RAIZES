@@ -1,4 +1,7 @@
 {% load i18n %}
+{% if has_account %}
+  <ul class="messagelist"><li class="warning">{% translate "Who you want to delete has an account on the site. First the owner of the site must delete the account, under “accounts”." %}</li></ul>
+{% endif %}
 {% if mentions %}
   <div class="raizes-mentions">
     <ul class="messagelist"><li class="warning">{% translate "These texts mention who you are deleting. Their links will stop working, and the site cannot be exported until you correct them:" %}</li></ul>

@@ -116,18 +116,38 @@ class Command(BaseCommand):
             entries = [entry for entry in entries if not self.left_out(entry[0].filename)]
             if not entries:
                 raise CommandError(_("The backup is empty."))
-            self.restore(zipped, entries, options["desconectar"])
+            disconnect = options["desconectar"]
+            has_database = self.restore(zipped, entries, disconnect)
         self.stdout.write(self.style.SUCCESS(_("Backup restored.")))
         self.stdout.write(_("Start the site again (servir), so it reads the restored .env."))
+        if has_database:
+            self.say_what_came_back(disconnect)
+        elif disconnect:
+            self.stdout.write(_("This backup has no database: no device was disconnected."))
+
+    def say_what_came_back(self, disconnect):
         self.stdout.write(
             _(
-                "Check the accounts and the devices in the panel: "
-                "somebody suspended after this backup is active again."
+                "Check the accounts in the panel: an account suspended after this backup "
+                "is active again."
             )
         )
+        self.stdout.write(
+            _("The family password is the one that was in use when the backup was made.")
+        )
+        if not disconnect:
+            self.stdout.write(
+                _(
+                    "The devices disconnected after this backup are connected again. To disconnect "
+                    "every device, run the same command again with --desconectar at the end."
+                )
+            )
 
     def restore(self, zipped, entries, disconnect):
-        """Prepare everything in a folder apart, and only then swap it with what is here."""
+        """Prepare everything in a folder apart, and only then swap it with what is here.
+
+        True when the backup has a database: accounts, devices and the family password.
+        """
         # Beside the data folder: the same disk, so it can be moved in one step.
         work = Path(settings.ENV_FILE).parent / f"restaurar-{secrets.token_hex(4)}"
         # Not mkdtemp: on Windows only this account could then read the restored data.
@@ -153,6 +173,7 @@ class Command(BaseCommand):
             for folder in (old, work):
                 if folder.is_dir() and not any(folder.iterdir()):
                     folder.rmdir()
+        return bool(names)
 
     def extract(self, zipped, entries, new):
         project = Path(settings.ENV_FILE).parent

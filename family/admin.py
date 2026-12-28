@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from access.admin_site import site
+from access.models import Member
 
 from .datecheck import person_date_warnings, union_date_warnings
 from .images import VariantError, make_clean_copy, media_fields
@@ -161,11 +162,25 @@ class PersonAdmin(LeftoverFilesMixin, admin.ModelAdmin):
         show_warnings(request, person_problems(obj, LinkTargets.from_database()))
         show_warnings(request, person_date_warnings(obj))
 
+    def lookup_allowed(self, lookup, value, request):
+        # Who has an account is only for the owner, also in a typed address.
+        if lookup.startswith("member") and not request.user.is_superuser:
+            return False
+        return super().lookup_allowed(lookup, value, request)
+
     # Both confirmations of deleting list the texts that would keep a broken
     # link (templates/admin/family/person/). It is a warning: nothing is blocked.
+    # An account does block (Member.person is protected): the page says so.
+
+    def get_deleted_objects(self, objs, request):
+        to_delete, model_count, perms_needed, protected = super().get_deleted_objects(objs, request)
+        # Not Django's "no permission to delete accounts", which does not say what to do.
+        perms_needed.discard(Member._meta.verbose_name)
+        return to_delete, model_count, perms_needed, protected
 
     def render_delete_form(self, request, context):
         context["mentions"] = mentions_of([context["object"]])
+        context["has_account"] = Member.objects.filter(person=context["object"]).exists()
         return super().render_delete_form(request, context)
 
     @admin.action(permissions=["delete"], description=delete_selected.short_description)
@@ -173,6 +188,7 @@ class PersonAdmin(LeftoverFilesMixin, admin.ModelAdmin):
         response = delete_selected(self, request, queryset)
         if response is not None:  # None: already confirmed and deleted
             response.context_data["mentions"] = mentions_of(queryset)
+            response.context_data["has_account"] = Member.objects.filter(person__in=queryset).exists()
         return response
 
 

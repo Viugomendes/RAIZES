@@ -188,6 +188,12 @@ class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
         if request.method != "POST":
             return HttpResponseNotAllowed(["POST"])
         person = get_object_or_404(Person, identifier=identifier)
+        back = HttpResponseRedirect(reverse("admin:family_person_change", args=[person.pk]))
+        if person.is_deceased:
+            self.message_user(
+                request, _("This person has died: they cannot be invited."), messages.ERROR
+            )
+            return back
         member, _created = Member.objects.get_or_create(person=person)
         try:
             invitation, token = invitations.create(member, request.user)
@@ -197,7 +203,7 @@ class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
                 _("This account is suspended. Reactivate the account before inviting."),
                 messages.ERROR,
             )
-            return HttpResponseRedirect(reverse("admin:family_person_change", args=[person.pk]))
+            return back
         # With no public address, the one this panel is open at: at home, the one
         # `servir --rede` shows.
         url = invitations.link(token, f"{request.scheme}://{request.get_host()}")

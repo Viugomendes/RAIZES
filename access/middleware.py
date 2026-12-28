@@ -141,8 +141,13 @@ class ViewPasswordMiddleware:
             request.member = staff_member(user)
         elif device is not None:
             request.member = device.member
-        if not settings.RAIZES_VIEW_GATE or request.path_info.startswith(_public_prefixes()):
+        if not settings.RAIZES_VIEW_GATE:
             return self.get_response(request)
+        if request.path_info.startswith(_public_prefixes()):
+            response = self.get_response(request)
+            # A page not found has the header of the site, with "My page" of the
+            # relative. 200 and 304 (a file that did not change) keep their own cache.
+            return response if response.status_code in (200, 304) else private(response)
         if is_staff:
             return private(self.get_response(request))
         # Relatives do not depend on the family password.
