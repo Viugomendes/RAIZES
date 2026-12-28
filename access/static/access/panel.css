@@ -39,6 +39,17 @@
   border-bottom-color: rgba(255, 255, 255, 0.6);
 }
 
+/* With large letters nothing is wider than the page: the title breaks and the
+   list of actions narrows. */
+#site-name {
+  overflow-wrap: anywhere;
+}
+#changelist .actions label,
+#changelist .actions select {
+  min-width: 0;
+  max-width: 100%;
+}
+
 /* "Show password" on the panel login (static/js/reveal.js). */
 .reveal-password {
   display: inline-flex;
@@ -239,6 +250,32 @@ button.raizes-invite[hidden] {
   }
   #container input[type="file"] {
     min-height: 44px;
+  }
+
+  /* Boxes to tick: 24px to see. The invisible ::before makes them 44px to touch. */
+  #container input[type="checkbox"],
+  #container input[type="radio"] {
+    position: relative;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    vertical-align: middle;
+  }
+  #container input[type="checkbox"]::before,
+  #container input[type="radio"]::before {
+    content: "";
+    position: absolute;
+    inset: -10px;
+  }
+  #container .checkbox-row .checkbox {
+    align-items: center;
+  }
+  #container .checkbox-row .vCheckboxLabel {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0 0 0.6rem;
   }
   #changelist-filter summary {
     display: flex;

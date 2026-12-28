@@ -316,3 +316,16 @@ class PanelOnPhonesTests(SimpleTestCase):
         self.assertIn("min-height: 44px", rule.group(1))
         self.assertIn("font-size: 0.875rem", rule.group(1))
         self.assertRegex(phones, r"\.object-tools \{\s*display: flex;")
+
+    def test_boxes_to_tick_are_large(self):
+        # 24px to see and, with the invisible ::before, 44px to touch.
+        css = (settings.BASE_DIR / "access" / "static" / "access" / "panel.css").read_text(encoding="utf-8")
+        phones = css[css.index("@media (max-width: 767px)"):]
+        box = re.search(r'#container input\[type="radio"\] \{([^}]*)\}', phones)
+        touch = re.search(r'#container input\[type="radio"\]::before \{([^}]*)\}', phones)
+
+        self.assertIsNotNone(box)
+        self.assertIn("width: 24px", box.group(1))
+        self.assertIn("height: 24px", box.group(1))
+        self.assertIsNotNone(touch)
+        self.assertIn("inset: -10px", touch.group(1))
