@@ -120,6 +120,12 @@ class SoundTests(SimpleTestCase):
             clean_recording(bytes(damaged), "ogg")
 
 
+    def test_mp3_with_zeros_at_the_end_keeps_the_last_frame(self):
+        self.assertEqual(clean_recording(samples.mp3_sound() + bytes(3000), "mp3"), samples.mp3_sound())
+        # But zeros do not make a cut frame good when a label is in its way.
+        cut = samples.mp3_sound()[:-200] + samples.id3v1_label() + bytes(3000)
+        self.assertEqual(clean_recording(cut, "mp3"), samples.mp3_sound(9))
+
     def test_a_long_silly_file_is_refused_quickly(self):
         for content in (b"\xff" * 4_000_000, b"\xff\xfb\x90\xff" * 1_000_000, b"\xff\xfb\x94\x00\x00" * 800_000):
             with self.subTest(content=content[:5]):

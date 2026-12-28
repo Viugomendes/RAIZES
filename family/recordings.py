@@ -606,12 +606,13 @@ def _mp3_frame(data, start):
     return start + length, (version, rate)
 
 
-def _mp3_is_whole(data, start, end, kind):
+def _mp3_is_whole(data, start, end, kind, zeros):
     """False for a frame that was cut: its length would reach into what follows,
-    for example a label with the title and the place."""
+    for example a label with the title and the place. `zeros`: from where on the
+    file has only zeros, which some programs leave at the end."""
     if (following := _mp3_frame(data, end)) and following[1] == kind:
         return True
-    if end != len(data) and not MP3_LABEL.match(data, end):
+    if not zeros <= end <= len(data) and not MP3_LABEL.match(data, end):
         return False
     label = MP3_LABEL.search(data, start, end + 10)  # it can begin on the last bytes
     return label is None or label.start() >= end
@@ -634,6 +635,7 @@ def _clean_mp3(data):
         for byte in data[position + 6 : position + 10]:
             size = size << 7 | byte & 0x7F
         position += 10 + size + (10 if data[position + 5] & 0x10 else 0)
+    zeros = len(data.rstrip(b"\0"))
     sound, kind, tries = bytearray(), None, 0
     while start := MP3_START.search(data, position):
         position = start.start()
@@ -646,7 +648,7 @@ def _clean_mp3(data):
                 raise RecordingError("not an mp3 file")
             continue
         while (frame := _mp3_frame(data, position)) and kind in (None, frame[1]):
-            if not _mp3_is_whole(data, position, *frame):
+            if not _mp3_is_whole(data, position, *frame, zeros):
                 position += 1
                 break
             sound += data[position : frame[0]]
