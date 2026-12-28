@@ -83,8 +83,13 @@ def read_history() -> dict:
 
 def _items() -> list[tuple[str, datetime.datetime]]:
     """(key, moment of creation) of every item that can be "new on the site"."""
+    kinds = [
+        ("person", Person, "identifier"),
+        ("photo", Photo, "pk"),
+        ("recipe", Recipe, "slug"),
+    ]
     items = []
-    for kind, model, field in (("person", Person, "identifier"), ("photo", Photo, "pk"), ("recipe", Recipe, "slug")):
+    for kind, model, field in kinds:
         items += [(f"{kind}:{ident}", created) for ident, created in model.objects.values_list(field, "created_at")]
     return items
 
