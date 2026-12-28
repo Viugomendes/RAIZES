@@ -18,7 +18,16 @@ from family.images import (
     make_variant,
     variant_url,
 )
-from family.models import Clip, Person, Photo, Recipe
+from family.models import (
+    AUDIO_EXTENSIONS,
+    CLIP_TYPES,
+    VIDEO_EXTENSIONS,
+    Clip,
+    Person,
+    Photo,
+    Recipe,
+)
+from family.recordings import CLEANERS
 
 from . import media_samples
 
@@ -288,6 +297,19 @@ class ClipViewTests(VariantTestCase, TestCase):
         self.assertEqual(response["Content-Type"], "audio/mpeg")
         # Without its labels (title, place, phone model): see test_recordings.py.
         self.assertEqual(b"".join(response.streaming_content), media_samples.mp3_sound())
+
+    def test_every_kind_of_recording_accepted_is_cleaned_and_served_with_its_type(self):
+        self.assertEqual(set(AUDIO_EXTENSIONS + VIDEO_EXTENSIONS), set(CLIP_TYPES))
+        self.assertEqual(set(CLIP_TYPES), set(CLEANERS))
+
+    def test_a_whatsapp_voice_note_is_served(self):
+        (self.media / "clips" / "PTT-20260101-WA0001.opus").write_bytes(media_samples.ogg_opus())
+        Clip.objects.create(file="clips/PTT-20260101-WA0001.opus")
+
+        response = self.client.get("/media/clips/PTT-20260101-WA0001.opus")
+
+        self.assertEqual(response["Content-Type"], "audio/ogg")
+        self.assertNotIn(media_samples.SECRET, b"".join(response))
 
     def test_a_clip_that_cannot_be_cleaned_is_not_served_and_the_owner_is_told(self):
         (self.media / "clips" / "conversa.mp3").write_bytes(b"not a song")

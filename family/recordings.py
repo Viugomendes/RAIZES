@@ -8,7 +8,7 @@ its extension says, is refused: nothing doubtful is ever published.
 
 - mp4, m4a and webm: the hidden parts are filled with zeros where they are, so
   every address inside the file stays right;
-- ogg, oga (Vorbis and Opus): the same, for the comments;
+- ogg, oga, opus (Vorbis and Opus): the same, for the comments;
 - mp3: only the sound frames are copied; wav: only the format and the sound.
 """
 import re
@@ -691,6 +691,7 @@ CLEANERS = {
     "webm": _clean_webm,
     "ogg": _clean_ogg,
     "oga": _clean_ogg,
+    "opus": _clean_ogg,  # the voice notes of WhatsApp
     "mp3": _clean_mp3,
     "wav": _clean_wav,
 }

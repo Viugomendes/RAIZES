@@ -13,6 +13,7 @@ SAMPLES = {
     "mp3": ("mp3", samples.mp3),
     "wav": ("wav", samples.wav),
     "ogg opus": ("ogg", samples.ogg_opus),
+    "WhatsApp voice note": ("opus", samples.ogg_opus),
     "ogg vorbis": ("oga", samples.ogg_vorbis),
     "mp4": ("mp4", samples.mp4),
     "m4a": ("m4a", samples.mp4),

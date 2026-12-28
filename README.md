@@ -309,8 +309,8 @@ Safety, in short:
   published: the family only gets copies, kept in `cache/`.
 - The copies of a photo are smaller (a thumbnail and a large version) and do
   not have the hidden data of the file, such as GPS.
-- Short recordings go up to 25 MB: mp3, m4a, ogg and wav for sound, mp4 and
-  webm for video. The copy sounds and looks the same, without the hidden data
+- Short recordings go up to 25 MB: mp3, m4a, ogg, opus (the voice notes of
+  WhatsApp) and wav for sound, mp4 and webm for video. The copy sounds and looks the same, without the hidden data
   of the file: GPS position, phone model, dates, titles and cover pictures.
   What is said or seen in the recording is of course still there.
 - A recording that cannot be cleaned (damaged, not really what its name says,

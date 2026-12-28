@@ -457,7 +457,7 @@ class ClipAdminTests(IsolatedFilesMixin, AdminTestCase):
         )
 
     def test_a_good_recording_is_accepted_and_kept_whole(self):
-        for name, make in (("a.mp3", media_samples.mp3), ("b.MP4", media_samples.mp4), ("c.webm", media_samples.webm)):
+        for name, make in (("a.mp3", media_samples.mp3), ("b.MP4", media_samples.mp4), ("c.webm", media_samples.webm), ("d.opus", media_samples.ogg_opus)):
             with self.subTest(name=name):
                 response = self.upload(name, make())
 

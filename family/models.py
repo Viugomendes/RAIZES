@@ -617,13 +617,14 @@ class Photo(models.Model):
 
 # Clips are never made smaller for the site, so they must be small already.
 CLIP_MAX_BYTES = 25 * 1024 * 1024  # the limit of one file on Cloudflare Pages
-AUDIO_EXTENSIONS = ("mp3", "m4a", "ogg", "oga", "wav")
+AUDIO_EXTENSIONS = ("mp3", "m4a", "ogg", "oga", "opus", "wav")
 VIDEO_EXTENSIONS = ("mp4", "webm")
 CLIP_TYPES = {
     "mp3": "audio/mpeg",
     "m4a": "audio/mp4",
     "ogg": "audio/ogg",
     "oga": "audio/ogg",
+    "opus": "audio/ogg",
     "wav": "audio/wav",
     "mp4": "video/mp4",
     "webm": "video/webm",
@@ -677,7 +678,7 @@ class Clip(models.Model):
             validate_clip_is_clean,
         ],
         help_text=_(
-            "Audio (mp3, m4a, ogg, wav) or short video (mp4, webm), up to 25 MB. "
+            "Audio (mp3, m4a, ogg, opus, wav) or short video (mp4, webm), up to 25 MB. "
             "Long interviews go on YouTube. The site receives a copy without the "
             "hidden data of the file (GPS, phone model); the original is kept whole."
         ),
