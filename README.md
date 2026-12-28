@@ -185,7 +185,9 @@ A few details:
   become exactly the ones of the copy: a photo added after it was made does
   not stay. Whatever was there before is first saved in
   `backups/antes-de-restaurar-....zip` (without `cache/` and `emails/`). If
-  something fails, everything stays as it was.
+  something fails, everything stays as it was. The database of an older
+  version is brought up to date by itself. A copy made by a newer version is
+  refused: update the code first.
 - `load_demo` erases and recreates the invented family's data. It prints its
   view password: the one in `RAIZES_DEMO_PASSWORD` in `.env`, or a new one
   every time. It refuses to run with the real family.

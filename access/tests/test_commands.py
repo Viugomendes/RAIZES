@@ -9,13 +9,17 @@ import sys
 import tempfile
 import zipfile
 import zlib
+from contextlib import closing
 from pathlib import Path
 from unittest import mock, skipUnless
 
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.management import CommandError, call_command
+from django.db import DatabaseError, connections
+from django.db.migrations.loader import MigrationLoader
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils.translation import gettext
 
 from access.management.commands import restaurar
 from access.management.commands.backup import snapshot
@@ -25,6 +29,8 @@ from access.tests.test_settings import BASE_DIR, ENV_NAMES
 from config.env import get_or_create_secret_key, set_env_values
 
 EMAIL = "dona@example.com"
+# What restaurar says of a backup made before the newest migrations.
+OLDER = "The backup is from an older version: its database was updated."
 
 
 def run(name, *args, **options):
@@ -302,11 +308,22 @@ class FreshCloneInstallTests(SimpleTestCase):
         self.assertIn("RAIZES_LANGUAGE=es", (root / ".env").read_text("utf-8"))
 
 
-class BackupTests(TempProject, TestCase):
+class BackupTests(TempProject, SimpleTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # The tests refuse a database they do not know: the one inside a backup.
+        cls.databases = cls.databases | {restaurar.ALIAS}
+
     def fill(self):
         database = sqlite3.connect(self.data / "raizes.sqlite3")
         database.execute("create table person (name text)")
         database.executemany("insert into person values (?)", [("Ana",), ("Rui",)])
+        # As if it were up to date: running all the migrations each time is slow.
+        database.execute("create table django_migrations (app text, name text, applied text)")
+        database.executemany(
+            "insert into django_migrations values (?, ?, '')", MigrationLoader(None).disk_migrations
+        )
         database.commit()
         database.close()
         (self.data / "media").mkdir()
@@ -381,7 +398,7 @@ class BackupTests(TempProject, TestCase):
 
     def contents(self):
         """Every file of the data folder and .env, to see that nothing changed."""
-        files = [self.env, *(path for path in self.data.rglob("*") if path.is_file())]
+        files = [path for path in (self.env, *self.data.rglob("*")) if path.is_file()]
         return {path.relative_to(self.root).as_posix(): path.read_bytes() for path in files}
 
     def test_what_is_not_in_the_backup_leaves_and_stays_in_the_safety_copy(self):
@@ -501,10 +518,10 @@ class BackupTests(TempProject, TestCase):
 
     def test_a_real_family_backup_is_restored_where_the_invented_one_is_loaded(self):
         # On a new computer the invented family (demo/) is loaded until .env says otherwise.
-        archive = self.root / "raizes-2026-01-01-000000.zip"
-        with zipfile.ZipFile(archive, "w") as zipped:
-            zipped.writestr("data/raizes.sqlite3", "real family")
-            zipped.writestr(".env", "RAIZES_DATASET=real\n")
+        self.fill()
+        self.env.write_text("RAIZES_DATASET=real\n", "utf-8")
+        archive = self.make_backup()
+        self.empty_data()
         # A fresh copy: only the secret key made by the first command.
         self.env.write_text("RAIZES_SECRET_KEY='new-computer'\n", "utf-8")
         demo = self.root / "demo"
@@ -512,7 +529,7 @@ class BackupTests(TempProject, TestCase):
         with override_settings(DATA_DIR=demo, DATABASE_FILE=demo / "demo.sqlite3"):
             run("restaurar", str(archive))
 
-        self.assertEqual((self.data / "raizes.sqlite3").read_text("utf-8"), "real family")
+        self.assertEqual(self.rows(), [("Ana",), ("Rui",)])
         self.assertEqual(self.env.read_text("utf-8"), "RAIZES_DATASET=real\n")
 
     def test_restore_removes_old_journal_files_of_the_database(self):
@@ -525,6 +542,82 @@ class BackupTests(TempProject, TestCase):
 
         self.assertEqual(self.rows(), [("Ana",), ("Rui",)])
         self.assertEqual(sorted(p.name for p in self.data.glob("raizes.sqlite3*")), ["raizes.sqlite3"])
+
+    def fill_with_the_real_tables(self, **up_to):
+        """A database as `migrate` leaves it; the apps given go back to that migration."""
+        with restaurar.connected(self.data / "raizes.sqlite3") as alias:
+            for args in [(), *up_to.items()]:
+                call_command("migrate", *args, database=alias, interactive=False, verbosity=0)
+
+    def applied(self):
+        database = sqlite3.connect(self.data / "raizes.sqlite3")
+        try:
+            return set(database.execute("select app, name from django_migrations"))
+        finally:
+            database.close()
+
+    def test_a_backup_of_an_older_version_is_brought_up_to_date(self):
+        self.fill_with_the_real_tables(family="0001")
+        database = sqlite3.connect(self.data / "raizes.sqlite3")
+        database.execute("insert into family_place (slug, name) values ('porto', 'Porto')")
+        database.commit()
+        database.close()
+        self.assertNotIn(("family", "0002_photo_date_and_clips"), self.applied())
+        archive = self.make_backup()
+
+        output = run("restaurar", str(archive))
+
+        self.assertLessEqual(set(MigrationLoader(None).disk_migrations), self.applied())
+        database = sqlite3.connect(self.data / "raizes.sqlite3")
+        self.addCleanup(database.close)
+        self.assertEqual(database.execute("select name from family_place").fetchall(), [("Porto",)])
+        self.assertIn(gettext(OLDER), output)
+        self.assertNotIn(restaurar.ALIAS, connections.settings)
+
+    def test_a_backup_of_this_version_is_restored_as_it_is(self):
+        self.fill_with_the_real_tables()
+        archive = self.make_backup()
+
+        with mock.patch("access.management.commands.restaurar.call_command") as migrate:
+            output = run("restaurar", str(archive))
+
+        migrate.assert_not_called()
+        self.assertNotIn(gettext(OLDER), output)
+
+    def test_a_backup_of_a_newer_version_changes_nothing(self):
+        self.fill_with_the_real_tables()
+        database = sqlite3.connect(self.data / "raizes.sqlite3")
+        database.execute(
+            "insert into django_migrations (app, name, applied)"
+            " values ('family', '0999_from_the_future', '2030-01-01')"
+        )
+        database.commit()
+        database.close()
+        archive = self.make_backup()
+        before = self.contents()
+
+        with self.assertRaisesRegex(CommandError, "family.0999_from_the_future"):
+            run("restaurar", str(archive))
+
+        self.assertEqual(self.contents(), before)
+        self.assertEqual(list(self.backups.iterdir()), [archive])
+
+    def test_a_database_that_cannot_be_updated_changes_nothing(self):
+        self.fill()
+        with closing(sqlite3.connect(self.data / "raizes.sqlite3")) as database:
+            database.execute("delete from django_migrations where app = 'family'")
+            database.commit()
+        archive = self.make_backup()
+        before = self.contents()
+
+        with mock.patch(
+            "access.management.commands.restaurar.call_command", side_effect=DatabaseError("boom")
+        ):
+            with self.assertRaisesRegex(CommandError, "boom"):
+                run("restaurar", str(archive))
+
+        self.assertEqual(self.contents(), before)
+        self.assertEqual(list(self.backups.iterdir()), [archive])
 
     def test_restore_rejects_zip_slip_entries(self):
         bad_names = (

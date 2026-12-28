@@ -4,12 +4,17 @@ The backup wins: its data folder and its `.env` (family, secret key, e-mail)
 take the place of what is here, whole: a file that is not in the backup does not
 stay. What was here is first saved in backups/. If something fails, nothing changes.
 """
+import sqlite3
 import tempfile
 import zipfile
+from contextlib import closing, contextmanager
 from pathlib import Path, PurePosixPath
 
 from django.conf import settings
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
+from django.db import DatabaseError, connections
+from django.db.migrations.loader import MigrationLoader
 from django.utils.translation import gettext as _
 
 from access.management.commands.backup import LEFT_OUT, make_backup
@@ -18,6 +23,30 @@ from config.files import remove_folder, swap
 
 # The data folders a backup can hold, and the database inside each one.
 FOLDERS = {"data": "raizes.sqlite3", "demo": "demo.sqlite3"}
+# The name Django gives to the database of the backup while it is being prepared.
+ALIAS = "being_restored"
+
+
+@contextmanager
+def connected(database):
+    """Let Django use this database file (the one in the settings is another)."""
+    connections.settings[ALIAS] = {**connections.settings["default"], "NAME": database}
+    try:
+        yield ALIAS
+    finally:
+        # Closed: Windows does not move a folder with an open file.
+        connections[ALIAS].close()
+        del connections[ALIAS]
+        del connections.settings[ALIAS]
+
+
+def applied_migrations(database):
+    with closing(sqlite3.connect(database)) as opened:
+        if not opened.execute(
+            "select 1 from sqlite_master where name = 'django_migrations'"
+        ).fetchone():
+            return set()
+        return set(opened.execute("select app, name from django_migrations"))
 
 
 class Command(BaseCommand):
@@ -88,11 +117,7 @@ class Command(BaseCommand):
             self.extract(zipped, entries, new)
             names = [name for name in FOLDERS if (new / name).is_dir()]
             for name in names:
-                if not (new / name / FOLDERS[name]).is_file():
-                    raise CommandError(
-                        _("The backup has no database (%(file)s). Nothing was replaced.")
-                        % {"file": f"{name}/{FOLDERS[name]}"}
-                    )
+                self.prepare_database(new / name / FOLDERS[name])
             self.save_what_is_there(names)
             self.put_in_place(new, old)
             remove_folder(old)
@@ -118,6 +143,40 @@ class Command(BaseCommand):
         except Exception as error:
             raise CommandError(
                 _("The backup could not be read (%(error)s). Nothing was replaced.")
+                % {"error": error}
+            )
+
+    def prepare_database(self, database):
+        """Refuse the database of a newer version; bring an older one up to date."""
+        if not database.is_file():
+            raise CommandError(
+                _("The backup has no database (%(file)s). Nothing was replaced.")
+                % {"file": f"{database.parent.name}/{database.name}"}
+            )
+        try:
+            applied = applied_migrations(database)
+            migrations = MigrationLoader(None).disk_migrations
+            # A migration that joins old ones ("squashed") knows their names.
+            known = set(migrations).union(*(m.replaces for m in migrations.values()))
+            if applied - known:
+                names = ", ".join(sorted(".".join(migration) for migration in applied - known))
+                raise CommandError(
+                    _(
+                        "The backup is from a newer version of Raízes (it has %(names)s). "
+                        "Update the code first and try again. Nothing was replaced."
+                    )
+                    % {"names": names}
+                )
+            if set(migrations) - applied:
+                # As `instalar` does. Here on the copy: a failure touches nothing.
+                with connected(database) as alias:
+                    call_command("migrate", database=alias, interactive=False, verbosity=0)
+                self.stdout.write(
+                    _("The backup is from an older version: its database was updated.")
+                )
+        except (sqlite3.Error, DatabaseError) as error:
+            raise CommandError(
+                _("The database of the backup cannot be used (%(error)s). Nothing was replaced.")
                 % {"error": error}
             )
 
