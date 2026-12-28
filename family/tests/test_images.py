@@ -1,7 +1,10 @@
 """Smaller copies of the photos: the originals never go to the site."""
 import io
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
+from unittest import mock
 
 from django.test import SimpleTestCase, TestCase, override_settings
 from PIL import Image
@@ -129,6 +132,55 @@ class MakeVariantTests(VariantTestCase):
 
         with self.assertRaises(VariantError):
             make_variant("photos/fake.jpg", THUMB)
+
+
+class SameCopyAtTheSameTimeTests(VariantTestCase):
+    """Several visitors can open a new photo at the same moment."""
+
+    def files_in_the_cache(self):
+        return [path for path in self.cache.rglob("*") if path.is_file()]
+
+    def test_every_visitor_gets_the_copy(self):
+        visitors = 6
+        for number in range(8):
+            save_image(self.media / "photos" / f"{number}.jpg", size=(600, 400))
+        start = Barrier(visitors)
+
+        def visit(name):
+            start.wait()
+            try:
+                return make_variant(name, THUMB).is_file()
+            except VariantError:
+                return False
+
+        with ThreadPoolExecutor(visitors) as pool:
+            for number in range(8):
+                answers = list(pool.map(visit, [f"photos/{number}.jpg"] * visitors))
+                self.assertEqual(answers, [True] * visitors)
+
+        self.assertEqual(len(self.files_in_the_cache()), 8)
+
+    def test_the_copy_of_another_visitor_is_used_when_ours_cannot_be_put_in_place(self):
+        save_image(self.media / "photos" / "big.jpg")
+
+        def refused(temporary, cached):
+            # What Windows does when somebody else has just written the copy.
+            Path(cached).write_bytes(Path(temporary).read_bytes())
+            raise PermissionError("in use")
+
+        with mock.patch("os.rename", refused):
+            copy = make_variant("photos/big.jpg", THUMB)
+
+        self.assertEqual(self.files_in_the_cache(), [copy])
+
+    def test_a_copy_that_fails_leaves_no_temporary_file(self):
+        save_image(self.media / "photos" / "big.jpg")
+
+        with mock.patch.object(Image.Image, "save", side_effect=OSError("disk full")):
+            with self.assertRaises(VariantError):
+                make_variant("photos/big.jpg", THUMB)
+
+        self.assertEqual(self.files_in_the_cache(), [])
 
 
 class VariantUrlTests(SimpleTestCase):

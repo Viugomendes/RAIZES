@@ -11,6 +11,8 @@ Copies are kept in a cache folder, so each one is made only once, and are
 made again when the original changes.
 """
 import hashlib
+import os
+import tempfile
 from pathlib import Path, PurePosixPath
 
 from django.conf import settings
@@ -49,6 +51,28 @@ def _original(name: str) -> Path:
     return path
 
 
+def _put_in_cache(cached: Path, write) -> None:
+    """Write a copy with `write(temporary_path)` and give it its final name.
+
+    Each request writes its own temporary file: two visitors can ask for the
+    same new copy at the same moment.
+    """
+    cached.parent.mkdir(parents=True, exist_ok=True)
+    handle, name = tempfile.mkstemp(suffix=".tmp", dir=cached.parent)
+    os.close(handle)
+    temporary = Path(name)
+    try:
+        write(temporary)
+        try:
+            os.rename(temporary, cached)
+        except OSError:
+            # Windows refuses when the copy is already there: it is the same one.
+            if not cached.is_file():
+                raise
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def make_variant(name: str, width: int) -> Path:
     """Make (or reuse) the copy of `name` at `width` and return its path."""
     if width not in WIDTHS:
@@ -79,11 +103,13 @@ def make_variant(name: str, width: int) -> Path:
             # Nothing of the original file goes with the copy: no EXIF, no XMP,
             # no comments (Pillow would copy a JPEG comment otherwise).
             image.info = {}
-            cached.parent.mkdir(parents=True, exist_ok=True)
-            temporary = cached.with_suffix(".tmp")
             # No "exif" argument: the copy carries none of the original's data.
-            image.save(temporary, format="JPEG", quality=QUALITY, optimize=True, progressive=True)
-            temporary.replace(cached)
+            _put_in_cache(
+                cached,
+                lambda temporary: image.save(
+                    temporary, format="JPEG", quality=QUALITY, optimize=True, progressive=True
+                ),
+            )
     except (UnidentifiedImageError, OSError) as error:
         raise VariantError(f"not an image: {name!r}") from error
     return cached
