@@ -329,6 +329,7 @@ def _write_media(output_dir: Path) -> None:
     if problems:
         raise ExportError(_("Some files used by the pages could not be written."), problems)
 
+
 def _write_front_door(output_dir: Path) -> None:
     """The index.html at the top: it sends the visitor to the default language."""
     language = settings.LANGUAGE_CODE
