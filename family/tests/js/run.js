@@ -28,6 +28,24 @@ process.stdin.on("end", () => {
     }
   } else if (request.task === "mural") {
     result = request.days.map((day) => Mural.buildMural(data, day));
+  } else if (request.task === "mural-page") {
+    // Opens the news page on each day, on a small imitation of the page.
+    // start() reads the clock of the browser: it says noon of that day.
+    const RealDate = Date;
+    const attributes = { "data-lang": request.lang, "data-root": request.root };
+    result = request.days.map(({ y, m, d }) => {
+      global.Date = class extends RealDate {
+        constructor(...values) {
+          super(...(values.length ? values : [y, m - 1, d, 12]));
+        }
+      };
+      const parts = { mural: {}, "mural-strings": { textContent: JSON.stringify(request.strings) } };
+      Mural.start({
+        documentElement: { getAttribute: (name) => attributes[name] },
+        getElementById: (id) => parts[id],
+      }, data);
+      return parts.mural.innerHTML;
+    });
   } else if (request.task === "search") {
     const index = Search.buildIndex(data);
     result = request.criteria.map((criteria) => Search.filterPeople(index, criteria).map((entry) => entry.person.id));

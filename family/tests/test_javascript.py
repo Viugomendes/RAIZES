@@ -10,10 +10,12 @@ from pathlib import Path
 from unittest import skipUnless
 
 from django.test import SimpleTestCase
+from django.utils import translation
 
 from family.graph import load_family_graph
 from family.kinship import CENTER
 from family.site_data import build_site_data
+from family.strings import mural_strings
 
 from .base import DemoFamilyTestCase
 from .test_kinship import family, raised_by_grandparents, union
@@ -136,6 +138,18 @@ class MuralTests(JavaScriptTestCase):
         self.assertIn(("lia-carvalho-1996", 30), week)  # 12 May
         self.assertTrue(all(not self.person(person)["deceased"] for person, _years in week))
 
+    def test_the_week_goes_on_into_the_new_year_with_the_new_age(self):
+        theo = self.person("theo-carvalho-2021")
+        theo["birth"] = [2021, 1, 2]
+
+        december, before = self.mural("2026-12-28", "2026-12-26")
+
+        self.assertEqual(
+            [entry for entry in december["week"] if entry["person"] == theo["id"]],
+            [{"person": theo["id"], "day": {"y": 2027, "m": 1, "d": 2}, "years": 6, "isToday": False}],
+        )
+        self.assertNotIn(theo["id"], [entry["person"] for entry in before["week"]])
+
     def test_today_is_marked_in_the_week(self):
         (result,) = self.mural("2026-05-12")
         lia = next(entry for entry in result["week"] if entry["person"] == "lia-carvalho-1996")
@@ -206,6 +220,92 @@ class MuralTests(JavaScriptTestCase):
 
     def person(self, identifier):
         return next(p for p in self.data["people"] if p["id"] == identifier)
+
+
+class MuralPageTests(JavaScriptTestCase):
+    """The news board as the visitor sees it, in both languages."""
+
+    def pages(self, dates: list[str], lang: str, **arguments) -> list[str]:
+        with translation.override(lang):
+            strings = mural_strings()
+        days = [day(date) for date in dates]
+        pages = self.run_js("mural-page", days=days, lang=lang, strings=strings, **{"root": "/", **arguments})
+        for html in pages:
+            for leftover in ("%(", "undefined", "null", "NaN", "[object"):
+                self.assertNotIn(leftover, html)
+        return pages
+
+    def page(self, date: str, lang: str, **arguments) -> str:
+        return self.pages([date], lang, **arguments)[0]
+
+    def assert_shows(self, html: str, *texts: str):
+        for text in texts:
+            self.assertIn(text, html)
+
+    def test_birthday_today(self):
+        for lang, week, today, turns in (
+            ("pt-br", "Aniversários da semana", "Hoje", "faz 30 anos"),
+            ("es", "Cumpleaños de la semana", "Hoy", "cumple 30 años"),
+        ):
+            with self.subTest(lang=lang):
+                self.assert_shows(
+                    self.page("2026-05-12", lang), week, today, turns, "birthday is-today",
+                    f'<a href="/{lang}/people/lia-carvalho-1996/">Lia</a>',
+                )
+
+    def test_on_this_day_and_in_memory(self):
+        for lang in ("pt-br", "es"):
+            with self.subTest(lang=lang):
+                wedding = self.page("2026-11-18", lang)
+                self.assert_shows(wedding, 'class="mural-photo"', "Casamento de Anselmo e Dalva", "65")
+                self.assert_shows(
+                    self.page("2027-01-08", lang), 'class="mural-memory"', "12",
+                    f'<a href="/{lang}/people/anselmo-figueira-1940/">Anselmo Figueira</a>',
+                )
+
+    def test_a_quiet_day_shows_a_photo_a_quote_or_a_recipe(self):
+        for lang in ("pt-br", "es"):
+            month = "".join(self.pages([f"2026-03-{number:02d}" for number in range(1, 29)], lang))
+            with self.subTest(lang=lang):
+                self.assert_shows(month, "mural-photo", "mural-quote", "mural-recipe")
+
+    def test_new_on_the_site_links_to_each_kind_of_item(self):
+        photo = self.data["photos"][0]
+        self.data["news"] = [
+            {"type": "person", "key": "theo-carvalho-2021", "date": "2026-11-16"},
+            {"type": "photo", "key": str(photo["id"]), "date": "2026-11-16"},
+            {"type": "recipe", "key": "bolo-de-fuba-da-dalva", "date": "2026-11-16"},
+        ]
+        for lang in ("pt-br", "es"):
+            with self.subTest(lang=lang):
+                self.assert_shows(
+                    self.page("2026-11-17", lang), 'class="mural-news"', photo["large"],
+                    f'href="/{lang}/people/theo-carvalho-2021/"', f'href="/{lang}/recipes/bolo-de-fuba-da-dalva/"',
+                )
+
+    def test_the_exported_site_uses_relative_addresses(self):
+        html = self.page("2026-05-12", "es", root="../index.html")
+
+        self.assertIn('href="../es/people/lia-carvalho-1996/index.html"', html)
+
+    def test_names_are_never_read_as_html(self):
+        self.data["people"][0]["given"] = "<b>Lia</b>"
+        self.data["people"][0].update(birth=[1990, 5, 12], birthApprox=False, deceased=False)
+
+        html = self.page("2026-05-12", "pt-br")
+
+        self.assertIn("&lt;b&gt;Lia&lt;/b&gt;", html)
+        self.assertNotIn("<b>", html)
+
+    def test_an_empty_family_shows_only_a_notice(self):
+        empty = {
+            "people": [], "unions": [], "photos": [], "recipes": [], "phrases": [], "news": [], "newsDays": 30
+        }
+        for lang, notice in (("pt-br", "Ainda não há nada"), ("es", "Todavía no hay nada")):
+            with self.subTest(lang=lang):
+                html = self.page("2026-05-12", lang, data=empty)
+                self.assert_shows(html, 'class="notice"', notice)
+                self.assertNotIn("<section", html)
 
 
 class SearchTests(JavaScriptTestCase):
