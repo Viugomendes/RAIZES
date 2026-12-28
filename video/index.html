@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Raízes: vídeo de presentación</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
+    <style>
+    @font-face{font-family:"Gelasio";src:url("assets/fonts/gelasio-latin-400-normal.woff2") format("woff2");font-weight:400}
+    @font-face{font-family:"Gelasio";src:url("assets/fonts/gelasio-latin-400-italic.woff2") format("woff2");font-weight:400;font-style:italic}
+    @font-face{font-family:"Gelasio";src:url("assets/fonts/gelasio-latin-700-normal.woff2") format("woff2");font-weight:700}
+    @font-face{font-family:"Inter";src:url("assets/fonts/inter-latin-400-normal.woff2") format("woff2");font-weight:400}
+    @font-face{font-family:"Inter";src:url("assets/fonts/inter-latin-600-normal.woff2") format("woff2");font-weight:600}
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #1d1916; }
+    #main { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <div id="main" data-composition-id="main" data-start="0" data-duration="50" data-width="1920" data-height="1080">
+      <div id="foto" class="clip" style="z-index:1" data-composition-id="foto" data-composition-src="compositions/1-foto.html" data-start="0" data-duration="9" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="arbol-esc" class="clip" style="z-index:2" data-composition-id="arbol-esc" data-composition-src="compositions/2-arbol.html" data-start="9" data-duration="9.6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="persona" class="clip" style="z-index:3" data-composition-id="persona" data-composition-src="compositions/3-persona.html" data-start="18" data-duration="9" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="movil" class="clip" style="z-index:4" data-composition-id="movil" data-composition-src="compositions/4-movil.html" data-start="27" data-duration="9" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="pregunta" class="clip" style="z-index:5" data-composition-id="pregunta" data-composition-src="compositions/5-pregunta.html" data-start="35.2" data-duration="7.4" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="cierre" class="clip" style="z-index:6" data-composition-id="cierre" data-composition-src="compositions/6-cierre.html" data-start="42" data-duration="8" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <audio id="musica" src="assets/musica.mp3" data-start="0" data-duration="50" data-track-index="2" data-volume="1"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

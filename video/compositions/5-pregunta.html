@@ -1,0 +1,42 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Gelasio", serif; color: #2a2622; }
+    #preg-papel { position: absolute; inset: 0; background: #faf7f1; }
+    #preg-img { position: absolute; left: 110px; top: 180px; width: 1080px; height: 720px; box-shadow: 0 24px 70px rgba(50, 40, 20, 0.22); }
+    .preg-n { position: absolute; top: 400px; width: 160px; text-align: center; font-size: 38px; line-height: 56px; font-style: italic; opacity: 0; }
+    .preg-q { position: absolute; top: 386px; width: 160px; text-align: center; font-size: 66px; line-height: 80px; font-weight: 700; opacity: 0; }
+    #preg-t { position: absolute; left: 1280px; top: 540px; width: 570px; }
+    #preg-t div { transform: translateY(-50%); }
+    #preg-t1 { font-size: 68px; line-height: 1.18; opacity: 0; }
+    #preg-t2 { font-size: 92px; line-height: 1.1; font-weight: 700; color: #3f5a36; margin-top: 48px; opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="pregunta" data-width="1920" data-height="1080">
+    <div id="preg-papel"></div>
+    <img id="preg-img" src="assets/taller.png" alt="" />
+    <span class="preg-q" id="preg-q1" style="left:264px">?</span>
+    <span class="preg-q" id="preg-q2" style="left:426px">?</span>
+    <span class="preg-q" id="preg-q3" style="left:588px">?</span>
+    <span class="preg-q" id="preg-q4" style="left:750px">?</span>
+    <span class="preg-n" id="preg-n1" style="left:264px">Teodoro</span>
+    <span class="preg-n" id="preg-n2" style="left:426px">Horácio</span>
+    <div id="preg-t"><div>
+      <p id="preg-t1">En tu familia hay alguien que todavía lo sabe.</p>
+      <p id="preg-t2">Pregúntale hoy.</p>
+    </div></div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const entra = (s, t, d = 0.45) => tl.fromTo(s, { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: d, ease: "power2.out" }, t);
+      // La foto sale del enlace «¿Quién es?» del teléfono.
+      tl.fromTo("#preg-papel", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 0.15);
+      tl.fromTo("#preg-img", { x: 482, y: 19, scale: 0.06, opacity: 0 }, { x: 0, y: 0, scale: 1, opacity: 1, duration: 0.85, ease: "power3.inOut" }, 0);
+      tl.to(".preg-q", { opacity: 1, duration: 0.2, stagger: 0.07 }, 0.95);
+      entra("#preg-t1", 1.3);
+      tl.to("#preg-q1", { opacity: 0, filter: "blur(8px)", duration: 0.25 }, 2.5); entra("#preg-n1", 2.65);
+      tl.to("#preg-q2", { opacity: 0, filter: "blur(8px)", duration: 0.25 }, 3.0); entra("#preg-n2", 3.15);
+      entra("#preg-t2", 3.9);
+      window.__timelines["pregunta"] = tl;
+    })();
+  </script>
+</template>

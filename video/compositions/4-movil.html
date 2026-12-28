@@ -1,0 +1,59 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #faf7f1; overflow: hidden; font-family: "Gelasio", serif; color: #2a2622; }
+    #movil-tel { position: absolute; left: 1010px; top: 0; width: 741px; height: 1634px; border-radius: 76px; background: #faf7f1; box-shadow: 0 0 0 16px #2a2622, 0 40px 90px rgba(50, 40, 20, 0.28); }
+    #movil-pant { position: absolute; inset: 0; border-radius: 76px; overflow: hidden; background: #faf7f1; }
+    #movil-pant img { position: absolute; left: 0; top: 0; width: 741px; display: block; }
+    #movil-escrita { clip-path: inset(1247px 640px 285px 100px); }
+    #movil-inicio { position: absolute; inset: 0; background: #faf7f1; overflow: hidden; }
+    #movil-inicio #movil-barra { top: 1518px; }
+    .movil-toque { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; background: rgba(42, 38, 34, 0.32); opacity: 0; }
+    #movil-marco { position: absolute; left: 36px; top: 700px; width: 669px; height: 186px; border: 6px solid #3f5a36; border-radius: 26px; opacity: 0; }
+    .movil-t { position: absolute; left: 110px; top: 540px; width: 800px; opacity: 0; font-size: 100px; line-height: 1.12; }
+    .movil-t p { transform: translateY(-50%); }
+    .movil-t b { color: #3f5a36; }
+  </style>
+  <div id="root" data-composition-id="movil" data-width="1920" data-height="1080">
+    <div id="movil-tel" data-layout-allow-overflow>
+      <div id="movil-pant">
+        <img src="assets/clave.png" alt="" />
+        <img id="movil-escrita" src="assets/clave-escrita.png" alt="" />
+        <div class="movil-toque" id="movil-toque1" style="left:370px;top:1545px"></div>
+        <div id="movil-inicio">
+          <div id="movil-scroll"><img src="assets/inicio.png" alt="" /><div id="movil-marco"></div>
+            <div class="movil-toque" id="movil-toque2" style="left:122px;top:1542px"></div></div>
+          <img id="movil-barra" src="assets/barra.png" alt="" />
+        </div>
+      </div>
+    </div>
+    <div class="movil-t" id="movil-t1"><p><b>Privado.</b><br />Solo entra tu familia.</p></div>
+    <div class="movil-t" id="movil-t2"><p>Avisa de los <b>cumpleaños</b>.</p></div>
+    <div class="movil-t" id="movil-t3"><p>Y pregunta por <b>quien falta</b>.</p></div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const entra = (s, t) => tl.fromTo(s, { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.35, ease: "power2.out" }, t);
+      const sale = (s, t) => tl.to(s, { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power1.in" }, t);
+      const toque = (s, t) => tl.fromTo(s, { opacity: 0, scale: 1.7 }, { opacity: 1, scale: 1, duration: 0.22, ease: "power2.out" }, t).to(s, { opacity: 0, scale: 1.25, duration: 0.25 }, t + 0.24);
+
+      tl.fromTo("#movil-tel", { y: 1130 }, { y: -775, duration: 1.0, ease: "expo.out" }, 0);
+      entra("#movil-t1", 0.45);
+      // La contraseña, punto a punto.
+      tl.fromTo("#movil-escrita", { clipPath: "inset(1255px 636px 285px 105px)" }, { clipPath: "inset(1255px 426px 285px 105px)", duration: 1.0, ease: "steps(8)" }, 1.15);
+      toque("#movil-toque1", 2.35);
+      tl.fromTo("#movil-inicio", { clipPath: "circle(0px at 370px 1545px)" }, { clipPath: "circle(1750px at 370px 1545px)", duration: 0.7, ease: "power2.inOut" }, 2.6);
+      tl.fromTo("#movil-tel", { y: -775 }, { y: 50, duration: 1.0, ease: "power3.inOut", immediateRender: false }, 2.75);
+      sale("#movil-t1", 2.75);
+      entra("#movil-t2", 3.45);
+      tl.fromTo("#movil-marco", { opacity: 0, scale: 1.08 }, { opacity: 1, scale: 1, duration: 0.4, ease: "power3.out" }, 3.95);
+      sale("#movil-t2", 5.7);
+      tl.fromTo("#movil-tel", { y: 50 }, { y: -775, duration: 1.0, ease: "power3.inOut", immediateRender: false }, 5.75);
+      tl.fromTo("#movil-scroll", { y: 0 }, { y: -228, duration: 1.0, ease: "power3.inOut" }, 5.75);
+      entra("#movil-t3", 6.35);
+      toque("#movil-toque2", 7.85);
+      sale("#movil-t3", 8.3);
+      window.__timelines["movil"] = tl;
+    })();
+  </script>
+</template>

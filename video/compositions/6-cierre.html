@@ -1,0 +1,37 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Gelasio", serif; color: #f6f1e7; text-align: center; }
+    #cierre-verde { position: absolute; inset: 0; background: #3f5a36; }
+    #cierre-marca { position: absolute; left: 810px; top: 96px; width: 300px; height: 300px; overflow: visible; }
+    #cierre-marca path { fill: none; stroke: #f6f1e7; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100 120; stroke-dashoffset: 110; }
+    #cierre-h { position: absolute; left: 0; right: 0; top: 408px; font-size: 220px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+    #cierre-p { position: absolute; left: 0; right: 0; top: 672px; font-size: 56px; line-height: 1.3; }
+    #cierre-u { position: absolute; left: 0; right: 0; top: 830px; }
+    #cierre-u span { display: inline-block; padding: 22px 44px; border-radius: 16px; background: #f6f1e7; color: #2f4528; font-family: "Inter", sans-serif; font-weight: 600; font-size: 40px; line-height: 1.2; }
+  </style>
+  <div id="root" data-composition-id="cierre" data-width="1920" data-height="1080">
+    <div id="cierre-verde"></div>
+    <svg id="cierre-marca" viewBox="4 1 24 28">
+      <path pathLength="100" class="cierre-r" d="M16 5v11v11" />
+      <path pathLength="100" class="cierre-r" d="M16 16c0 5-5 5-7 10" />
+      <path pathLength="100" class="cierre-r" d="M16 16c0 5 5 5 7 10" />
+      <circle id="cierre-c" cx="16" cy="6" r="3" fill="#f6f1e7" />
+    </svg>
+    <h1 id="cierre-h">Raízes</h1>
+    <p id="cierre-p">Gratis, de código abierto y solo para los tuyos.</p>
+    <div id="cierre-u"><span>github.com/Viugomendes/RAIZES</span></div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      // El verde nace de la interrogación que sigue sin nombre.
+      tl.fromTo("#cierre-verde", { clipPath: "circle(0px at 668px 426px)" }, { clipPath: "circle(1500px at 668px 426px)", duration: 0.6, ease: "power2.in" }, 0);
+      tl.fromTo("#cierre-c", { scale: 0, transformOrigin: "50% 50%" }, { scale: 1, duration: 0.45, ease: "back.out(1.6)" }, 0.55);
+      tl.to(".cierre-r", { strokeDashoffset: 0, autoRound: false, duration: 0.9, ease: "power2.inOut", stagger: 0.12 }, 0.8);
+      tl.fromTo("#cierre-h", { clipPath: "inset(-5% 50% -5% 50%)" }, { clipPath: "inset(-5% 0% -5% 0%)", duration: 0.8, ease: "power3.out" }, 1.35);
+      tl.fromTo("#cierre-p", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 2.1);
+      tl.fromTo("#cierre-u span", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out" }, 2.7);
+      window.__timelines["cierre"] = tl;
+    })();
+  </script>
+</template>

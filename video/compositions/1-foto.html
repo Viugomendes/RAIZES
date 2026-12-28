@@ -1,0 +1,47 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #1d1916; font-family: "Gelasio", serif; }
+    #foto-luz { position: absolute; inset: 0; background: #fff; opacity: 0; }
+    #foto-img { position: absolute; left: 110px; top: 180px; width: 1080px; height: 720px; }
+    #foto-img img { width: 1080px; height: 720px; display: block; }
+    .foto-n { position: absolute; top: 400px; width: 160px; text-align: center; font-size: 38px; line-height: 56px; font-style: italic; color: #2a2622; }
+    .foto-q { position: absolute; top: 386px; width: 160px; text-align: center; font-size: 66px; line-height: 80px; font-weight: 700; color: #2a2622; }
+    .foto-t { position: absolute; left: 1280px; width: 560px; top: 540px; font-size: 74px; line-height: 1.18; color: #f0e8dc; }
+    .foto-n, .foto-q, .foto-t { opacity: 0; }
+    .foto-t p { transform: translateY(-50%); }
+  </style>
+  <div id="root" data-composition-id="foto" data-width="1920" data-height="1080">
+    <div id="foto-luz"></div>
+    <div id="foto-img"><img src="assets/taller.png" alt="" /></div>
+    <span class="foto-n" id="foto-n1" style="left:264px">Teodoro</span>
+    <span class="foto-n" id="foto-n2" style="left:426px">Horácio</span>
+    <span class="foto-q" id="foto-q1" style="left:264px">?</span>
+    <span class="foto-q" id="foto-q2" style="left:426px">?</span>
+    <span class="foto-q" id="foto-q3" style="left:588px">?</span>
+    <span class="foto-q" id="foto-q4" style="left:750px">?</span>
+    <div class="foto-t" id="foto-t1"><p>Todas las familias tienen una foto así.</p></div>
+    <div class="foto-t" id="foto-t2"><p>Y cada año queda menos gente que sepa los nombres.</p></div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const aparece = (s, t, d = 0.5) => tl.fromTo(s, { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: d, ease: "power2.out" }, t);
+      const sale = (s, t, d = 0.35) => tl.fromTo(s, { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(8px)", duration: d, ease: "power1.in", immediateRender: false }, t);
+      aparece("#foto-t1", 0.35);
+      aparece("#foto-n1", 1.3); aparece("#foto-n2", 1.65);
+      aparece("#foto-q3", 2.3, 0.25); aparece("#foto-q4", 2.6, 0.25);
+      sale("#foto-t1", 3.5);
+      aparece("#foto-t2", 3.95);
+      sale("#foto-n2", 5.5, 0.6); aparece("#foto-q2", 5.9, 0.4);
+      sale("#foto-n1", 6.2, 0.6); aparece("#foto-q1", 6.6, 0.4);
+      sale("#foto-t2", 7.45);
+      tl.to(".foto-q", { opacity: 0, duration: 0.25 }, 7.75);
+      // La cabeza de Teodoro acaba justo donde estará su círculo en el árbol.
+      tl.fromTo("#foto-img", { clipPath: "circle(1300px at 234px 333px)" }, { clipPath: "circle(35.5px at 234px 333px)", duration: 1.05, ease: "power3.inOut", immediateRender: false }, 7.9);
+      tl.set("#foto-img", { transformOrigin: "234px 333px" }, 0);
+      tl.fromTo("#foto-img", { x: 0, y: 0, scale: 1 }, { x: 906, y: -93, scale: 2.1111, duration: 1.05, ease: "power3.inOut", immediateRender: false }, 7.9);
+      tl.fromTo("#foto-luz", { opacity: 0 }, { opacity: 1, duration: 0.7, ease: "power2.inOut" }, 8.2);
+      window.__timelines["foto"] = tl;
+    })();
+  </script>
+</template>
