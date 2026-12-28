@@ -119,6 +119,9 @@ function openTree(screen, { search = "", top = 200 } = {}) {
       svg.fire("pointerup", event);
       byId(id).focus();
     },
+    // Another tab or window; the browser gives the focus back to the same person.
+    leave: () => window.onblur && window.onblur(),
+    comeBackTo: (id) => byId(id).focus(),
     resize: (other) => { screen = other; window.innerHeight = other.height; window.onresize(); },
   };
 }
@@ -167,6 +170,42 @@ test("the tree stays still for a person already in view, and for a mouse or a fi
   tree.pointTo("mauro");
   assertCentredOn("lia", tree.drawn());
   assert.deepEqual(tree.scrolls, ["davi"]); // nothing scrolls for a finger
+});
+
+test("coming back from another tab moves nothing, and the next Tab key works", () => {
+  const tree = openTree(PHONE);
+  tree.tabTo("davi");
+  tree.key("Control"); // Ctrl + Tab, to another tab
+  const [before, scrolled] = [tree.drawn(), tree.scrolls.length];
+
+  tree.leave();
+  tree.comeBackTo("mauro"); // focused, but dragged out of view
+  assert.deepEqual(tree.drawn(), before);
+  assert.equal(tree.scrolls.length, scrolled);
+
+  tree.tabTo("mauro");
+  assert.equal(Math.round(tree.drawn().x), PEOPLE.mauro.x);
+});
+
+test("the Tab key works right after a press, and after coming back with the focus elsewhere", () => {
+  const pressed = openTree(PHONE);
+  pressed.pointTo("lia");
+  pressed.tabTo("mauro");
+  assert.equal(Math.round(pressed.drawn().x), PEOPLE.mauro.x);
+
+  const back = openTree(PHONE);
+  back.leave();
+  back.tabTo("mauro");
+  assert.equal(Math.round(back.drawn().x), PEOPLE.mauro.x);
+});
+
+test("after the Tab key, + goes to the person with the focus", () => {
+  const tree = openTree(COMPUTER);
+  tree.tabTo("mauro");
+  tree.press("tree-zoom-in");
+
+  const { x, y } = tree.drawn();
+  assert.deepEqual([Math.round(x), Math.round(y)], [PEOPLE.mauro.x, PEOPLE.mauro.y]);
 });
 
 test("the page scrolls when the bar at the bottom covers the name", () => {

@@ -347,26 +347,31 @@
   // ----- Going through the people with the Tab key -----
   // A person who gets the focus outside the view goes to the middle. Not with
   // a mouse or a finger: they are on the person already, and may be dragging.
-  var pressed = false;
-  document.addEventListener("pointerdown", function () {
-    pressed = true;
-  }, true);
+  // Nor on coming back from another tab or window, when the browser gives the
+  // focus again to the person who had it. Any key ends the pause.
+  var ignoreFocus = false;
+  function pauseFocus() {
+    ignoreFocus = true;
+  }
+  document.addEventListener("pointerdown", pauseFocus, true);
+  window.addEventListener("blur", pauseFocus);
   document.addEventListener("keydown", function () {
-    pressed = false;
+    ignoreFocus = false;
   }, true);
   svg.addEventListener("focusin", function (event) {
     var link = event.target.closest("a.person");
-    if (!link || pressed) {
+    if (!link || ignoreFocus) {
       return;
     }
+    var person = people.filter(function (one) {
+      return one.id === link.getAttribute("data-id");
+    })[0];
     var area = svg.getBoundingClientRect();
     var box = link.getBoundingClientRect(); // the circle and the name
     if (box.left < area.left || box.right > area.right || box.top < area.top || box.bottom > area.bottom) {
-      var person = people.filter(function (one) {
-        return one.id === link.getAttribute("data-id");
-      })[0];
       moveBy(person.x - view.x, person.y - view.y);
     }
+    anchor = person; // "+" goes to them
     link.scrollIntoView({ block: "nearest" }); // the page too, to where they are now
   });
 
