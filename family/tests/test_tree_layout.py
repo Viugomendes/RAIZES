@@ -88,6 +88,33 @@ class BandsTests(SimpleTestCase):
         )
 
 
+class ImpossibleFamilyTests(SimpleTestCase):
+    """Data saved before the panel refused it: somebody is their own ancestor."""
+
+    def test_the_drawing_ends_and_keeps_everybody(self):
+        families = {
+            "granddaughter with grandmother": family(
+                union("gm gd", "daughter"), union("daughter", "gd other"), union("other", "child")
+            ),
+            "own parent": family(union("me", "me sister")),
+        }
+        for name, graph in families.items():
+            for central in (None, *graph.people):
+                with self.subTest(family=name, central=central):
+                    layout = layout_of(graph, central)
+                    self.assertEqual(set(layout.people), set(graph.people))
+                    self.assertLessEqual(len(layout.bands), len(graph.people))
+
+    def test_the_rest_of_the_family_is_still_below_its_parents(self):
+        graph = family(
+            union("gm gd", "daughter"), union("daughter", "gd other"), union("other", "child")
+        )
+        place = layout_of(graph, "child").people
+
+        self.assertLess(place["other"].layer, place["child"].layer)
+        self.assertLess(place["daughter"].layer, place["other"].layer)
+
+
 class BirthYearTests(SimpleTestCase):
     def test_inside_a_band_older_people_are_higher(self):
         graph = family(union("a b", "old middle young"))

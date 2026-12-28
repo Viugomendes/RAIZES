@@ -311,6 +311,24 @@ class ChildLinkTests(TestCase):
                 ChildLink(union=union, child=self.ramon).full_clean()
             self.assertIn("child", caught.exception.message_dict)
 
+    def test_a_new_partner_cannot_descend_from_a_child_of_the_union(self):
+        grandmother = make_person("Dalva", "Oliveira", birth_date="1940")
+        first_union = make_union(grandmother, children=[self.carmen])  # Carmen > Javier
+
+        for field in ("partner1", "partner2"):
+            for partner in (self.javier, self.carmen):
+                union = Union.objects.get(pk=first_union.pk)
+                setattr(union, field, partner)
+                with self.subTest(field=field, partner=str(partner)):
+                    with self.assertRaises(ValidationError) as caught:
+                        union.full_clean()
+                    self.assertEqual(list(caught.exception.message_dict), [field])
+
+    def test_any_other_partner_is_accepted_in_a_union_with_children(self):
+        self.union.partner2 = make_person("Luis", "Pérez", birth_date="1960")
+
+        self.union.full_clean()
+
     def test_deleting_a_union_removes_its_child_links(self):
         self.union.delete()
 

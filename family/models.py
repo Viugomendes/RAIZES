@@ -435,8 +435,29 @@ class Union(models.Model):
             errors["end_date"] = _("The end is before the start.")
         if self.end_date:
             self.ended = True
+        errors.update(self._descent_errors())
         if errors:
             raise ValidationError(errors)
+
+    def _descent_errors(self) -> dict:
+        """Nobody can be their own ancestor: a partner cannot be a child of
+        this union, nor descend from one (ChildLink.clean checks new children)."""
+        if self.pk is None:
+            return {}  # no children yet
+        children = [link.child for link in self.child_links.select_related("child")]
+        errors = {}
+        for field in ("partner1", "partner2") if children else ():
+            partner_id = getattr(self, f"{field}_id")
+            if partner_id is None:
+                continue
+            above = {partner_id} | ancestor_ids({partner_id})
+            for child in children:
+                if child.pk in above:
+                    errors[field] = _(
+                        "This person is %(child)s, or descends from %(child)s, who is a child of "
+                        "this union. If the child is wrong, remove it and save before changing the partner."
+                    ) % {"child": child}
+        return errors
 
     def save(self, *args, **kwargs):
         if self.end_date:

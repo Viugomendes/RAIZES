@@ -181,13 +181,21 @@ class _Skeleton:
         # A child must be below both parents. When the parents are from
         # different generations (an uncle with his niece, say), the counted
         # generation may follow the upper parent: push the child down, and
-        # its descendants with it. The admin forbids cycles, so this ends.
+        # its descendants with it. In wrong data somebody may be their own
+        # ancestor: those links do not count here, or this would never end.
+        parents_of = {
+            person: [
+                parent.person
+                for parent in self.graph.parents(person)
+                if not self.graph.is_ancestor(person, parent.person)
+            ]
+            for person in self.graph.people
+        }
         changed = True
         while changed:
             changed = False
             for person in self.graph.people:
-                parents = [parent.person for parent in self.graph.parents(person)]
-                lowest_parent = max((generation[p] for p in parents), default=None)
+                lowest_parent = max((generation[p] for p in parents_of[person]), default=None)
                 if lowest_parent is not None and generation[person] <= lowest_parent:
                     generation[person] = lowest_parent + 1
                     changed = True

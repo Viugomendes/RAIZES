@@ -85,6 +85,9 @@ class FamilyGraph:
                         pending.append(partner)
         return found
 
+    def is_ancestor(self, person: str, other: str) -> bool:
+        return person in self._ancestors([other])
+
     def _skips_a_generation(self, union: UnionRecord, child: str, kind: str) -> bool:
         """True when a child was raised or adopted by someone who is already
         an ancestor through the child's other parents (a grandmother, say)."""
@@ -195,7 +198,7 @@ class FamilyGraph:
 
     def _in_direct_line(self, person: str, other: str) -> bool:
         """True when one of them is an ancestor of the other."""
-        return person in self._ancestors([other]) or other in self._ancestors([person])
+        return self.is_ancestor(person, other) or self.is_ancestor(other, person)
 
     def siblings(self, person: str) -> Siblings:
         """Full, half and step siblings. Each sibling is in exactly one group.
