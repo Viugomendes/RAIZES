@@ -320,6 +320,16 @@ class UnionAdminTests(AdminTestCase):
         self.assertRedirects(removed, "/painel/family/union/")
         self.assertFalse(union.child_links.exists())
 
+    def test_children_without_a_birth_date_are_last_in_the_form(self):
+        zoe, ana = make_person("Zoe", "García"), make_person("Ana", "García")
+        leo = make_person("Leo", "García", birth_date="1988")
+        union = make_union(self.ramon, children=[zoe, self.javier, ana, leo])
+
+        response = self.client.get(f"/painel/family/union/{union.pk}/change/")
+
+        forms = response.context["inline_admin_formsets"][0].formset.initial_forms
+        self.assertEqual([form.instance.child for form in forms], [leo, self.javier, zoe, ana])
+
     def test_ancestor_as_child_shows_an_error_when_editing(self):
         make_union(self.ramon, self.carmen, children=[self.javier])
         javier_union = make_union(self.javier)

@@ -7,6 +7,8 @@ from typing import NamedTuple
 from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin.actions import delete_selected
+from django.db.models import F, Value
+from django.db.models.functions import NullIf
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
@@ -136,6 +138,8 @@ class PersonAdmin(admin.ModelAdmin):
 class ChildLinkInline(admin.TabularInline):
     model = ChildLink
     extra = 1
+    # As on the site: without a birth date (stored as an empty text), last.
+    ordering = (NullIf(F("child__birth_date"), Value("")).asc(nulls_last=True), "id")
     autocomplete_fields = ("child",)
 
 
