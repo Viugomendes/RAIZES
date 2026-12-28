@@ -21,6 +21,7 @@ from django.core.management import CommandError, call_command
 from django.db import DatabaseError, connections
 from django.db.migrations.loader import MigrationLoader
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import translation
 from django.utils.translation import gettext
 
 from access.management.commands import restaurar
@@ -1146,6 +1147,7 @@ class DemoPasswordTests(TestCase):
         self.assertTrue(SiteSettings.get().check_view_password("senha-da-demonstracao"))
         self.assertIn("senha-da-demonstracao", output)
 
+    @translation.override("pt-br")
     def test_the_summary_counts_one_and_many(self):
         self.assertIn(
             "2 pessoas, 1 união, 1 lugar, 1 foto, 1 gravação, 1 receita.", self.load_demo()
@@ -1199,6 +1201,7 @@ class CleanUpTests(TempProject, TestCase):
         self.assertIn("4,0", text.replace(".", ","))  # and of all together
         self.assertEqual(self.files(), {*self.used, *self.unused})
 
+    @translation.override("pt-br")
     def test_the_total_counts_one_and_many(self):
         self.assertIn("Total: 2 arquivos, ", run("limpar"))
         (self.media / self.unused[0]).unlink()
@@ -1345,8 +1348,6 @@ class HelpTests(SimpleTestCase):
     def test_every_command_prints_its_help(self):
         from contextlib import redirect_stdout
 
-        from django.utils import translation
-
         for name, expected in self.COMMANDS.items():
             with self.subTest(command=name), translation.override("pt-br"):
                 out = io.StringIO()
@@ -1358,8 +1359,6 @@ class HelpTests(SimpleTestCase):
 
     def test_option_help_is_translated(self):
         from contextlib import redirect_stdout
-
-        from django.utils import translation
 
         with translation.override("es"):
             out = io.StringIO()
