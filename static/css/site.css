@@ -683,7 +683,8 @@ html[data-theme="dark"] .theme-label-dark {
     margin: 0;
     overflow: visible;
     clip: auto;
-    font-size: 0.82rem;
+    /* The limit keeps the longest name whole when the phone has large letters. */
+    font-size: min(0.82rem, 5.5vw);
     line-height: 1.2;
   }
 
@@ -1902,7 +1903,8 @@ button {
 
 .photo-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  /* min(): with large letters, 11rem can be wider than a phone. */
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
   gap: 1rem;
   margin: 0 0 1rem;
   padding: 0;

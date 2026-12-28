@@ -118,7 +118,10 @@ class HeaderTests(TestCase):
         label = re.search(r"\.site-nav \.nav-search \.nav-label \{([^}]*)\}", phone).group(1)
 
         self.assertIn("position: static", label)
-        self.assertGreaterEqual(float(re.search(r"font-size: ([\d.]+)rem", label).group(1)) * 16, 12)
+        # Never cut, even with letters at 200% on the narrowest phones.
+        size, limit = re.search(r"font-size: min\(([\d.]+)rem, ([\d.]+)vw\)", label).groups()
+        self.assertGreaterEqual(float(size) * 16, 12)
+        self.assertGreaterEqual(float(limit) * 320 / 100, 12)
         # What makes room for the bar follows its height.
         self.assertEqual(phone.count("calc(var(--bottom-bar) + env(safe-area-inset-bottom))"), 2)
 

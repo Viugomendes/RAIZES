@@ -431,6 +431,11 @@ class OtherPagesTests(PersonPageTestCase):
         self.assertIn("já foi identificado", html)
         self.assertNotIn("ninguém identificou", html)
 
+    def test_photos_are_never_wider_than_the_page_with_large_letters(self):
+        css = (settings.BASE_DIR / "static" / "css" / "site.css").read_text(encoding="utf-8")
+
+        self.assertRegex(css, r"\.photo-grid \{[^}]*minmax\(min\(11rem, 100%\), 1fr\)")
+
     def test_place_link_in_a_text_opens_the_map(self):
         html = self.page("lia-carvalho-1996")
 
