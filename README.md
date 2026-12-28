@@ -741,6 +741,9 @@ To start the real family after trying the invented one:
     `[[receita:bolo-de-fuba-da-dalva]]` the title of a recipe (`place:`,
     `recipe:` and `receta:` work too);
   - `[04:12]` links to that minute of the interview.
+
+  Before deleting a person, the panel lists the texts that mention them, with
+  a link to correct each one: the export stops while a link points nowhere.
 - **Interview:** paste the normal YouTube link (`youtube.com/watch?v=...`
   or `youtu.be/...`).
 

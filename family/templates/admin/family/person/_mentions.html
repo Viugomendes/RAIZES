@@ -1,0 +1,9 @@
+{% load i18n %}
+{% if mentions %}
+  <div class="raizes-mentions">
+    <ul class="messagelist"><li class="warning">{% translate "These texts mention who you are deleting. Their links will stop working, and the site cannot be exported until you correct them:" %}</li></ul>
+    <ul>
+      {% for mention in mentions %}<li><a href="{{ mention.url }}">{{ mention.name }}</a> ({{ mention.where }})</li>{% endfor %}
+    </ul>
+  </div>
+{% endif %}

@@ -1,7 +1,7 @@
 """Texts of the pages: Markdown, [[links]] and [mm:ss] interview minutes."""
 from django.test import SimpleTestCase
 
-from family.markup import LinkTargets, render_text
+from family.markup import LinkTargets, linked_people, render_text
 
 TARGETS = LinkTargets(
     people={"ramon-garcia-1962": "Ramón García Ortega", "marta-garcia-1964": "Marta García"},
@@ -14,6 +14,13 @@ VIDEO = "dQw4w9WgXcQ"
 
 def render(text, video_id=None):
     return render_text(text, TARGETS, video_id=video_id)
+
+
+class LinkedPeopleTests(SimpleTestCase):
+    def test_only_links_to_people_count(self):
+        text = "[[lia-1996]], [[ bento-1993 | o Bento ]], [[lugar:recife]], [[receita:bolo]], lia-1990"
+
+        self.assertEqual(linked_people(text), {"lia-1996", "bento-1993"})
 
 
 class MarkdownTests(SimpleTestCase):

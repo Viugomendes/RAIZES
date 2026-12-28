@@ -2,8 +2,12 @@
 
 Registered on the panel at /painel/ (access/admin_site.py); never exported with the site.
 """
+from typing import NamedTuple
+
 from django.conf import settings
 from django.contrib import admin, messages
+from django.contrib.admin.actions import delete_selected
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from access.admin_site import site
@@ -11,7 +15,7 @@ from access.admin_site import site
 from .datecheck import person_date_warnings, union_date_warnings
 from .markup import LinkTargets
 from .models import TEXT_SECTIONS, ChildLink, Clip, Person, Photo, Place, Recipe, Union
-from .textcheck import person_problems, union_problems
+from .textcheck import person_problems, texts_mentioning, union_problems
 
 # The header always says which family is loaded, so that real data is never
 # typed into the invented family by mistake (or the other way round).
@@ -35,6 +39,21 @@ def show_warnings(request, problems: list[str]) -> None:
         messages.warning(request, problem)
 
 
+class Mention(NamedTuple):
+    """A text with a link to a person who is about to be deleted."""
+
+    name: str
+    where: str
+    url: str  # where to edit it
+
+
+def mentions_of(people) -> list[Mention]:
+    return [
+        Mention(str(record), where, reverse(f"admin:family_{record._meta.model_name}_change", args=[record.pk]))
+        for record, where in texts_mentioning(people)
+    ]
+
+
 @admin.register(Place, site=site)
 class PlaceAdmin(admin.ModelAdmin):
     list_display = ("name", "slug", "latitude", "longitude")
@@ -46,6 +65,7 @@ class PlaceAdmin(admin.ModelAdmin):
 class PersonAdmin(admin.ModelAdmin):
     list_display = ("full_name", "identifier", "years_display", "deceased", "confirmed")
     list_filter = ("confirmed", "deceased", "sex")
+    actions = ("delete_selected",)
     search_fields = ("given_name", "surname", "nickname", "other_names", "identifier")
     autocomplete_fields = (
         "birth_place",
@@ -97,6 +117,20 @@ class PersonAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
         show_warnings(request, person_problems(obj, LinkTargets.from_database()))
         show_warnings(request, person_date_warnings(obj))
+
+    # Both confirmations of deleting list the texts that would keep a broken
+    # link (templates/admin/family/person/). It is a warning: nothing is blocked.
+
+    def render_delete_form(self, request, context):
+        context["mentions"] = mentions_of([context["object"]])
+        return super().render_delete_form(request, context)
+
+    @admin.action(permissions=["delete"], description=delete_selected.short_description)
+    def delete_selected(self, request, queryset):
+        response = delete_selected(self, request, queryset)
+        if response is not None:  # None: already confirmed and deleted
+            response.context_data["mentions"] = mentions_of(queryset)
+        return response
 
 
 class ChildLinkInline(admin.TabularInline):

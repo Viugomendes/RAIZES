@@ -158,6 +158,64 @@ class PersonAdminTests(AdminTestCase):
         self.assertNotContains(response, "Ramón García")
 
 
+class DeleteMentionedPersonTests(AdminTestCase):
+    """Deleting a person says which texts would be left with a broken link."""
+
+    def setUp(self):
+        super().setUp()
+        self.marta = make_person("Marta", "García", birth_date="1964")
+        self.leo = make_person("Leo", "Ruiz", birth_date="1990")
+        self.ana = make_person("Ana", "Ruiz", childhood="Com [[ marta-garcia-1964 | a tia]].")
+        self.union = make_union(self.ana, story="Apresentados por [[marta-garcia-1964]].")
+        self.cake = Recipe.objects.create(slug="cake", title="Bolo", text="De [[marta-garcia-1964]].")
+        self.links = [
+            f"/painel/family/person/{self.ana.pk}/change/",
+            f"/painel/family/union/{self.union.pk}/change/",
+            f"/painel/family/recipe/{self.cake.pk}/change/",
+        ]
+
+    def delete_selected(self, *people, **data):
+        return self.client.post(
+            "/painel/family/person/",
+            {"action": "delete_selected", "_selected_action": [person.pk for person in people], **data},
+        )
+
+    def assert_warns(self, response):
+        self.assertEqual([mention.url for mention in response.context["mentions"]], self.links)
+        for link in self.links:
+            self.assertContains(response, f'href="{link}"')
+        self.assertContains(response, "Infância e juventude")
+        self.assertContains(response, 'name="post"')  # it can still be confirmed
+
+    def test_the_confirmation_lists_the_texts_with_a_link_to_edit(self):
+        self.assert_warns(self.client.get(f"/painel/family/person/{self.marta.pk}/delete/"))
+
+    def test_deleting_several_people_lists_them_too(self):
+        self.assert_warns(self.delete_selected(self.marta, self.leo))
+
+    def test_a_person_nobody_mentions_has_no_warning(self):
+        for response in (
+            self.client.get(f"/painel/family/person/{self.leo.pk}/delete/"),
+            self.delete_selected(self.leo),
+        ):
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, 'class="raizes-mentions"')
+
+    def test_texts_that_are_deleted_too_are_not_listed(self):
+        self.marta.work = "Mãe de [[leo-ruiz-1990]] e irmã de [[marta-garcia-1964]]."
+        self.marta.save()
+
+        response = self.delete_selected(self.marta, self.leo)
+
+        self.assertEqual([mention.url for mention in response.context["mentions"]], self.links)
+
+    def test_both_ways_still_delete(self):
+        self.client.post(f"/painel/family/person/{self.marta.pk}/delete/", {"post": "yes"})
+        self.delete_selected(self.leo, post="yes")
+
+        self.assertEqual(list(Person.objects.all()), [self.ana])
+
+
 class UnionAdminTests(AdminTestCase):
     def setUp(self):
         super().setUp()

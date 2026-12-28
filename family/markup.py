@@ -61,6 +61,12 @@ class LinkTargets:
         )
 
 
+def linked_people(text: str) -> set[str]:
+    """The identifiers of the people a text has a [[link]] to."""
+    targets = {match[1].strip() for match in re.finditer(_WIKILINK, text or "")}
+    return {target for target in targets if ":" not in target}  # "lugar:", "receita:"
+
+
 @dataclass
 class Rendered:
     html: SafeString
