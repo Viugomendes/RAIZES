@@ -5,8 +5,9 @@ from pathlib import Path
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
+from access.admin import SiteSettingsAdmin
 from access.middleware import SESSION_KEY
 from access.models import SiteSettings, ViewerDevice
 from access.roles import REVIEWERS
@@ -86,6 +87,12 @@ class SettingsPageTests(TestCase):
                 response = self.client.get(self.url, HTTP_ACCEPT_LANGUAGE=language)
                 self.assertContains(response, words)
                 self.assertContains(response, "npx wrangler pages secret put SITE_PASSWORD")
+
+    def test_settings_page_says_the_cloudflare_site_must_be_published_again(self):
+        # Without a new publication the old password goes on working there.
+        with translation.override("en"):
+            description = str(SiteSettingsAdmin.fieldsets[1][1]["description"])
+        self.assertIn("SITE_PASSWORD, then publish the site again (see the README)", description)
 
 
 class ConnectedPageTests(TestCase):
