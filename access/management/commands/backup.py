@@ -96,7 +96,7 @@ def files_to_save(data: Path) -> set[Path]:
     return {
         path
         for path in files
-        if path.relative_to(data).parts[0] not in LEFT_OUT
+        if path.relative_to(data).parts[0].lower() not in LEFT_OUT
         and not path.name.endswith(JOURNAL_SUFFIXES)
     }
 
@@ -106,7 +106,10 @@ def write_backup(partial: Path, data: Path, database: Path, on_damage=None) -> N
     database = database.resolve()
     # Mode "x": two backups in the same second never write the same file.
     with (
-        zipfile.ZipFile(partial, "x", zipfile.ZIP_DEFLATED) as zipped,
+        # strict_timestamps: a scanned photo may be dated before 1980.
+        zipfile.ZipFile(
+            partial, "x", zipfile.ZIP_DEFLATED, strict_timestamps=False
+        ) as zipped,
         tempfile.TemporaryDirectory() as temp,
     ):
         # Before anything is written: the zip holds the secrets of .env.

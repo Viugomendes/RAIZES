@@ -75,7 +75,7 @@ class Command(BaseCommand):
     def left_out(self, name):
         """An older backup may still hold a folder that no longer travels."""
         parts = PurePosixPath(name.replace("\\", "/")).parts
-        return len(parts) > 1 and parts[1] in LEFT_OUT
+        return len(parts) > 1 and parts[1].lower() in LEFT_OUT
 
     def handle(self, *args, **options):
         archive = Path(options["archive"])
