@@ -30,7 +30,7 @@
       {% if not person.confirmed %}
         <p class="notice">{% translate "The details about this person have not been confirmed yet." %}</p>
       {% endif %}
-      <p class="person-actions"><a href="{% url 'family:tree' %}?person={{ person.identifier }}">{% translate "See in the tree" %}</a></p>
+      <p class="person-actions"><a class="button" href="{% url 'family:tree' %}?person={{ person.identifier }}">{% translate "See in the tree" %}</a></p>
     </div>
   </header>
 
@@ -82,22 +82,22 @@
 
       {% if parents %}
         <dt>{% translate "Parents" %}</dt>
-        <dd><ul class="relatives">{% for parent in parents %}<li>{% include "family/_person_link.html" with relative=parent.person note=parent.note %}</li>{% endfor %}</ul></dd>
+        <dd><ul class="relatives">{% for parent in parents %}<li>{% include "family/_person_link.html" with relative=parent.person note=parent.note chip=True %}</li>{% endfor %}</ul></dd>
       {% endif %}
 
       {% if full_siblings %}
         <dt>{% translate "Siblings" %}</dt>
-        <dd><ul class="relatives">{% for sibling in full_siblings %}<li>{% include "family/_person_link.html" with relative=sibling note="" %}</li>{% endfor %}</ul></dd>
+        <dd><ul class="relatives">{% for sibling in full_siblings %}<li>{% include "family/_person_link.html" with relative=sibling note="" chip=True %}</li>{% endfor %}</ul></dd>
       {% endif %}
 
       {% if half_siblings %}
         <dt>{% translate "Half-siblings" %}</dt>
-        <dd><ul class="relatives">{% for sibling in half_siblings %}<li>{% include "family/_person_link.html" with relative=sibling note="" %}</li>{% endfor %}</ul></dd>
+        <dd><ul class="relatives">{% for sibling in half_siblings %}<li>{% include "family/_person_link.html" with relative=sibling note="" chip=True %}</li>{% endfor %}</ul></dd>
       {% endif %}
 
       {% if step_siblings %}
         <dt>{% translate "Step-siblings" %}</dt>
-        <dd><ul class="relatives">{% for sibling in step_siblings %}<li>{% include "family/_person_link.html" with relative=sibling note="" %}</li>{% endfor %}</ul></dd>
+        <dd><ul class="relatives">{% for sibling in step_siblings %}<li>{% include "family/_person_link.html" with relative=sibling note="" chip=True %}</li>{% endfor %}</ul></dd>
       {% endif %}
 
       {% if unions %}
@@ -123,7 +123,7 @@
 
       {% if grandchildren %}
         <dt>{% translate "Grandchildren" %}</dt>
-        <dd><ul class="relatives">{% for grandchild in grandchildren %}<li>{% include "family/_person_link.html" with relative=grandchild note="" %}</li>{% endfor %}</ul></dd>
+        <dd><ul class="relatives">{% for grandchild in grandchildren %}<li>{% include "family/_person_link.html" with relative=grandchild note="" chip=True %}</li>{% endfor %}</ul></dd>
       {% endif %}
 
       {% if person.source %}

@@ -1119,8 +1119,8 @@ msgstr "El archivo .zip de la copia de seguridad."
 msgid "The backup is empty."
 msgstr "La copia de seguridad está vacía."
 
-msgid "The e-mail could not be sent (e-mail is not configured yet; see the README, section about e-mail). Write this panel password down now, it will not be shown again:"
-msgstr "No se pudo enviar el correo (el correo aún no está configurado; consulta el README, sección sobre correo). Anota ahora esta contraseña del panel, no se mostrará de nuevo:"
+msgid "The e-mail could not be sent (e-mail is not configured yet; see manual/email.md). Write this panel password down now, it will not be shown again:"
+msgstr "No se pudo enviar el correo (el correo aún no está configurado; consulta manual/email.md). Anota ahora esta contraseña del panel, no se mostrará de nuevo:"
 
 msgid "The panel password was sent to %(email)s."
 msgstr "La contraseña del panel fue enviada a %(email)s."
@@ -1186,8 +1186,8 @@ msgid "The backup failed (%(error)s). Nothing was saved."
 msgstr "La copia falló (%(error)s). No se guardó nada."
 
 # --- Painel e acesso, correções (2026-11-17) ---
-msgid "The site published on Cloudflare Pages has its own password: changing it here only affects the site served by this program. To change that one, run npx wrangler pages secret put SITE_PASSWORD, then publish the site again (see the README). Its devices are not listed here."
-msgstr "El sitio publicado en Cloudflare Pages tiene su propia contraseña: cambiarla aquí solo vale para el sitio servido por este programa. Para cambiar esa, ejecuta npx wrangler pages secret put SITE_PASSWORD y después publica el sitio de nuevo (consulta el README). Sus dispositivos no aparecen aquí."
+msgid "The site published on Cloudflare Pages has its own password: changing it here only affects the site served by this program. To change that one, run npx wrangler pages secret put SITE_PASSWORD, then publish the site again (see manual/cloudflare-pages.md). Its devices are not listed here."
+msgstr "El sitio publicado en Cloudflare Pages tiene su propia contraseña: cambiarla aquí solo vale para el sitio servido por este programa. Para cambiar esa, ejecuta npx wrangler pages secret put SITE_PASSWORD y después publica el sitio de nuevo (consulta manual/cloudflare-pages.md). Sus dispositivos no aparecen aquí."
 
 msgid "Tree view"
 msgstr "Vista"
@@ -2063,3 +2063,27 @@ msgstr "Tú"
 
 msgid "You are not linked in the tree yet"
 msgstr "Todavía no hay conexión entre tú y esta persona en el árbol"
+
+msgid "Our family tree"
+msgstr "Nuestro árbol genealógico"
+
+msgid "See the tree"
+msgstr "Ver el árbol"
+
+msgid "See the map"
+msgstr "Ver el mapa"
+
+msgid "<strong>%(counter)s</strong> person"
+msgid_plural "<strong>%(counter)s</strong> people"
+msgstr[0] "<strong>%(counter)s</strong> persona"
+msgstr[1] "<strong>%(counter)s</strong> personas"
+
+msgid "<strong>%(counter)s</strong> photo"
+msgid_plural "<strong>%(counter)s</strong> photos"
+msgstr[0] "<strong>%(counter)s</strong> foto"
+msgstr[1] "<strong>%(counter)s</strong> fotos"
+
+msgid "<strong>%(counter)s</strong> recipe"
+msgid_plural "<strong>%(counter)s</strong> recipes"
+msgstr[0] "<strong>%(counter)s</strong> receta"
+msgstr[1] "<strong>%(counter)s</strong> recetas"

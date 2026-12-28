@@ -40,7 +40,7 @@ class PersonHeaderTests(PersonPageTestCase):
         self.assertIn("ilustradora", header)
 
     def test_person_without_photo_shows_their_initials(self):
-        html = self.page("davi-amoreira-1995")
+        html = self.page("marcos-carvalho-1984")
 
         self.assertIn('class="avatar avatar-initials"', html)
         self.assertNotIn("<img class=\"avatar\"", html)

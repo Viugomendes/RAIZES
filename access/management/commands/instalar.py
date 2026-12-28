@@ -157,8 +157,8 @@ class Command(BaseCommand):
             # Shown once, here only: never logged.
             self.stdout.write(
                 _(
-                    "The e-mail could not be sent (e-mail is not configured yet; see the "
-                    "README, section about e-mail). Write this panel password down now, "
+                    "The e-mail could not be sent (e-mail is not configured yet; see "
+                    "manual/email.md). Write this panel password down now, "
                     "it will not be shown again:"
                 )
             )

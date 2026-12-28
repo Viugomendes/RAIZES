@@ -4,6 +4,24 @@
 {% block title %}{% translate "News" %} · {% endblock %}
 
 {% block content %}
+  {% if has_people %}
+    <section class="home-hero">
+      <div class="hero-text">
+        <p class="hero-eyebrow">{% translate "Our family tree" %}</p>
+        <p class="hero-name">{% if family_name %}{{ family_name }}{% else %}Raízes{% endif %}</p>
+        <ul class="hero-facts">
+          <li>{% blocktranslate count counter=hero.people %}<strong>{{ counter }}</strong> person{% plural %}<strong>{{ counter }}</strong> people{% endblocktranslate %}</li>
+          {% if hero.photos %}<li>{% blocktranslate count counter=hero.photos %}<strong>{{ counter }}</strong> photo{% plural %}<strong>{{ counter }}</strong> photos{% endblocktranslate %}</li>{% endif %}
+          {% if hero.recipes %}<li>{% blocktranslate count counter=hero.recipes %}<strong>{{ counter }}</strong> recipe{% plural %}<strong>{{ counter }}</strong> recipes{% endblocktranslate %}</li>{% endif %}
+        </ul>
+        <p class="hero-actions">
+          <a class="button button-main" href="{% url 'family:tree' %}">{% translate "See the tree" %}</a>
+          <a class="button" href="{% url 'family:map' %}">{% translate "See the map" %}</a>
+        </p>
+      </div>
+      {% include "family/_home_tree.html" %}
+    </section>
+  {% endif %}
   <div class="page-heading">
     <h1>{% translate "News" %}</h1>
     {# Shown by carousel.js when the strip of photos moves. #}

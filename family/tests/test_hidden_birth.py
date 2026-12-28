@@ -76,7 +76,7 @@ class HiddenBirthTestCase(IsolatedFilesMixin, TestCase):
         make_union(cls.dalva, children=[cls.ana])
         make_union(cls.ana, cls.rui, children=[cls.leo, cls.eva], start_date="1999-12-04", story="Na praia.")
         photo = Photo(caption="Na praia", date="2015-01-02", place=cls.recife)
-        photo.image.save("beach.png", ContentFile(draw_scene("beach", "")))
+        photo.image.save("beach.png", ContentFile(draw_scene("beach")))
         photo.people.set([cls.leo, cls.dalva, cls.eva])
         Recipe.objects.create(slug="cake", title="Bolo", author=cls.dalva, text="De [[leo-ruiz-2009]].")
 

@@ -5,6 +5,11 @@ from pathlib import Path
 from django.conf import settings
 from django.test import TestCase, override_settings
 
+from family.home_hero import LEAVES, build_home_hero
+from family.models import Person
+
+from .base import DemoFamilyTestCase
+
 
 class SiteSkeletonTests(TestCase):
     def test_root_address_redirects_to_the_default_language(self):
@@ -201,3 +206,36 @@ class HeaderTests(TestCase):
         self.assertIn("Mudar o tema (agora: escuro)", html)
 
         self.assertIn('<script src="/static/js/theme.js"></script>', html.split("</head>")[0])
+
+
+class HomeHeroTests(DemoFamilyTestCase):
+    """The family at the top of the News page."""
+
+    def test_it_says_the_family_and_leads_to_the_tree_and_the_map(self):
+        html = self.client.get("/es/").content.decode()
+        hero = re.search(r'<section class="home-hero">.*?</section>', html, re.DOTALL).group(0)
+
+        self.assertIn("Nuestro árbol genealógico", hero)
+        self.assertIn(f"<strong>{Person.objects.count()}</strong> personas", hero)
+        self.assertIn('href="/es/tree/"', hero)
+        self.assertIn('href="/es/tree/map/"', hero)
+
+    def test_the_central_person_is_in_the_middle_of_the_drawn_tree(self):
+        leaves = build_home_hero()["leaves"]
+
+        self.assertEqual(len(leaves), len(LEAVES))
+        self.assertIn("lia-carvalho-1996", leaves[0]["photo"])
+        self.assertEqual(len({leaf["photo"] for leaf in leaves}), len(LEAVES))
+
+    def test_without_a_photo_of_the_central_person_every_leaf_is_still_used(self):
+        Person.objects.filter(identifier="lia-carvalho-1996").update(photo="")
+
+        self.assertTrue(all(leaf["photo"] for leaf in build_home_hero()["leaves"]))
+
+    def test_without_photos_the_leaves_are_empty(self):
+        Person.objects.update(photo="")
+
+        html = self.client.get("/pt-br/").content.decode()
+
+        self.assertEqual(html.count('class="hero-leaf is-empty"'), len(LEAVES))
+        self.assertNotIn("<image", html)

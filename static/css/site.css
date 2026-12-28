@@ -1,4 +1,21 @@
-/* Raízes: styles shared by every page. No external fonts or libraries. */
+/* Raízes: styles shared by every page. Nothing comes from other servers: the
+   font of the titles is in static/vendor/. */
+
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../vendor/fraunces/fraunces-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Fraunces";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../vendor/fraunces/fraunces-latin-wght-italic.woff2") format("woff2");
+}
 
 :root {
   --paper: #faf7f1;
@@ -37,9 +54,13 @@
   --tree-line: #8f867c;
   --tree-union: #4d463f;
   --swatch: #3a3531;
-  --radius: 10px;
+  --radius: 14px;
+  --lift: 0 1px 2px rgba(60, 45, 20, 0.05), 0 6px 20px rgba(60, 45, 20, 0.05);
+  --crown: #dfe8d5;
+  --crown-deep: #7d966c;
+  --wood: #8a6a4a;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-serif: Georgia, "Times New Roman", serif;
+  --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
   color-scheme: light;
 }
 
@@ -81,6 +102,10 @@
     --tree-line: #8d8377;
     --tree-union: #d3c8b9;
     --swatch: #d3c8b9;
+    --lift: none;
+    --crown: #2f3b29;
+    --crown-deep: #6d8a5c;
+    --wood: #a98a68;
     color-scheme: dark;
   }
 }
@@ -119,6 +144,10 @@
   --tree-line: #8d8377;
   --tree-union: #d3c8b9;
   --swatch: #d3c8b9;
+  --lift: none;
+  --crown: #2f3b29;
+  --crown-deep: #6d8a5c;
+  --wood: #a98a68;
   color-scheme: dark;
 }
 
@@ -162,12 +191,15 @@ h1,
 h2,
 h3 {
   font-family: var(--font-serif);
-  line-height: 1.25;
+  font-weight: 620;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   margin: 0 0 0.5em;
+  overflow-wrap: break-word;
 }
 
 h1 {
-  font-size: 1.9rem;
+  font-size: min(2.1rem, 12vw);
 }
 
 h2 {
@@ -221,7 +253,8 @@ html {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  height: 48px;
+  /* In rem, and only the minimum: it grows with larger letters. */
+  min-height: 3rem;
   padding: 0 0.75rem 0 1.25rem;
   border-bottom: 1px solid var(--bar-line);
   transition: transform 0.25s ease;
@@ -265,11 +298,16 @@ html {
   font-weight: bold;
 }
 
+/* Without room for one line it takes two; only a very long name is cut. */
 .brand-family {
+  display: -webkit-box;
   overflow: hidden;
   color: var(--ink-soft);
   font-size: 0.9rem;
-  text-overflow: ellipsis;
+  line-height: 1.2;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .header-rule {
@@ -301,7 +339,7 @@ html {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  /* Without room for everything, the family name is cut: nothing overlaps. */
+  /* Without room for everything, the family name gives way: nothing overlaps. */
   min-width: min-content;
 }
 
@@ -312,7 +350,8 @@ html {
   height: 44px;
   padding: 0 0.6rem;
   color: var(--ink-soft);
-  font-size: 0.93rem;
+  /* The limit keeps everything inside the bar with large letters. */
+  font-size: min(0.93rem, 2.6vw);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -360,7 +399,7 @@ html {
   padding: 0 0.8rem;
   border-radius: 999px;
   color: var(--accent);
-  font-size: 0.93rem;
+  font-size: min(0.93rem, 2.6vw);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -453,7 +492,7 @@ html[data-theme="dark"] .theme-label-dark {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  height: 48px;
+  height: 3rem;
   padding: 0 0.75rem 0 1.25rem;
   border-bottom: 1px solid var(--bar-line);
   background: var(--paper);
@@ -627,9 +666,14 @@ html[data-theme="dark"] .theme-label-dark {
 
 /* On a small tablet: less space, and "My page" without its icon, so the family
    name fits. */
-@media (max-width: 52rem) {
+@media (max-width: 56rem) {
+  .site-header,
+  .site-nav {
+    gap: 0;
+  }
+
   .header-rule {
-    margin: 0 0.1rem;
+    margin: 0 0.35rem;
   }
 
   .site-nav a {
@@ -659,7 +703,7 @@ html[data-theme="dark"] .theme-label-dark {
   }
 
   .site-header {
-    height: 46px;
+    min-height: 46px;
     padding: 0 0.35rem 0 0.9rem;
   }
 
@@ -761,11 +805,17 @@ html[data-theme="dark"] .theme-label-dark {
     margin-left: 0;
   }
 
-  /* The limit keeps it inside the bar when the phone has large letters. */
+  /* The limit keeps it inside the bar when the phone has large letters; if
+     that is not enough, its two words go one under the other. */
   .my-page {
+    flex: initial;
     gap: 6px;
+    height: auto;
+    min-height: 44px;
     padding: 0 8px;
     font-size: min(0.93rem, 5vw);
+    line-height: 1.2;
+    white-space: normal;
   }
 
   .my-page .icon {
@@ -869,18 +919,17 @@ html[data-theme="dark"] .theme-label-dark {
 .leave-button {
   min-height: 44px;
   padding: 0.4rem 1rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: transparent;
-  color: var(--ink-soft);
+  color: var(--ink);
   font: inherit;
   cursor: pointer;
 }
 
 .leave-button:hover,
 .leave-button:focus-visible {
-  color: var(--ink);
-  border-color: var(--ink-soft);
+  border-color: var(--ink);
 }
 
 .notice {
@@ -894,11 +943,12 @@ html[data-theme="dark"] .theme-label-dark {
   color: var(--ink-soft);
 }
 
+/* In one piece (inline-block); it wraps only if it is wider than the line. */
 .years,
 .link-note {
+  display: inline-block;
   color: var(--ink-soft);
   font-size: 0.88em;
-  white-space: nowrap;
 }
 
 /* ---------- Page of a person ---------- */
@@ -907,8 +957,11 @@ html[data-theme="dark"] .theme-label-dark {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1.5rem;
-  margin-bottom: 2rem;
+  gap: 1.5rem 2rem;
+  margin-bottom: 1.5rem;
+  padding: 1.75rem;
+  border-radius: calc(var(--radius) * 1.5);
+  background: linear-gradient(120deg, var(--crown), var(--accent-soft) 60%, var(--paper));
 }
 
 .avatar {
@@ -1057,6 +1110,7 @@ html[data-theme="dark"] .theme-label-dark {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--lift);
 }
 
 .page-section > h2 {
@@ -1088,13 +1142,49 @@ html[data-theme="dark"] .theme-label-dark {
   list-style: none;
 }
 
-.relatives li {
-  display: inline;
+.relatives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }
 
-.relatives li + li::before {
-  content: " · ";
-  color: var(--ink-soft);
+.relatives li {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.45rem;
+  position: relative;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.2rem 0.8rem 0.2rem 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 1.4rem;
+  background: var(--paper);
+}
+
+/* The whole chip can be touched, not only the name. */
+.relatives li a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.chip-avatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.chip-initials {
+  display: inline-grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-serif);
+  font-size: 0.8rem;
 }
 
 .union + .union {
@@ -1230,6 +1320,7 @@ body.wide .site-main {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
+  box-shadow: var(--lift);
 }
 
 #family-tree {
@@ -1238,7 +1329,7 @@ body.wide .site-main {
   /* The height follows the proportions of the tree (set on the element),
      but never takes more than most of the screen. */
   height: auto;
-  max-height: min(70vh, 820px);
+  max-height: min(78vh, 900px);
   min-height: 260px;
   cursor: grab;
   /* One finger scrolls the page; two fingers move and zoom the tree. */
@@ -1332,6 +1423,15 @@ body.wide .site-main {
   fill: var(--tree-bg);
 }
 
+.person:not(.deceased) circle.dot {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.person.central text {
+  font-weight: 700;
+}
+
 .legend .swatch {
   fill: var(--swatch);
 }
@@ -1360,7 +1460,7 @@ a.person {
 .person:hover circle:not(.ring),
 .person:focus-visible circle:not(.ring) {
   stroke: var(--focus);
-  stroke-width: 3.5;
+  stroke-width: 4.5;
 }
 
 .person:focus-visible {
@@ -1373,6 +1473,7 @@ a.person {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--lift);
 }
 
 .legend summary {
@@ -1384,7 +1485,7 @@ a.person {
 
 .legend-columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
   gap: 0.5rem 2rem;
   margin-top: 0.8rem;
 }
@@ -1430,11 +1531,14 @@ a.person {
 }
 
 .page-heading h1 {
+  min-width: 0;
   margin: 0;
 }
 
 .view-tabs {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -1510,13 +1614,14 @@ body.tree-is-full {
 
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
   gap: 0.7rem 1rem;
   margin-bottom: 1.2rem;
   padding: 1rem 1.2rem;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--lift);
 }
 
 .filters[hidden] {
@@ -1552,7 +1657,7 @@ body.tree-is-full {
 
 .filter-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
   gap: 0.7rem 1rem;
   margin-top: 0.7rem;
 }
@@ -1622,7 +1727,7 @@ button {
 }
 
 .map-filters {
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
 }
 
 /* ---------- Search results ---------- */
@@ -1633,7 +1738,7 @@ button {
 
 .results {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
   gap: 0.6rem;
   margin: 0 0 1.5rem;
   padding: 0;
@@ -1651,6 +1756,7 @@ button {
   background: var(--surface);
   color: var(--ink);
   text-decoration: none;
+  box-shadow: var(--lift);
 }
 
 .result:hover {
@@ -1694,12 +1800,157 @@ button {
   font-size: 1.1rem;
 }
 
+/* ---------- Buttons that lead to a page ---------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.3rem 1.2rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: var(--accent-soft-hover);
+}
+
+.button-main {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button-main:hover {
+  background: var(--accent-hover);
+}
+
+/* ---------- The family at the top of News (home_hero.py) ---------- */
+
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem 2rem;
+  margin-bottom: 2.25rem;
+}
+
+.hero-eyebrow {
+  margin: 0 0 0.4rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.hero-name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(2.2rem, 5.6vw, 3.6rem);
+  font-weight: 620;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.hero-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.4rem;
+  margin: 1.1rem 0 1.4rem;
+  padding: 0;
+  color: var(--ink-soft);
+  list-style: none;
+}
+
+.hero-facts strong {
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.hero-tree {
+  display: block;
+  width: 100%;
+  max-width: 27rem;
+  height: auto;
+  margin: 0 auto;
+}
+
+.hero-crown {
+  fill: var(--crown);
+}
+
+.hero-wood path,
+.hero-roots path,
+.hero-ground {
+  fill: none;
+  stroke: var(--wood);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.hero-wood .trunk {
+  fill: var(--wood);
+  stroke: none;
+}
+
+.hero-roots path {
+  stroke-width: 4;
+}
+
+.hero-ground {
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.hero-leaf {
+  fill: var(--surface);
+  stroke: var(--surface);
+  stroke-width: 8;
+}
+
+.hero-leaf.is-empty {
+  fill: var(--crown-deep);
+  stroke: none;
+}
+
+@media (max-width: 45rem) {
+  .home-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero-tree {
+    order: -1;
+    max-width: 17rem;
+  }
+
+  .hero-text {
+    text-align: center;
+  }
+
+  .hero-facts,
+  .hero-actions {
+    justify-content: center;
+  }
+}
+
 /* ---------- Strip of photos (News) ---------- */
 
 /* Full width of the window: --page-width is the width without the scroll
    bar, set by carousel.js (the strip is hidden without JavaScript). */
 .carousel {
-  --card-h: 150px;
+  --card-h: 190px;
   margin: 0.25rem calc(50% - var(--page-width, 100%) / 2) 1.75rem;
 }
 
@@ -1850,7 +2101,7 @@ button {
 
 @media (max-width: 45rem) {
   .carousel {
-    --card-h: 120px;
+    --card-h: 140px;
   }
 
   .carousel-row li {
@@ -1907,6 +2158,7 @@ button {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--lift);
 }
 
 .mural-week h2 {
@@ -1959,6 +2211,7 @@ button {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--lift);
 }
 
 .mural-list {
@@ -2095,6 +2348,11 @@ button {
   color: var(--ink-soft);
 }
 
+/* Each name in one piece; a name wider than the photo still wraps. */
+.tagged a {
+  display: inline-block;
+}
+
 .clips {
   margin: 0 0 1rem;
   padding: 0;
@@ -2211,6 +2469,18 @@ button {
   z-index: 1000;
 }
 
+/* The credit of the map: solid, so it reads the same over any map image.
+   (.map.leaflet-container: leaflet.css comes later, one class more to win.) */
+.map.leaflet-container .leaflet-control-attribution {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.map.leaflet-container .leaflet-control-attribution a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 /* Like the zoom buttons of Leaflet next to it: light in both themes. */
 .map-full-button {
   padding: 0.35rem 0.7rem;
@@ -2314,7 +2584,7 @@ body.map-is-full {
   }
 
   .mural-columns {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
 }
@@ -2480,6 +2750,7 @@ body.map-is-full {
   color: var(--ink);
   font-size: 1rem;
   font-weight: normal;
+  overflow-wrap: anywhere;
 }
 
 .enter-form .reveal-password:hover {
@@ -2616,10 +2887,10 @@ body.map-is-full {
     line-height: 44px;
   }
 
-  /* The names under a photo: more room for the finger around each one. */
+  /* The names under a photo: some more room for the finger around each one,
+     but still the lines of one text. */
   .tagged a {
-    display: inline-block;
-    padding: 0.68rem 0.25rem;
+    padding: 0.3rem 0.25rem;
     margin: 0 -0.25rem;
   }
 

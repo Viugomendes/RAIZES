@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, render
 
 from access.middleware import is_exporting
 
+from .home_hero import build_home_hero
 from .images import VariantError, is_known_image, make_clean_copy, make_variant, parse_variant_path
 from .markup import LinkTargets, render_text
 from .models import CLIP_TYPES, Clip, Person, Photo, Recipe
@@ -29,6 +30,7 @@ def home(request):
             "nav": "home",
             "strings": mural_strings(),
             "has_people": Person.objects.exists(),
+            "hero": build_home_hero(),
             "who_count": Photo.objects.filter(has_unidentified_people=True).count(),
         },
     )

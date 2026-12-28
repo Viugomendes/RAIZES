@@ -217,10 +217,10 @@ class TreePageTests(DemoFamilyTestCase):
         self.assertIn('<image class="photo"', anselmo.group(0))
 
     def test_person_without_a_photo_has_only_the_circle(self):
-        davi = re.search(r'href="/pt-br/people/davi-amoreira-1995/".*?</a>', self.svg, re.DOTALL).group(0)
+        marcos = re.search(r'href="/pt-br/people/marcos-carvalho-1984/".*?</a>', self.svg, re.DOTALL).group(0)
 
-        self.assertNotIn("<image", davi)
-        self.assertIn('<circle class="dot"', davi)
+        self.assertNotIn("<image", marcos)
+        self.assertIn('<circle class="dot"', marcos)
 
     def test_tree_size_copy_of_a_photo_is_served(self):
         response = self.client.get("/media/v/128/people/lia-carvalho-1996.png.jpg")

@@ -10,6 +10,7 @@ from django.db.models import Count
 from django.test import TestCase, override_settings
 
 from access.models import Member
+from family import demo_art
 from family.demo import DEMO_FILE, load_demo_family, read_demo_file
 from family.models import ChildLink, Clip, Person, Photo, Place, Recipe, Union
 
@@ -128,6 +129,14 @@ class DemoLoadingTests(IsolatedFilesMixin, TestCase):
         ):
             with self.subTest(file=name):
                 self.assertTrue((media / name).is_file())
+
+    def test_a_person_always_looks_the_same_and_every_drawing_exists(self):
+        data = read_demo_file()
+        look = demo_art.look_of("lia-carvalho-1996", "f", 30)
+
+        self.assertEqual(look, demo_art.look_of("lia-carvalho-1996", "f", 30))
+        self.assertEqual({entry["name"] for entry in data["photos"]} - set(demo_art.SCENES), set())
+        self.assertEqual({entry["slug"] for entry in data["recipes"]} - set(demo_art.SCENES), set())
 
     def test_photos_have_people_dates_and_unidentified_faces(self):
         load_demo_family()
