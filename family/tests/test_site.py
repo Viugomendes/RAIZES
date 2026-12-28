@@ -1,6 +1,8 @@
 """The skeleton of the site: languages, header and the language selector."""
 import re
+from pathlib import Path
 
+from django.conf import settings
 from django.test import TestCase, override_settings
 
 
@@ -21,6 +23,17 @@ class SiteSkeletonTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '<html lang="es"')
+
+    def test_an_unknown_address_says_so_in_the_language_of_the_page(self):
+        for address, language, title in (
+            ("/pt-br/people/ninguem-1900/", "pt-br", "Página não encontrada"),
+            ("/es/no-existe/", "es", "No se encontró la página"),
+        ):
+            with self.subTest(address=address):
+                response = self.client.get(address)
+
+                self.assertContains(response, f"<h1>{title}</h1>", status_code=404)
+                self.assertContains(response, f'<a href="/{language}/">', status_code=404)
 
     def test_language_selector_links_to_the_same_page_in_the_other_language(self):
         response = self.client.get("/pt-br/search/")
@@ -109,6 +122,19 @@ class HeaderTests(TestCase):
             [re.search(r'<span class="nav-label">([^<]+)</span>', inside).group(1) for _, inside in links],
             ["Novedades", "Árbol", "Búsqueda"],
         )
+
+    def test_on_a_phone_the_name_is_under_each_icon(self):
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "site.css").read_text(encoding="utf-8")
+        phone = css[css.index("@media (max-width: 45rem)"):].split("\n}\n")[0]
+        label = re.search(r"\.site-nav \.nav-search \.nav-label \{([^}]*)\}", phone).group(1)
+
+        self.assertIn("position: static", label)
+        # Never cut, even with letters at 200% on the narrowest phones.
+        size, limit = re.search(r"font-size: min\(([\d.]+)rem, ([\d.]+)vw\)", label).groups()
+        self.assertGreaterEqual(float(size) * 16, 12)
+        self.assertGreaterEqual(float(limit) * 320 / 100, 12)
+        # What makes room for the bar follows its height.
+        self.assertEqual(phone.count("calc(var(--bottom-bar) + env(safe-area-inset-bottom))"), 2)
 
     def test_theme_script_runs_in_the_head_before_the_page_is_drawn(self):
         html = self.html("/pt-br/")

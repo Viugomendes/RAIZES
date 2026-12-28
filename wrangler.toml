@@ -1,13 +1,22 @@
 # Cloudflare Pages: the site is the dist/ folder, and functions/_middleware.js
 # asks for the family password before every page, photo and data file.
 #
-# The password is NOT written here. Set it once with:
+# The password is NOT written here. Set it, before publishing, with:
 #   npx wrangler pages secret put SITE_PASSWORD
+# In the dashboard, the project must be in "Fail closed": in "Fail open" the
+# pages are served without the password when the free daily quota runs out.
 # (see "Publishing with a password (Cloudflare Pages)" in README.md).
 
 name = "raizes"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
+
+# Optional: the name on the password page, and its language ("pt-br" or "es")
+# for browsers in neither Portuguese nor Spanish. Without them: "Raízes" and
+# Portuguese. Remove the "#" of the three lines and publish again.
+# [vars]
+# SITE_TITLE = "Raízes"
+# SITE_LANGUAGE = "es"
 
 # Optional, but better: a KV namespace keeps the count of wrong passwords
 # between servers. Create it with

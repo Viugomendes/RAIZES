@@ -1,8 +1,8 @@
 """Exports the site as static files (HTML, CSS, JavaScript and photos).
 
-The result opens in a browser without Django running, and is what will be
-sent to the hosting. Until version 1.0 this is the only way the family sees
-the site: the admin panel never leaves the owner's computer.
+The result opens in a browser without Django running, and is what goes to
+Cloudflare Pages. It is for a family without a server: only the pages are
+published, and the admin panel stays on the owner's computer.
 
 The pages are rendered by django-distill, which asks Django for each page
 exactly as a browser would and saves the answer in a file.
@@ -10,12 +10,14 @@ exactly as a browser would and saves the answer in a file.
 import posixpath
 import re
 import shutil
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
 from django.conf import settings
 from django.contrib.staticfiles import finders
+from django.db.models import ImageField
 from django.utils import translation
 from django.utils.translation import gettext as _
 from django_distill.errors import DistillError
@@ -24,9 +26,10 @@ from django_distill.request import get_static_filepath, get_uri_values
 from django_distill.utils import get_langs
 
 from access.middleware import exporting
+from config.files import rename, swap
 
-from .models import Clip, Person, Photo, Recipe
-from .images import URL_PREFIX, VariantError, make_variant, parse_variant_path
+from .models import Clip
+from .images import URL_PREFIX, VariantError, make_clean_copy, make_variant, media_fields, parse_variant_path
 from .site_data import update_history
 from .textcheck import all_text_problems
 
@@ -56,9 +59,33 @@ class ExportReport:
     size: int  # in bytes
 
 
+@contextmanager
+def _disk_errors_explained():
+    """A full disk or a file in use: a clear message, not a page of code."""
+    try:
+        yield
+    except OSError as error:
+        raise ExportError(
+            _("The export did not finish (%(error)s). Solve that and export again.")
+            % {"error": error}
+        ) from error
+
+
+@_disk_errors_explained()
 def export_site(output_dir: Path | str | None = None) -> ExportReport:
-    """Write the whole site into `output_dir` (by default, the dist/ folder)."""
+    """Write the whole site into `output_dir` (by default, the dist/ folder).
+
+    It is written in a folder beside it, which takes its place only when it is
+    complete: an export that fails leaves the previous site as it was.
+    """
     output_dir = Path(output_dir or settings.RAIZES_EXPORT_DIR).resolve()
+    new = output_dir.with_name(f"{output_dir.name}.raizes-new")
+    old = output_dir.with_name(f"{output_dir.name}.raizes-old")
+    for folder in (output_dir, new, old):
+        _check_folder(folder)
+    # The last export was cut off between the two steps of the swap.
+    if old.exists() and not output_dir.exists():
+        rename(old, output_dir)
 
     # Nothing is written while a text has a link that points nowhere.
     problems = all_text_problems()
@@ -68,17 +95,14 @@ def export_site(output_dir: Path | str | None = None) -> ExportReport:
             problems,
         )
 
-    _prepare_folder(output_dir)
-    pages = _render_pages(output_dir)
-    _copy_static_files(output_dir / settings.STATIC_URL.strip("/"))
-    _write_media(output_dir)
-    _write_front_door(output_dir)
-    (output_dir / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
-    _make_links_relative(output_dir)
-
-    dead_links = find_dead_links(output_dir)
-    if dead_links:
-        raise ExportError(_("The exported site has links to files that do not exist."), dead_links)
+    try:
+        _start_folder(new)
+        pages = _write_site(new)
+        _replace(output_dir, new, old)
+    except BaseException:  # also Ctrl+C
+        _erase_if_possible(new)
+        raise
+    _erase_if_possible(old)
 
     # Only an export to the folder that is published (dist/) counts as a
     # publication for "new on the site"; a test export elsewhere does not.
@@ -94,32 +118,91 @@ def export_site(output_dir: Path | str | None = None) -> ExportReport:
     )
 
 
-def _prepare_folder(output_dir: Path) -> None:
-    """Empty the folder of a previous export, or create it."""
-    if output_dir.exists():
-        if not output_dir.is_dir():
-            raise ExportError(_("%(folder)s is not a folder.") % {"folder": output_dir})
-        contents = list(output_dir.iterdir())
-        if contents and not (output_dir / MARKER).is_file():
-            raise ExportError(
-                _(
-                    "The folder %(folder)s has files that were not created by the "
-                    "export, so it was left untouched. Choose an empty folder."
-                )
-                % {"folder": output_dir}
+def _write_site(output_dir: Path) -> int:
+    """Write every file of the site and check it. Returns the number of pages."""
+    pages = _render_pages(output_dir)
+    _copy_static_files(output_dir / settings.STATIC_URL.strip("/"))
+    _write_media(output_dir)
+    _write_front_door(output_dir)
+    (output_dir / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
+    _make_links_relative(output_dir)
+
+    dead_links = find_dead_links(output_dir)
+    if dead_links:
+        raise ExportError(_("The exported site has links to files that do not exist."), dead_links)
+    return pages
+
+
+def _check_folder(folder: Path) -> None:
+    """Refuse a folder with files of somebody else: the export erases it."""
+    if not folder.exists():
+        return
+    if not folder.is_dir():
+        raise ExportError(_("%(folder)s is not a folder.") % {"folder": folder})
+    if any(folder.iterdir()) and not (folder / MARKER).is_file():
+        raise ExportError(
+            _(
+                "The folder %(folder)s has files that were not created by the "
+                "export, so it was left untouched. Choose an empty folder."
             )
-        for item in contents:
-            if item.is_dir() and not item.is_symlink():
-                shutil.rmtree(item)
-            else:
-                item.unlink()
-    else:
-        output_dir.mkdir(parents=True)
-    (output_dir / MARKER).write_text(
+            % {"folder": folder}
+        )
+
+
+def _start_folder(folder: Path) -> None:
+    """An empty folder with the marker in it."""
+    if folder.exists():
+        _erase(folder)
+    folder.mkdir(parents=True)
+    (folder / MARKER).write_text(
         "This folder was created by `python manage.py export_site`.\n"
         "Its contents are erased and written again at every export.\n",
         encoding="utf-8",
     )
+
+
+def _erase(folder: Path) -> None:
+    """Erase an exported folder. The marker goes last: half erased, it is still known."""
+    for item in folder.iterdir():
+        if item.is_dir() and not item.is_symlink():
+            shutil.rmtree(item)
+        elif item.name != MARKER:
+            item.unlink()
+    (folder / MARKER).unlink(missing_ok=True)
+    folder.rmdir()
+
+
+def _erase_if_possible(folder: Path) -> None:
+    """What a program is still using stays there until the next export."""
+    try:
+        if folder.exists():
+            _erase(folder)
+    except OSError:
+        pass
+
+
+def _replace(output_dir: Path, new: Path, old: Path) -> None:
+    """Put the new site in the place of the previous one, which goes to `old`."""
+    try:
+        if old.exists():
+            _erase(old)
+        swap([(new, output_dir, old)])
+    except OSError as error:
+        if old.exists() and not output_dir.exists():
+            raise ExportError(
+                _(
+                    "The new site could not be put in place (%(error)s). The previous one is "
+                    "in %(folder)s: export again and it comes back."
+                )
+                % {"error": error, "folder": old}
+            ) from error
+        raise ExportError(
+            _(
+                "The new site could not be put in place (%(error)s). The previous one was left "
+                "as it was. Close what is using the folder %(folder)s and export again."
+            )
+            % {"error": error, "folder": output_dir}
+        ) from error
 
 
 def _pages_to_render(renderer):
@@ -192,8 +275,8 @@ def _write_media(output_dir: Path) -> None:
 
     Photos are never copied: each address of a smaller copy found in the
     pages ("/media/v/480/photos/x.png.jpg") is made from the original. Clips
-    are copied as they are. Originals, unused photos and everything else in
-    the media folder stay on the owner's computer.
+    are copied without their hidden data. Originals, unused photos and
+    everything else in the media folder are not published.
     """
     media_dir = output_dir / settings.MEDIA_URL.strip("/")
     media_root = Path(settings.MEDIA_ROOT).resolve()
@@ -207,7 +290,7 @@ def _write_media(output_dir: Path) -> None:
     # Only files the database knows can be published: an address typed in a
     # text cannot send any other file of the media folder.
     known_images = set()
-    for model, field in ((Person, "photo"), (Photo, "image"), (Recipe, "photo")):
+    for model, field in media_fields(ImageField):
         known_images |= set(model.objects.exclude(**{field: ""}).values_list(field, flat=True))
     known_clips = set(Clip.objects.values_list("file", flat=True))
 
@@ -233,11 +316,19 @@ def _write_media(output_dir: Path) -> None:
             if path not in known_clips or media_root / "clips" not in source.parents or not source.is_file():
                 problems.append(_("Missing file: %(file)s") % {"file": path})
                 continue
+            try:
+                source = make_clean_copy(path)
+            except VariantError:
+                problems.append(
+                    _("Recording whose hidden data cannot be removed: %(file)s") % {"file": path}
+                )
+                continue
         # The folder is created only after the address was checked.
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination)
     if problems:
         raise ExportError(_("Some files used by the pages could not be written."), problems)
+
 
 def _write_front_door(output_dir: Path) -> None:
     """The index.html at the top: it sends the visitor to the default language."""

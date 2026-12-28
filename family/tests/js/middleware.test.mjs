@@ -10,7 +10,10 @@ const PASSWORD = "bolo-de-fuba";
 const SECRET_PAGE = "<h1>Árvore</h1> página secreta";
 
 function call(path, { method = "GET", cookie = "", body = null, ip = "1.2.3.4", lang = "pt-BR", env = {} } = {}) {
-  const headers = new Headers({ "CF-Connecting-IP": ip, "Accept-Language": lang });
+  const headers = new Headers({ "Accept-Language": lang });
+  if (ip !== null) {
+    headers.set("CF-Connecting-IP", ip);
+  }
   if (cookie) {
     headers.set("Cookie", cookie);
   }
@@ -189,6 +192,34 @@ test("the limit counts each connection separately", async () => {
   assert.equal((await login(PASSWORD, { ip: "5.5.5.5" })).response.status, 303);
 });
 
+test("an IPv6 connection is counted by its /64, however it is written", async () => {
+  const same = ["2001:db8:0:7::1", "2001:0DB8:0000:0007:ffff:1:2:3", "2001:db8:0:7:0:0:0:9", "2001:db8::7:a:b:c:d"];
+  for (let i = 0; i < 10; i++) {
+    await login("errada", { ip: same[i % same.length] });
+  }
+
+  assert.equal((await login(PASSWORD, { ip: "2001:db8:0:7:abcd::" })).response.status, 429);
+  assert.equal((await login(PASSWORD, { ip: "2001:db8:0:8::1" })).response.status, 303);
+});
+
+test("an IPv4 address written as IPv6 is the same connection", async () => {
+  for (let i = 0; i < 10; i++) {
+    await login("errada", { ip: i % 2 ? "::ffff:9.9.9.9" : "::ffff:909:909" });
+  }
+
+  assert.equal((await login(PASSWORD, { ip: "9.9.9.9" })).response.status, 429);
+  assert.equal((await login(PASSWORD, { ip: "::ffff:9.9.9.8" })).response.status, 303);
+});
+
+test("a missing or strange address is limited too", async () => {
+  for (const ip of [null, "not:an:address"]) {
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await login("errada", { ip })).response.status, 401);
+    }
+    assert.equal((await login(PASSWORD, { ip })).response.status, 429);
+  }
+});
+
 test("a correct password clears the wrong attempts", async () => {
   for (let i = 0; i < 9; i++) {
     await login("errada");
@@ -201,16 +232,192 @@ test("a correct password clears the wrong attempts", async () => {
   assert.equal((await login(PASSWORD)).response.status, 303);
 });
 
-test("the counter uses the KV store when there is one", async () => {
+// A KV store kept in memory, that takes a moment to answer like the real one.
+function fakeKV() {
   const store = new Map();
-  const kv = {
-    get: async (key) => (store.has(key) ? JSON.parse(store.get(key)) : null),
-    put: async (key, value) => store.set(key, value),
+  const ttl = new Map();
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 5));
+  return {
+    store,
+    ttl,
+    get: async (key) => {
+      await wait();
+      return store.has(key) ? JSON.parse(store.get(key)) : null;
+    },
+    put: async (key, value, options) => {
+      await wait();
+      store.set(key, value);
+      ttl.set(key, options?.expirationTtl);
+    },
     delete: async (key) => store.delete(key),
   };
+}
+
+test("the counter uses the KV store when there is one", async () => {
+  const kv = fakeKV();
   await login("errada", { env: { RAIZES_KV: kv } });
 
-  assert.equal(JSON.parse(store.get("failures:1.2.3.4")).count, 1);
+  assert.equal(JSON.parse(kv.store.get("failures:1.2.3.4")).count, 1);
+});
+
+test("attempts sent all at once are limited too", async () => {
+  for (const env of [{}, { RAIZES_KV: fakeKV() }]) {
+    resetMemory();
+    const answers = await Promise.all(Array.from({ length: 200 }, () => login("errada", { env })));
+    const checked = answers.filter(({ response }) => response.status === 401);
+    const refused = answers.filter(({ response }) => response.status === 429);
+
+    assert.equal(checked.length, 10);
+    assert.equal(refused.length, 190);
+    assert.equal((await login(PASSWORD, { env })).response.status, 429);
+  }
+});
+
+test("a new instance reads from KV that the connection is blocked", async () => {
+  const env = { RAIZES_KV: fakeKV() };
+  for (let i = 0; i < 10; i++) {
+    await login("errada", { env });
+  }
+  resetMemory(); // another instance: it remembers nothing
+
+  assert.equal((await login(PASSWORD, { env })).response.status, 429);
+});
+
+test("an instance blocks by itself while KV still answers with an old count", async () => {
+  const kv = fakeKV();
+  kv.get = async () => null; // KV can take a minute to show a change
+  for (let i = 0; i < 10; i++) {
+    await login("errada", { env: { RAIZES_KV: kv } });
+  }
+
+  assert.equal(JSON.parse(kv.store.get("failures:1.2.3.4")).count, 10);
+  assert.equal((await login(PASSWORD, { env: { RAIZES_KV: kv } })).response.status, 429);
+});
+
+test("when KV fails the password still works and wrong ones are still limited", async () => {
+  const fail = async () => {
+    throw new Error("KV daily quota exceeded");
+  };
+  const allFails = { get: fail, put: fail, delete: fail };
+  const onlyReads = { ...fakeKV(), put: fail, delete: fail }; // each quota runs out on its own
+  for (const kv of [allFails, onlyReads]) {
+    resetMemory();
+    const env = { RAIZES_KV: kv };
+    assert.equal((await login(PASSWORD, { env })).response.status, 303);
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await login("errada", { env })).response.status, 401);
+    }
+    assert.equal((await login(PASSWORD, { env })).response.status, 429);
+  }
+});
+
+test("a KV that never answers does not hold the login", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const never = () => new Promise(() => {});
+  const working = { get: async () => null, put: async () => {}, delete: async () => {} };
+  for (const broken of ["get", "put", "delete"]) {
+    resetMemory();
+    const env = { RAIZES_KV: { ...working, [broken]: never } };
+    for (const [password, status] of [["errada", 401], [PASSWORD, 303]]) {
+      let answer = null;
+      login(password, { env }).then(({ response }) => (answer = response.status));
+      for (let i = 0; i < 100 && answer === null; i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+        t.mock.timers.tick(100);
+      }
+      assert.equal(answer, status, `${broken} / ${password}`);
+    }
+  }
+});
+
+test("no timer is left behind when KV answers", async (t) => {
+  const started = t.mock.method(globalThis, "setTimeout");
+  const cleared = t.mock.method(globalThis, "clearTimeout");
+  await login("errada", { env: { RAIZES_KV: { get: async () => null, put: async () => {} } } });
+
+  const timers = started.mock.calls.map((call) => call.result);
+  assert.equal(timers.length, 2);
+  assert.deepEqual(cleared.mock.calls.map((call) => call.arguments[0]), timers);
+});
+
+test("a failed KV read never lowers the count the instances share", async () => {
+  const kv = fakeKV();
+  const env = { RAIZES_KV: kv };
+  for (let i = 0; i < 10; i++) {
+    await login("errada", { env });
+  }
+  resetMemory();
+  const failedRead = async () => {
+    throw new Error("KV is down");
+  };
+  await login("errada", { env: { RAIZES_KV: { ...kv, get: failedRead } } });
+  resetMemory();
+
+  assert.equal((await login(PASSWORD, { env })).response.status, 429);
+});
+
+test("the block ends after 15 minutes, in memory and in KV", async (t) => {
+  const start = 1_800_000_000_000;
+  t.mock.timers.enable({ apis: ["Date"], now: start });
+  const env = { RAIZES_KV: fakeKV() };
+  const inMemory = () => login(PASSWORD);
+  const inKV = () => {
+    resetMemory();
+    return login(PASSWORD, { env });
+  };
+  for (const [tryAgain, extra] of [[inMemory, {}], [inKV, { env }]]) {
+    resetMemory();
+    t.mock.timers.setTime(start);
+    for (let i = 0; i < 10; i++) {
+      await login("errada", extra);
+    }
+    t.mock.timers.setTime(start + 899_000);
+    assert.equal((await tryAgain()).response.status, 429);
+    t.mock.timers.setTime(start + 900_000);
+    assert.equal((await tryAgain()).response.status, 303);
+  }
+});
+
+test("KV erases the count by itself, after the block ends", async () => {
+  const kv = fakeKV();
+  await login("errada", { env: { RAIZES_KV: kv } });
+
+  assert.ok(kv.ttl.get("failures:1.2.3.4") >= 15 * 60);
+});
+
+test("a correct password clears the count in KV", async () => {
+  const kv = fakeKV();
+  await login("errada", { env: { RAIZES_KV: kv } });
+  await login(PASSWORD, { env: { RAIZES_KV: kv } });
+
+  assert.equal(kv.store.size, 0);
+});
+
+test("an instance that already blocks a connection leaves KV alone", async () => {
+  for (let i = 0; i < 10; i++) {
+    await login("errada");
+  }
+  const used = [];
+  const note = (name) => async () => {
+    used.push(name);
+    return null;
+  };
+  await login("errada", { env: { RAIZES_KV: { get: note("get"), put: note("put"), delete: note("delete") } } });
+
+  assert.deepEqual(used, []);
+});
+
+test("the memory keeps 10,000 connections and forgets only the oldest", async () => {
+  for (const ip of ["7.7.7.7", "8.8.8.8"]) {
+    for (let i = 0; i < 10; i++) {
+      await login("errada", { ip });
+    }
+  }
+  const others = Array.from({ length: 9999 }, (_, i) => `10.0.${i >> 8}.${i & 255}`);
+  await Promise.all(others.map((ip) => login("errada", { ip })));
+
+  assert.equal((await login(PASSWORD, { ip: "8.8.8.8" })).response.status, 429);
+  assert.equal((await login(PASSWORD, { ip: "7.7.7.7" })).response.status, 303);
 });
 
 test("without SITE_PASSWORD nothing is shown", async () => {
@@ -233,6 +440,21 @@ test("the password page speaks Spanish to Spanish browsers", async () => {
   const { response } = await call("/es/", { lang: "es-ES,es;q=0.9" });
 
   assert.ok((await response.text()).includes("Contraseña"));
+});
+
+test("other browsers get the language of the site", async () => {
+  const cases = [
+    ["de-DE,de;q=0.9", "es", "Contraseña"],
+    ["", "ES", "Contraseña"],
+    ["pt-BR", "es", "Senha"],
+    ["es-MX", "pt-br", "Contraseña"],
+    ["de-DE", "pt-br", "Senha"],
+    ["de-DE", undefined, "Senha"],
+  ];
+  for (const [lang, SITE_LANGUAGE, expected] of cases) {
+    const { response } = await call("/", { lang, env: { SITE_LANGUAGE } });
+    assert.ok((await response.text()).includes(`>${expected}</label>`), `${lang} / ${SITE_LANGUAGE}`);
+  }
 });
 
 test("logging out removes the cookie", async () => {

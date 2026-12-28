@@ -28,6 +28,24 @@ process.stdin.on("end", () => {
     }
   } else if (request.task === "mural") {
     result = request.days.map((day) => Mural.buildMural(data, day));
+  } else if (request.task === "mural-page") {
+    // Opens the news page on each day, on a small imitation of the page.
+    // start() reads the clock of the browser: it says noon of that day.
+    const RealDate = Date;
+    const attributes = { "data-lang": request.lang, "data-root": request.root };
+    result = request.days.map(({ y, m, d }) => {
+      global.Date = class extends RealDate {
+        constructor(...values) {
+          super(...(values.length ? values : [y, m - 1, d, 12]));
+        }
+      };
+      const parts = { mural: {}, "mural-strings": { textContent: JSON.stringify(request.strings) } };
+      Mural.start({
+        documentElement: { getAttribute: (name) => attributes[name] },
+        getElementById: (id) => parts[id],
+      }, data);
+      return parts.mural.innerHTML;
+    });
   } else if (request.task === "search") {
     const index = Search.buildIndex(data);
     result = request.criteria.map((criteria) => Search.filterPeople(index, criteria).map((entry) => entry.person.id));
@@ -44,6 +62,8 @@ process.stdin.on("end", () => {
         seeAll: Header.seeAllUrl(request.searchHref, text),
       };
     });
+  } else if (request.task === "active-filters") {
+    result = request.criteria.map((criteria) => Search.activeFilters(criteria));
   } else if (request.task === "initial-text") {
     result = request.searches.map((search) => Search.initialText(search));
   } else if (request.task === "search-without-kinship") {
@@ -88,6 +108,28 @@ process.stdin.on("end", () => {
       centred: (request.centred || []).map(([left, card, screen]) => Carousel.centred(left, card, screen)),
       phases: (request.phases || []).map(([shift, round]) => Carousel.phase(shift, round)),
     };
+  } else if (request.task === "carousel-slid") {
+    result = request.slides.map(([from, moved, round]) => Carousel.slid(from, moved, round));
+  } else if (request.task === "carousel-pause") {
+    const element = (attributes) => {
+      const classes = new Set();
+      return {
+        hidden: true,
+        classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: (name) => classes.has(name) },
+        getAttribute: (name) => attributes[name],
+        setAttribute: (name, value) => { attributes[name] = value; },
+        addEventListener(type, listener) { this[type] = listener; },
+      };
+    };
+    const button = element({ "data-pause": "Pause", "data-play": "Play" });
+    const section = element({});
+    const state = () => [button.hidden, button.getAttribute("aria-label"), section.classList.contains("is-paused")];
+    Carousel.pauseButton(button, section);
+    result = [state()];
+    button.click();
+    result.push(state());
+    button.click();
+    result.push(state());
   } else if (request.task === "tree-view") {
     result = request.calls.map(([name, ...args]) => TreeView[name](...args));
   } else if (request.task === "theme") {

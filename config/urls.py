@@ -50,7 +50,7 @@ urlpatterns = [
     # Smaller copies of the photos, made on request while working locally.
     # The export writes the same files into dist/media/v/.
     re_path(r"^media/v/(?P<path>.+)$", views.media_variant, name="media_variant"),
-    # Clips are the only media files sent as they are (only the known ones).
+    # Recordings, without their hidden data (only the known ones).
     re_path(r"^media/(?P<path>clips/.+)$", views.media_clip, name="media_clip"),
 ]
 

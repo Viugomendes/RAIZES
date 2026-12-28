@@ -4,7 +4,7 @@ Most tests build a tiny family in memory (no database). Letters stand for
 people: `union("a b", "c d")` is a couple a+b with the children c and d.
 """
 from django.conf import settings
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from family.graph import load_family_graph
 from family.kinship import (
@@ -15,7 +15,7 @@ from family.kinship import (
     FamilyGraph,
     UnionRecord,
 )
-from family.models import Person
+from family.models import ChildLink, Person, Union
 
 from .test_demo import DemoFamilyTestCase
 
@@ -199,6 +199,25 @@ class SiblingsTests(SimpleTestCase):
 
         self.assertEqual(graph.siblings("c").full, ["d"])
         self.assertEqual(graph.siblings("d").full, ["c"])
+
+    def test_children_of_a_couple_who_married_again_are_full_siblings(self):
+        for second in ("mother father", "father mother"):
+            graph = family(union("mother father", "c"), union(second, "d", adoptive="e"))
+            with self.subTest(second=second):
+                self.assertEqual(graph.siblings("c").full, ["d", "e"])
+                self.assertEqual(graph.siblings("d").full, ["c", "e"])
+                self.assertEqual(graph.siblings("c").all, ["d", "e"])
+
+    def test_child_the_couple_only_raised_is_still_a_step_sibling(self):
+        graph = family(union("mother father", "c"), union("mother father", foster="d"))
+
+        self.assertEqual(graph.siblings("c").step, ["d"])
+        self.assertEqual(graph.siblings("c").full, [])
+
+    def test_children_of_one_parent_and_two_unknown_partners_are_half_siblings(self):
+        graph = family(union("mother", "c"), union("mother", "d"))
+
+        self.assertEqual(graph.siblings("c").half, ["d"])
 
     def test_child_of_mother_and_stepfather_is_a_half_sibling(self):
         graph = family(
@@ -406,6 +425,25 @@ class SideTests(SimpleTestCase):
 
         self.assertEqual(graph.parental_figures("me"), [])
         self.assertEqual(set(graph.sides("me").values()), {CENTER})
+
+
+class ChildrenOrderTests(TestCase):
+    """Oldest first; without a birth date, last and in the order given."""
+
+    def test_union_and_siblings_have_the_same_order(self):
+        mother = Person.objects.create(given_name="Mother")
+        births = {"Zoe": "", "Bia": "1992", "Ana": "", "Leo": "1990-05-01"}
+        union = Union.objects.create(partner1=mother)
+        for name in reversed(births):  # not created in the order they are given
+            Person.objects.create(given_name=name, birth_date=births[name], identifier=name.lower())
+        for name in births:
+            ChildLink.objects.create(union=union, child=Person.objects.get(given_name=name))
+
+        graph = load_family_graph()
+
+        self.assertEqual([child for child, _kind in graph.unions[0].children], ["leo", "bia", "zoe", "ana"])
+        self.assertEqual(ids(graph.children(mother.identifier)), ["leo", "bia", "zoe", "ana"])
+        self.assertEqual(graph.siblings("leo").full, ["bia", "zoe", "ana"])
 
 
 class RaisedByGrandparentsTests(SimpleTestCase):

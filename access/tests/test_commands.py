@@ -1,27 +1,48 @@
 """Commands to install, serve, back up and restore (never touching data/ or demo/)."""
+import errno
 import io
 import logging
 import os
+import shutil
 import sqlite3
 import stat
 import subprocess
 import sys
 import tempfile
 import zipfile
+import zlib
+from contextlib import closing
 from pathlib import Path
 from unittest import mock, skipUnless
 
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.management import CommandError, call_command
+from django.db import DatabaseError, connections
+from django.db.migrations.loader import MigrationLoader
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import translation
+from django.utils.translation import gettext
 
+from access.management.commands import restaurar
+from access.management.commands.backup import snapshot
 from access.models import SiteSettings
 from access.passwords import generate_admin_password
 from access.tests.test_settings import BASE_DIR, ENV_NAMES
 from config.env import get_or_create_secret_key, set_env_values
+from config.files import ATTEMPTS, rename
+from family.models import Clip, Person, Photo, Recipe
 
 EMAIL = "dona@example.com"
+# What restaurar says of a backup made before the newest migrations.
+DAMAGED = (
+    "The database that was here is damaged. It was saved as it is, and the restore goes on."
+)
+BUSY = (
+    "Another program is using the database. Nothing was saved. "
+    "Close it, or wait a moment, and try again."
+)
+OLDER = "The backup is from an older version: its database was updated."
 
 
 def run(name, *args, **options):
@@ -99,6 +120,12 @@ class InstallTests(TempProject, TestCase):
         self.assertIn("El panel está en /painel/. Entra con este correo", message.body)
         self.assertTrue(self.client.login(username=EMAIL, password=password))
         self.assertEqual(self.client.get("/painel/").status_code, 200)
+
+    def test_install_ends_in_the_chosen_language(self):
+        output = self.install()
+
+        self.assertIn("El sitio se abre en el idioma elegido.", output)
+        self.assertIn("La contraseña del panel fue enviada a", output)
 
     def test_install_sets_the_view_password_and_the_family_name(self):
         self.install()
@@ -299,11 +326,54 @@ class FreshCloneInstallTests(SimpleTestCase):
         self.assertIn("RAIZES_LANGUAGE=es", (root / ".env").read_text("utf-8"))
 
 
-class BackupTests(TempProject, TestCase):
+class RenameTests(SimpleTestCase):
+    """An antivirus may hold a file just written for a moment."""
+
+    def rename(self, failures, system):
+        source = mock.Mock()
+        source.rename.side_effect = [PermissionError("held")] * failures + [None]
+        with (
+            mock.patch("config.files.os.name", system),
+            mock.patch("config.files.time.sleep") as sleep,
+        ):
+            try:
+                rename(source, "target")
+            finally:
+                self.tries, self.pauses = source.rename.call_count, sleep.call_count
+
+    def test_windows_tries_again_for_a_while(self):
+        self.rename(3, "nt")
+        self.assertEqual((self.tries, self.pauses), (4, 3))
+
+        with self.assertRaises(PermissionError):
+            self.rename(ATTEMPTS, "nt")
+        self.assertEqual(self.tries, ATTEMPTS)
+
+    def test_elsewhere_it_fails_at_once(self):
+        with self.assertRaises(PermissionError):
+            self.rename(1, "posix")
+        self.assertEqual(self.tries, 1)
+
+
+class BackupTests(TempProject, SimpleTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # The tests refuse a database they do not know: the one inside a backup.
+        cls.databases = cls.databases | {restaurar.ALIAS}
+
     def fill(self):
         database = sqlite3.connect(self.data / "raizes.sqlite3")
         database.execute("create table person (name text)")
         database.executemany("insert into person values (?)", [("Ana",), ("Rui",)])
+        # As if it were up to date: running all the migrations each time is slow.
+        database.execute("create table django_migrations (app text, name text, applied text)")
+        database.executemany(
+            "insert into django_migrations values (?, ?, '')", MigrationLoader(None).disk_migrations
+        )
+        # What restaurar edits in the copy.
+        database.execute("create table access_invitation (used_at text, cancelled_at text)")
+        database.execute("create table access_viewerdevice (revoked integer)")
         database.commit()
         database.close()
         (self.data / "media").mkdir()
@@ -346,6 +416,23 @@ class BackupTests(TempProject, TestCase):
         self.assertEqual(self.env.read_text("utf-8"), "RAIZES_LANGUAGE=es\n")
         self.assertFalse((self.data / "cache").exists())
 
+    def test_the_emails_folder_is_neither_saved_nor_restored(self):
+        # Without a mail server the password reset links are written there.
+        self.fill()
+        (self.data / "emails").mkdir()
+        (self.data / "emails" / "reset.log").write_text("https://x/reset/secret", "utf-8")
+        archive = self.make_backup()
+        with zipfile.ZipFile(archive) as zipped:
+            self.assertFalse([name for name in zipped.namelist() if "emails" in name])
+
+        # A backup from before this rule still has them.
+        with zipfile.ZipFile(archive, "a") as zipped:
+            zipped.writestr("data/emails/old.log", "https://x/reset/old")
+        self.empty_data()
+        run("restaurar", str(archive))
+
+        self.assertFalse((self.data / "emails").exists())
+
     def test_restore_overwrites_and_first_saves_what_was_there(self):
         self.fill()
         archive = self.make_backup()
@@ -358,6 +445,280 @@ class BackupTests(TempProject, TestCase):
         self.assertIn(safety.name, output)
         with zipfile.ZipFile(safety) as zipped:
             self.assertEqual(zipped.read("data/media/foto.jpg"), b"newer")
+
+    def contents(self):
+        """Every file of the data folder and .env, to see that nothing changed."""
+        files = [path for path in (self.env, *self.data.rglob("*")) if path.is_file()]
+        return {path.relative_to(self.root).as_posix(): path.read_bytes() for path in files}
+
+    def test_what_is_not_in_the_backup_leaves_and_stays_in_the_safety_copy(self):
+        self.fill()
+        archive = self.make_backup()
+        (self.data / "media" / "later.jpg").write_bytes(b"added later")
+
+        run("restaurar", str(archive))
+
+        self.assertFalse((self.data / "media" / "later.jpg").exists())
+        (safety,) = self.backups.glob("antes-de-restaurar-*.zip")
+        with zipfile.ZipFile(safety) as zipped:
+            self.assertEqual(zipped.read("data/media/later.jpg"), b"added later")
+        self.assertEqual(sorted(self.backups.iterdir()), sorted([archive, safety]))
+
+    def test_the_env_is_saved_first_even_without_a_data_folder(self):
+        self.fill()
+        archive = self.make_backup()
+        self.empty_data()
+        self.data.rmdir()
+        self.env.write_text("RAIZES_EMAIL_USER=typed@example.com\n", "utf-8")
+
+        run("restaurar", str(archive))
+
+        (safety,) = self.backups.glob("antes-de-restaurar-*.zip")
+        with zipfile.ZipFile(safety) as zipped:
+            self.assertIn(b"typed@example.com", zipped.read(".env"))
+
+    def test_a_damaged_backup_changes_nothing(self):
+        self.fill()
+        archive = self.make_backup()
+        content = archive.read_bytes()
+        # The last file of the data folder, so that others were already read.
+        place = content.index(b"data/raizes.sqlite3") + 60
+        archive.write_bytes(content[:place] + b"damaged" + content[place + 7 :])
+        with zipfile.ZipFile(archive) as zipped, self.assertRaises((zipfile.BadZipFile, zlib.error)):
+            zipped.read("data/raizes.sqlite3")
+        before = self.contents()
+
+        with self.assertRaises(CommandError):
+            run("restaurar", str(archive))
+
+        self.assertEqual(self.contents(), before)
+        self.assertEqual(list(self.backups.iterdir()), [archive])
+
+    def test_a_backup_without_a_database_changes_nothing(self):
+        self.fill()
+        archive = self.root / "photos.zip"
+        with zipfile.ZipFile(archive, "w") as zipped:
+            zipped.writestr("data/media/foto.jpg", "x")
+        before = self.contents()
+
+        with self.assertRaises(CommandError):
+            run("restaurar", str(archive))
+
+        self.assertEqual(self.contents(), before)
+
+    def test_a_restore_that_fails_half_way_puts_everything_back(self):
+        self.fill()
+        archive = self.make_backup()
+        (self.data / "media" / "later.jpg").write_bytes(b"added later")
+        self.env.write_text("RAIZES_LANGUAGE=pt-br\n", "utf-8")
+        before = self.contents()
+        # Each time it fails one step later: .env and the data folder, out and in.
+        for step in range(1, 5):
+            with self.subTest(step=step):
+                calls = []
+
+                def fail_once(source, target):
+                    calls.append(target)
+                    if len(calls) == step:
+                        raise OSError("in use")
+                    source.rename(target)
+
+                with (
+                    mock.patch("config.files.rename", side_effect=fail_once),
+                    mock.patch.object(restaurar.Command, "save_what_is_there"),
+                    self.assertRaisesRegex(CommandError, "in use"),
+                ):
+                    run("restaurar", str(archive))
+
+                self.assertEqual(self.contents(), before)
+                self.assertEqual(list(self.root.glob("restaurar-*")), [])
+
+    def test_what_cannot_be_put_back_is_kept_and_its_place_is_said(self):
+        self.fill()
+        archive = self.make_backup()
+        calls = []
+
+        def fail_from_the_fourth(source, target):
+            calls.append(target)
+            if len(calls) >= 4:
+                raise OSError("in use")
+            source.rename(target)
+
+        with (
+            mock.patch("config.files.rename", side_effect=fail_from_the_fourth),
+            mock.patch.object(restaurar.Command, "save_what_is_there"),
+            self.assertRaises(CommandError) as caught,
+        ):
+            run("restaurar", str(archive))
+
+        (kept,) = self.root.glob("restaurar-*/old")
+        self.assertIn(str(kept), str(caught.exception))
+        self.assertTrue((kept / "data" / "raizes.sqlite3").is_file())
+
+    def test_the_backups_may_be_on_another_disk(self):
+        self.fill()
+        archive = self.make_backup()
+        rename = Path.rename
+
+        def refuse_another_disk(source, target):
+            if (self.backups in source.parents) != (self.backups in Path(target).parents):
+                raise OSError(errno.EXDEV, "another disk")
+            return rename(source, target)
+
+        with mock.patch.object(Path, "rename", refuse_another_disk):
+            run("restaurar", str(archive))
+
+        self.assertEqual(self.rows(), [("Ana",), ("Rui",)])
+        self.assertEqual(list(self.root.glob("restaurar-*")), [])
+
+    def link(self, link, folder):
+        """A folder that is really somewhere else (on Windows, a junction: no special rights)."""
+        if os.name == "nt":
+            import _winapi
+
+            _winapi.CreateJunction(str(folder), str(link))
+        else:
+            link.symlink_to(folder, target_is_directory=True)
+
+    def test_photos_on_another_disk_are_saved_and_never_deleted(self):
+        self.fill()
+        elsewhere = self.root / "elsewhere"
+        (self.data / "media").rename(elsewhere)
+        self.link(self.data / "media", elsewhere)
+        archive = self.make_backup()
+        with zipfile.ZipFile(archive) as zipped:
+            self.assertEqual(zipped.read("data/media/foto.jpg"), b"jpeg-bytes")
+        (elsewhere / "later.jpg").write_bytes(b"added later")
+
+        run("restaurar", str(archive))
+
+        # The restored photos are in a normal folder; the ones of the other disk stay there.
+        self.assertEqual((self.data / "media").resolve(), self.data.resolve() / "media")
+        self.assertEqual([p.name for p in (self.data / "media").iterdir()], ["foto.jpg"])
+        self.assertEqual(sorted(p.name for p in elsewhere.iterdir()), ["foto.jpg", "later.jpg"])
+        self.assertEqual(list(self.root.glob("restaurar-*")), [])
+
+    def test_a_link_that_goes_round_in_circles_does_not_trap_the_backup(self):
+        self.fill()
+        self.link(self.data / "media" / "again", self.data / "media")
+
+        with zipfile.ZipFile(self.make_backup()) as zipped:
+            photos = [name for name in zipped.namelist() if name.endswith(".jpg")]
+
+        self.assertEqual(photos, ["data/media/foto.jpg"])
+
+    def damage(self, start):
+        """Write over the database of the data folder, from this byte on."""
+        database = self.data / "raizes.sqlite3"
+        content = database.read_bytes()
+        database.write_bytes(content[:start] + b"\xff" * (len(content) - start))
+        return database.read_bytes()
+
+    def test_a_damaged_database_does_not_block_the_restore(self):
+        # That is when a backup is needed. 0: not even a database; 4096: one with broken pages.
+        for start in (0, 4096):
+            with self.subTest(start=start):
+                self.empty_data()
+                self.fill()
+                archive = self.make_backup()
+                damaged = self.damage(start)
+                (self.data / "raizes.sqlite3-journal").write_bytes(b"journal")
+
+                output = run("restaurar", str(archive))
+
+                self.assertEqual(self.rows(), [("Ana",), ("Rui",)])
+                self.assertIn(gettext(DAMAGED), output)
+                (safety,) = self.backups.glob("antes-de-restaurar-*.zip")
+                with zipfile.ZipFile(safety) as zipped:
+                    self.assertEqual(zipped.read("data/raizes.sqlite3"), damaged)
+                    self.assertEqual(zipped.read("data/raizes.sqlite3-journal"), b"journal")
+                    self.assertIn("data/media/foto.jpg", zipped.namelist())
+                safety.unlink()
+                archive.unlink()
+
+    def test_backup_refuses_a_damaged_database(self):
+        for start in (0, 4096):
+            with self.subTest(start=start):
+                self.empty_data()
+                self.fill()
+                self.damage(start)
+
+                with self.assertRaises(CommandError):
+                    run("backup")
+
+                self.assertEqual(list(self.backups.glob("*")), [])
+
+    def test_backup_without_a_database_is_refused(self):
+        self.env.write_text("RAIZES_LANGUAGE=es\n", "utf-8")
+        for make in (lambda: None, (self.data / "raizes.sqlite3").touch):
+            make()
+            with self.assertRaisesRegex(CommandError, "raizes.sqlite3"):
+                run("backup")
+        self.assertFalse(self.backups.exists())
+
+    def test_a_backup_with_a_useless_database_changes_nothing(self):
+        self.fill()
+        good = (self.data / "raizes.sqlite3").read_bytes()
+        before = self.contents()
+        broken_pages = good[:4096] + b"\xff" * (len(good) - 4096)
+        for case, content in {"empty": b"", "text": b"x" * 5000, "pages": broken_pages}.items():
+            with self.subTest(case=case):
+                archive = self.root / "bad.zip"
+                with zipfile.ZipFile(archive, "w") as zipped:
+                    zipped.writestr("data/raizes.sqlite3", content)
+
+                with self.assertRaises(CommandError):
+                    run("restaurar", str(archive))
+
+                self.assertEqual(self.contents(), before)
+                self.assertFalse(self.backups.exists())
+
+    def test_a_busy_database_stops_the_backup_after_a_while(self):
+        self.fill()
+        with closing(sqlite3.connect(self.data / "raizes.sqlite3")) as busy:
+            busy.execute("begin exclusive")
+            with (
+                mock.patch("access.management.commands.backup.PATIENCE", 0.3),
+                self.assertRaisesMessage(CommandError, gettext(BUSY)),
+            ):
+                run("backup")
+        self.assertEqual(list(self.backups.glob("*")), [])
+
+    def test_a_photo_dated_before_1980_is_saved(self):
+        self.fill()
+        os.utime(self.data / "media" / "foto.jpg", (0, 0))
+
+        with zipfile.ZipFile(self.make_backup()) as zipped:
+            self.assertEqual(zipped.read("data/media/foto.jpg"), b"jpeg-bytes")
+
+    def test_emails_and_cache_stay_out_in_any_case(self):
+        self.fill()
+        (self.data / "Emails").mkdir()
+        (self.data / "Emails" / "reset.log").write_text("secret", "utf-8")
+        archive = self.make_backup()
+        with zipfile.ZipFile(archive, "a") as zipped:
+            self.assertFalse([name for name in zipped.namelist() if "mails" in name])
+            zipped.writestr("data/EMAILS/old.log", "secret")
+            zipped.writestr("data/Cache/old.jpg", "copy")
+
+        self.empty_data()
+        run("restaurar", str(archive))
+
+        self.assertEqual(sorted(p.name for p in self.data.iterdir()), ["media", "raizes.sqlite3"])
+
+    def test_a_folder_that_cannot_be_read_stops_the_backup(self):
+        self.fill()
+        scandir = os.scandir
+
+        def refuse_media(folder):
+            if Path(folder).name == "media":
+                raise PermissionError(errno.EACCES, "no access", str(folder))
+            return scandir(folder)
+
+        with mock.patch("os.scandir", refuse_media), self.assertRaisesRegex(CommandError, "media"):
+            run("backup")
+
+        self.assertEqual(list(self.backups.glob("*")), [])
 
     def test_the_backup_env_wins_over_the_one_of_this_computer(self):
         self.fill()
@@ -373,10 +734,8 @@ class BackupTests(TempProject, TestCase):
     def test_a_real_family_backup_is_restored_where_the_invented_one_is_loaded(self):
         # On a new computer the invented family (demo/) is loaded until .env says otherwise.
         self.fill()
-        archive = self.root / "raizes-2026-01-01-000000.zip"
-        with zipfile.ZipFile(archive, "w") as zipped:
-            zipped.write(self.data / "raizes.sqlite3", "data/raizes.sqlite3")
-            zipped.writestr(".env", "RAIZES_DATASET=real\n")
+        self.env.write_text("RAIZES_DATASET=real\n", "utf-8")
+        archive = self.make_backup()
         # A fresh copy: only the secret key made by the first command.
         self.empty_data()
         self.env.write_text("RAIZES_SECRET_KEY='new-computer'\n", "utf-8")
@@ -398,6 +757,82 @@ class BackupTests(TempProject, TestCase):
 
         self.assertEqual(self.rows(), [("Ana",), ("Rui",)])
         self.assertEqual(sorted(p.name for p in self.data.glob("raizes.sqlite3*")), ["raizes.sqlite3"])
+
+    def fill_with_the_real_tables(self, **up_to):
+        """A database as `migrate` leaves it; the apps given go back to that migration."""
+        with restaurar.connected(self.data / "raizes.sqlite3") as alias:
+            for args in [(), *up_to.items()]:
+                call_command("migrate", *args, database=alias, interactive=False, verbosity=0)
+
+    def applied(self):
+        database = sqlite3.connect(self.data / "raizes.sqlite3")
+        try:
+            return set(database.execute("select app, name from django_migrations"))
+        finally:
+            database.close()
+
+    def test_a_backup_of_an_older_version_is_brought_up_to_date(self):
+        self.fill_with_the_real_tables(family="0001")
+        database = sqlite3.connect(self.data / "raizes.sqlite3")
+        database.execute("insert into family_place (slug, name) values ('porto', 'Porto')")
+        database.commit()
+        database.close()
+        self.assertNotIn(("family", "0002_photo_date_and_clips"), self.applied())
+        archive = self.make_backup()
+
+        output = run("restaurar", str(archive))
+
+        self.assertLessEqual(set(MigrationLoader(None).disk_migrations), self.applied())
+        database = sqlite3.connect(self.data / "raizes.sqlite3")
+        self.addCleanup(database.close)
+        self.assertEqual(database.execute("select name from family_place").fetchall(), [("Porto",)])
+        self.assertIn(gettext(OLDER), output)
+        self.assertNotIn(restaurar.ALIAS, connections.settings)
+
+    def test_a_backup_of_this_version_is_restored_as_it_is(self):
+        self.fill_with_the_real_tables()
+        archive = self.make_backup()
+
+        with mock.patch("access.management.commands.restaurar.call_command") as migrate:
+            output = run("restaurar", str(archive))
+
+        migrate.assert_not_called()
+        self.assertNotIn(gettext(OLDER), output)
+
+    def test_a_backup_of_a_newer_version_changes_nothing(self):
+        self.fill_with_the_real_tables()
+        database = sqlite3.connect(self.data / "raizes.sqlite3")
+        database.execute(
+            "insert into django_migrations (app, name, applied)"
+            " values ('family', '0999_from_the_future', '2030-01-01')"
+        )
+        database.commit()
+        database.close()
+        archive = self.make_backup()
+        before = self.contents()
+
+        with self.assertRaisesRegex(CommandError, "family.0999_from_the_future"):
+            run("restaurar", str(archive))
+
+        self.assertEqual(self.contents(), before)
+        self.assertEqual(list(self.backups.iterdir()), [archive])
+
+    def test_a_database_that_cannot_be_updated_changes_nothing(self):
+        self.fill()
+        with closing(sqlite3.connect(self.data / "raizes.sqlite3")) as database:
+            database.execute("delete from django_migrations where app = 'family'")
+            database.commit()
+        archive = self.make_backup()
+        before = self.contents()
+
+        with mock.patch(
+            "access.management.commands.restaurar.call_command", side_effect=DatabaseError("boom")
+        ):
+            with self.assertRaisesRegex(CommandError, "boom"):
+                run("restaurar", str(archive))
+
+        self.assertEqual(self.contents(), before)
+        self.assertEqual(list(self.backups.iterdir()), [archive])
 
     def test_restore_rejects_zip_slip_entries(self):
         bad_names = (
@@ -449,6 +884,61 @@ class BackupTests(TempProject, TestCase):
         with zipfile.ZipFile(archive) as zipped:
             self.assertEqual(zipped.read("data/media/photos/Thumbs.db"), b"not sqlite at all")
 
+    def snapshot_and_then(self, action):
+        """Somebody works in the panel right after the database was copied."""
+
+        def patched(source, destination):
+            snapshot(source, destination)
+            action()
+
+        return mock.patch("access.management.commands.backup.snapshot", side_effect=patched)
+
+    def test_every_photo_of_the_copied_database_is_in_the_backup(self):
+        # The names are chosen to come before and after the database's.
+        self.fill()
+
+        def add_photos():
+            for name in ("a.jpg", "z.jpg"):
+                (self.data / name).write_bytes(b"new")
+            with sqlite3.connect(self.data / "raizes.sqlite3") as database:
+                database.execute("insert into person values ('Zoe')")
+            database.close()
+
+        with self.snapshot_and_then(add_photos):
+            archive = self.make_backup()
+
+        # The person added later is not in the copy; the later files may be.
+        with zipfile.ZipFile(archive) as zipped:
+            self.assertLessEqual({"data/a.jpg", "data/z.jpg"}, set(zipped.namelist()))
+        self.empty_data()
+        run("restaurar", str(archive))
+        self.assertEqual(self.rows(), [("Ana",), ("Rui",)])
+
+    def test_a_photo_deleted_during_the_copy_stops_the_backup_and_is_named(self):
+        self.fill()
+
+        with self.snapshot_and_then((self.data / "media" / "foto.jpg").unlink):
+            with self.assertRaisesRegex(CommandError, "foto.jpg"):
+                run("backup")
+
+        self.assertEqual(list(self.backups.glob("*")), [])
+
+    def test_a_backup_stopped_half_way_never_looks_like_a_good_one(self):
+        self.fill()
+        seen = []
+
+        def stop():
+            seen.extend(path.name for path in self.backups.iterdir())
+            raise KeyboardInterrupt
+
+        with self.snapshot_and_then(stop):
+            with self.assertRaises(KeyboardInterrupt):
+                run("backup")
+
+        # Not even while it is being written (the power may go out).
+        self.assertFalse([name for name in seen if name.endswith(".zip")])
+        self.assertEqual(list(self.backups.glob("*")), [])
+
     def test_failed_backup_leaves_no_half_written_zip(self):
         self.fill()
         with mock.patch(
@@ -481,8 +971,10 @@ class BackupTests(TempProject, TestCase):
             set_env_values(self.env, {"RAIZES_LANGUAGE": "es"})
         calls = chmod.call_args_list
         self.assertOwnerOnly(calls, self.backups, 0o700)
-        self.assertOwnerOnly(calls, archive, 0o600)
-        self.assertEqual(calls.count(mock.call(self.env, 0o600)), 2)
+        # Before the first byte: the file has another name until it is complete.
+        self.assertOwnerOnly(calls, archive.with_name(f"{archive.name}.part"), 0o600)
+        # Once by restaurar (before it is in place), once by set_env_values.
+        self.assertEqual([call.args[1] for call in calls if call.args[0].name == ".env"], [0o600] * 2)
 
     def test_a_new_secret_key_is_written_for_the_owner_only(self):
         name = "RAIZES_KEY_ONLY_FOR_THIS_TEST"
@@ -646,7 +1138,7 @@ class ServeTests(SimpleTestCase):
 @override_settings(RAIZES_DATASET="demo")
 class DemoPasswordTests(TestCase):
     def load_demo(self, **environ):
-        counts = dict(people=1, unions=0, places=0, photos=0, clips=0, recipes=0)
+        counts = dict(people=2, unions=1, places=1, photos=1, clips=1, recipes=1)
         with mock.patch.dict(os.environ, environ), mock.patch(
             "family.management.commands.load_demo.load_demo_family", return_value=counts
         ):
@@ -657,6 +1149,12 @@ class DemoPasswordTests(TestCase):
 
         self.assertTrue(SiteSettings.get().check_view_password("senha-da-demonstracao"))
         self.assertIn("senha-da-demonstracao", output)
+
+    @translation.override("pt-br")
+    def test_the_summary_counts_one_and_many(self):
+        self.assertIn(
+            "2 pessoas, 1 união, 1 lugar, 1 foto, 1 gravação, 1 receita.", self.load_demo()
+        )
 
     def test_without_a_chosen_password_a_new_one_is_made_and_shown(self):
         first = self.load_demo(RAIZES_DEMO_PASSWORD="")
@@ -669,24 +1167,189 @@ class DemoPasswordTests(TestCase):
         self.assertNotIn("demo-raizes", first)
 
 
+class CleanUpTests(TempProject, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.media = self.data / "media"
+        override = override_settings(MEDIA_ROOT=self.media)
+        override.enable()
+        self.addCleanup(override.disable)
+        # One file for each field that holds files, all of them in use.
+        self.used = ["people/lia.jpg", "photos/festa.jpg", "clips/conversa.mp3", "recipes/bolo.jpg"]
+        Person.objects.create(given_name="Lia", photo=self.used[0])
+        Photo.objects.create(image=self.used[1])
+        Clip.objects.create(file=self.used[2])
+        Recipe.objects.create(slug="bolo", title="Bolo", photo=self.used[3])
+        self.unused = ["photos/apagada.jpg", "clips/velha.mp3"]
+        for name in self.used + self.unused:
+            path = self.media / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"x" * 2048)
+
+    def files(self):
+        return {path.relative_to(self.media).as_posix() for path in self.media.rglob("*") if path.is_file()}
+
+    def answer(self, text):
+        return mock.patch("builtins.input", side_effect=[text] if isinstance(text, str) else text)
+
+    def test_without_options_it_only_lists(self):
+        with self.answer(AssertionError):
+            text = run("limpar")
+
+        for name in self.unused:
+            self.assertIn(name, text)
+        for name in self.used:
+            self.assertNotIn(name, text)
+        self.assertIn("2,0", text.replace(".", ","))  # the size of each one
+        self.assertIn("4,0", text.replace(".", ","))  # and of all together
+        self.assertEqual(self.files(), {*self.used, *self.unused})
+
+    @translation.override("pt-br")
+    def test_the_total_counts_one_and_many(self):
+        self.assertIn("Total: 2 arquivos, ", run("limpar"))
+        (self.media / self.unused[0]).unlink()
+        self.assertIn("Total: 1 arquivo, ", run("limpar"))
+
+    def test_the_files_are_erased_after_typing_the_word(self):
+        with self.answer(" Apagar "):
+            run("limpar", apagar=True)
+
+        self.assertEqual(self.files(), set(self.used))
+
+    def test_any_other_answer_erases_nothing(self):
+        for text in ("", "sim", "s", "apaga", EOFError):
+            with self.subTest(answer=text), self.answer(text):
+                run("limpar", apagar=True)
+
+                self.assertEqual(self.files(), {*self.used, *self.unused})
+
+    def test_a_file_that_came_into_use_during_the_question_is_kept(self):
+        def slow_answer(prompt=""):
+            Photo.objects.create(image="photos/apagada.jpg")
+            return "apagar"
+
+        with mock.patch("builtins.input", slow_answer):
+            run("limpar", apagar=True)
+
+        self.assertEqual(self.files(), {*self.used, "photos/apagada.jpg"})
+
+    def test_a_name_with_accents_written_in_another_way_is_in_use(self):
+        # A backup made on a Mac can bring "ã" as two characters.
+        (self.media / "photos" / "a\u0303o.jpg").write_bytes(b"x")
+        Photo.objects.create(image="photos/\xe3o.jpg")
+
+        self.assertNotIn("o.jpg\n", run("limpar").replace("bolo.jpg", ""))
+
+    def junction(self, link, target):
+        """A Windows folder that is really another one (needs no permission)."""
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+        self.addCleanup(lambda: os.path.lexists(link) and os.rmdir(link))
+
+    @skipUnless(os.name == "nt", "junctions only exist on Windows")
+    def test_a_junction_inside_the_folder_is_never_entered(self):
+        self.junction(self.media / "shortcut", self.media / "photos")
+
+        with self.answer("apagar"):
+            text = run("limpar", apagar=True)
+
+        self.assertNotIn("shortcut", text)
+        self.assertEqual({name for name in self.files() if not name.startswith("shortcut")}, set(self.used))
+
+    @skipUnless(os.name == "nt", "junctions only exist on Windows")
+    def test_a_file_outside_the_folder_is_never_erased(self):
+        outside = self.root / "documents"
+        outside.mkdir()
+        (outside / "letter.txt").write_text("precious")
+        self.junction(self.media / "shortcut", outside)
+
+        with self.answer("apagar"):
+            text = run("limpar", apagar=True)
+
+        self.assertNotIn("letter", text)
+        self.assertEqual((outside / "letter.txt").read_text(), "precious")
+
+    def test_a_link_to_a_file_or_a_folder_is_left_alone(self):
+        outside = self.root / "documents"
+        outside.mkdir()
+        (outside / "letter.txt").write_text("precious")
+        try:
+            (self.media / "folder").symlink_to(outside, target_is_directory=True)
+            (self.media / "letter.txt").symlink_to(outside / "letter.txt")
+        except OSError:
+            self.skipTest("this computer does not allow links")
+
+        with self.answer("apagar"):
+            run("limpar", apagar=True)
+
+        self.assertTrue((self.media / "letter.txt").is_symlink())
+        self.assertEqual((outside / "letter.txt").read_text(), "precious")
+
+    @skipUnless(os.name == "nt", "junctions only exist on Windows")
+    def test_the_media_folder_itself_may_be_on_another_disk(self):
+        real = self.root / "other-disk"
+        self.media.rename(real)
+        self.junction(self.media, real)
+
+        with self.answer("apagar"):
+            run("limpar", apagar=True)
+
+        self.assertEqual({path.relative_to(real).as_posix() for path in real.rglob("*") if path.is_file()}, set(self.used))
+
+    def test_the_same_file_under_another_name_is_in_use(self):
+        # On a disk where capitals do not count, or with two names for one file.
+        os.link(self.media / "photos" / "festa.jpg", self.media / "photos" / "same.jpg")
+        Photo.objects.create(image="clips/VELHA.MP3")
+
+        text = run("limpar")
+
+        self.assertNotIn("same.jpg", text)
+        self.assertNotIn("velha.mp3", text)
+
+    def test_each_file_is_checked_again_just_before_it_is_erased(self):
+        unlink = Path.unlink
+
+        def slow_unlink(path, **options):
+            # While the first one (clips/velha.mp3) is erased, the second comes into use.
+            Photo.objects.create(image="photos/apagada.jpg")
+            unlink(path, **options)
+
+        with self.answer("apagar"), mock.patch.object(Path, "unlink", slow_unlink):
+            run("limpar", apagar=True)
+
+        self.assertEqual(self.files(), {*self.used, "photos/apagada.jpg"})
+
+    def test_with_nothing_to_erase_it_asks_nothing(self):
+        for name in self.unused:
+            (self.media / name).unlink()
+
+        with self.answer(AssertionError):
+            run("limpar", apagar=True)
+
+        self.assertEqual(self.files(), set(self.used))
+
+    def test_a_family_without_a_media_folder(self):
+        shutil.rmtree(self.media)
+
+        run("limpar")
+
+
 class HelpTests(SimpleTestCase):
     """`manage.py <command> --help` prints the translated help and exits cleanly."""
 
     # A text of each command's own help, in Portuguese.
     COMMANDS = {
-        "servir": "Serve o site e o painel",
+        "servir": "Abre o site e o painel",
         "instalar": "Instala o Raízes",
         "restaurar": "Restaura uma cópia",
         "backup": "Salva a pasta de dados",
-        "export_site": "--output",
-        "load_demo": "load_demo",
-        "compile_translations": "compile_translations",
+        "limpar": "--apagar",
+        "export_site": "Exporta o site",
+        "load_demo": "Carrega a família inventada",
+        "compile_translations": "Compila as traduções",
     }
 
     def test_every_command_prints_its_help(self):
         from contextlib import redirect_stdout
-
-        from django.utils import translation
 
         for name, expected in self.COMMANDS.items():
             with self.subTest(command=name), translation.override("pt-br"):
@@ -699,8 +1362,6 @@ class HelpTests(SimpleTestCase):
 
     def test_option_help_is_translated(self):
         from contextlib import redirect_stdout
-
-        from django.utils import translation
 
         with translation.override("es"):
             out = io.StringIO()

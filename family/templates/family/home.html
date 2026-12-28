@@ -4,7 +4,13 @@
 {% block title %}{% translate "News" %} · {% endblock %}
 
 {% block content %}
-  <h1>{% translate "News" %}</h1>
+  <div class="page-heading">
+    <h1>{% translate "News" %}</h1>
+    {# Shown by carousel.js when the strip of photos moves. #}
+    <button type="button" class="carousel-pause" id="carousel-pause" data-pause="{% translate 'Pause the photos' %}" data-play="{% translate 'Move the photos' %}" hidden>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="icon-fill pause-mark" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="icon-fill play-mark" d="M8 4.5v15l12-7.5z"/></svg>
+    </button>
+  </div>
   {% if not has_people %}
     <p class="notice">{% translate "Nobody has been added yet." %}</p>
   {% else %}
@@ -31,6 +37,6 @@
     <script src="{% static 'js/common.js' %}"></script>
     <script src="{% static 'js/mural.js' %}"></script>
     <script src="{% static 'js/carousel.js' %}"></script>
-    <script src="{% static 'js/gallery.js' %}" defer></script>
+    {% include "family/_lightbox.html" %}
   {% endif %}
 {% endblock %}

@@ -1,6 +1,8 @@
 """The page of a person, with its 10 sections, and the other pages of the site."""
 import re
 
+from django.conf import settings
+
 from family.models import ChildLink, Person, Photo, Recipe, Union
 from family.textcheck import all_text_problems
 
@@ -124,7 +126,7 @@ class BasicDataTests(PersonPageTestCase):
 
         self.assertIn("Bento Figueira Carvalho", row(basic, "Irmãos"))
         self.assertNotIn("Nina", row(basic, "Irmãos"))
-        self.assertIn("Nina Figueira Pinheiro", row(basic, "Meio-irmãos"))
+        self.assertIn("Nina Figueira Pinheiro", row(basic, "Meios-irmãos"))
         self.assertIn("Otávio Macieira Pinheiro", row(basic, "Irmãos de criação"))
 
     def test_child_raised_by_the_grandparents_is_not_a_sibling_of_the_mother(self):
@@ -138,7 +140,7 @@ class BasicDataTests(PersonPageTestCase):
         self.assertEqual(lia_page.count('href="/pt-br/people/helena-figueira-1970/"'), 1)  # only as a parent
         self.assertIn("Dalva", row(lia_page, "Pais"))
         self.assertEqual(row(helena_page, "Irmãos").count("<a "), 7)
-        self.assertEqual(row(helena_page, "Meio-irmãos"), "")
+        self.assertEqual(row(helena_page, "Meios-irmãos"), "")
         self.assertEqual(row(helena_page, "Irmãos de criação"), "")
 
     def test_eight_siblings(self):
@@ -191,6 +193,30 @@ class BasicDataTests(PersonPageTestCase):
         self.assertIn("desconhecido", unions)
         self.assertIn("Rui Pinheiro", unions)
 
+    def test_union_with_an_unknown_partner_shows_no_period(self):
+        # "until 1941" would be only the death of this person.
+        person = Person.objects.get(identifier="baltazar-carvalho-1880")
+        unions = row(section(self.page(person.identifier), "basic-data"), "Uniões")
+
+        self.assertIn("desconhecido", unions)
+        self.assertNotIn("union-period", unions)
+
+    def test_union_with_an_unknown_partner_shows_what_the_family_wrote(self):
+        union = Union.objects.get(partner1__identifier="baltazar-carvalho-1880")
+        for fields, shown in (
+            ({"start_date": "1905", "ended": True}, ["1905–?", "terminou"]),
+            ({"start_date": "1905", "ended": False}, ["1905–1941"]),
+            ({"start_date": "", "ended": True}, ["terminou"]),
+        ):
+            with self.subTest(**fields):
+                Union.objects.filter(pk=union.pk).update(story="Uma história.", **fields)
+                html = self.page("baltazar-carvalho-1880")
+                period = re.search(r'<span class="union-period">(.*?)</span>', html).group(1)
+                for text in shown:
+                    self.assertIn(text, period)
+                    if text[0].isdigit():
+                        self.assertIn(f'<span class="years">{text}</span></h3>', html)
+
     def test_adopted_child_is_marked_on_both_pages(self):
         marta = row(section(self.page("marta-figueira-1966"), "basic-data"), "Uniões")
         jonas = row(section(self.page("jonas-nogueira-2001"), "basic-data"), "Pais")
@@ -238,7 +264,7 @@ class TextSectionsTests(PersonPageTestCase):
         self.assertEqual(html.count("<section id="), 1)
         self.assertNotEqual(section(html, "basic-data"), "")
 
-    def test_sections_appear_in_the_order_of_the_plan(self):
+    def test_sections_always_appear_in_the_same_order(self):
         html = self.page("helena-figueira-1970")
 
         found = re.findall(r'<section id="([\w-]+)"', html)
@@ -324,6 +350,32 @@ class GalleryContentsTests(PersonPageTestCase):
 
         self.assertIn('href="/pt-br/people/theo-carvalho-2021/">Theo</a>', gallery)
 
+    def test_no_comma_is_left_after_the_last_name(self):
+        # Whoever is first, last or alone in the photo, the page of each one is clean.
+        photo = Photo.objects.get(caption="Casamento de Anselmo e Dalva")
+        for person in photo.people.all():
+            with self.subTest(page=person.identifier):
+                gallery = section(self.page(person.identifier), "gallery")
+                tagged = re.findall(r'<span class="tagged">(.*?)</span>', gallery, re.DOTALL)
+                self.assertTrue(tagged)
+                for names in tagged:
+                    self.assertNotRegex(names, r",\s*($|<a href=\"/pt-br/photos/who/)")
+
+    def test_photo_with_only_this_person_has_no_list_of_names(self):
+        photo = Photo.objects.filter(has_unidentified_people=False, people__identifier="lia-carvalho-1996").first()
+        photo.people.set([Person.objects.get(identifier="olga-figueira-1943")])
+        gallery = section(self.page("olga-figueira-1943"), "gallery")
+
+        self.assertIn(photo.caption, gallery)
+        self.assertEqual(gallery.count('class="tagged"'), gallery.count('class="photo-link"') - 1)
+
+    def test_names_and_dates_under_the_photos_are_14_pixels_or_more(self):
+        css = (settings.BASE_DIR / "static" / "css" / "site.css").read_text(encoding="utf-8")
+        rule = re.search(r"\.photo-grid \.years,\s*\.tagged \{[^}]*font-size: ([\d.]+)rem", css)
+
+        self.assertIsNotNone(rule)
+        self.assertGreaterEqual(float(rule.group(1)) * 16, 14)
+
     def test_photo_with_someone_unidentified_links_to_who_is_this(self):
         gallery = section(self.page("helena-figueira-1970"), "gallery")
 
@@ -371,6 +423,19 @@ class OtherPagesTests(PersonPageTestCase):
             with self.subTest(photo=photo.caption):
                 self.assertEqual(f"/media/v/480/{photo.image.name}.jpg" in html, photo.has_unidentified_people)
 
+    def test_who_is_this_with_everybody_identified_asks_nothing(self):
+        Photo.objects.update(has_unidentified_people=False)
+
+        html = self.client.get("/pt-br/photos/who/").content.decode()
+
+        self.assertIn("já foi identificado", html)
+        self.assertNotIn("ninguém identificou", html)
+
+    def test_photos_are_never_wider_than_the_page_with_large_letters(self):
+        css = (settings.BASE_DIR / "static" / "css" / "site.css").read_text(encoding="utf-8")
+
+        self.assertRegex(css, r"\.photo-grid \{[^}]*minmax\(min\(11rem, 100%\), 1fr\)")
+
     def test_place_link_in_a_text_opens_the_map(self):
         html = self.page("lia-carvalho-1996")
 
@@ -393,7 +458,30 @@ class OtherPagesTests(PersonPageTestCase):
                 self.assertContains(response, f'id="{strings}"')
                 self.assertContains(response, 'src="/data/family.js"')
 
-    def test_navigation_follows_the_plan(self):
+    def test_map_notice_is_outside_the_filters_that_can_be_hidden(self):
+        html = self.client.get("/pt-br/tree/map/").content.decode()
+        form = re.search(r'<form class="filters map-filters".*?</form>', html, re.DOTALL).group(0)
+
+        self.assertNotIn("map-count", form)
+        self.assertIn('id="map-count"', html)
+
+    def test_zoom_buttons_of_both_maps_are_translated(self):
+        for path in ("/pt-br/tree/map/", "/pt-br/people/anselmo-figueira-1940/"):
+            with self.subTest(page=path):
+                map_tag = re.search(r'<div id="(?:family|personal)-map"[^>]*>', self.client.get(path).content.decode()).group(0)
+                self.assertRegex(map_tag, r'data-zoom-in="Aproximar" data-zoom-out="Afastar"')
+
+    def test_enlarged_photo_window_and_its_close_button_have_names(self):
+        paths = ("/pt-br/", "/pt-br/photos/who/", "/pt-br/people/lia-carvalho-1996/", "/pt-br/recipes/bolo-de-fuba-da-dalva/")
+        for path in paths:
+            with self.subTest(page=path):
+                html = self.client.get(path).content.decode()
+                self.assertIn("js/gallery.js", html)
+                dialog = re.search(r'<dialog class="lightbox" id="lightbox" aria-label="[^"]+">.*?</dialog>', html, re.DOTALL)
+                self.assertIsNotNone(dialog)
+                self.assertRegex(dialog.group(0), r'<button class="lightbox-close"[^>]* aria-label="Fechar"')
+
+    def test_navigation_has_news_tree_and_search(self):
         html = self.client.get("/pt-br/").content.decode()
         nav = re.search(r'<nav class="site-nav".*?</nav>', html, re.DOTALL).group(0)
 

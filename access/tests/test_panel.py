@@ -1,12 +1,15 @@
 """Panel pages: site settings and connected devices."""
 import datetime
+import re
 import tempfile
 from pathlib import Path
 
-from django.test import TestCase, override_settings
+from django.conf import settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
+from access.admin import SiteSettingsAdmin
 from access.middleware import SESSION_KEY
 from access.models import SiteSettings, ViewerDevice
 from access.roles import REVIEWERS
@@ -29,6 +32,8 @@ def make_device(site, name="Tablet", minutes_ago=0, **extra):
 
 class SettingsPageTests(TestCase):
     def setUp(self):
+        # A page in Spanish leaves Spanish active for the next test.
+        self.addCleanup(translation.deactivate)
         self.owner = make_staff(superuser=True)
         self.client.force_login(self.owner)
         self.site = SiteSettings.get()
@@ -105,9 +110,17 @@ class SettingsPageTests(TestCase):
                 self.assertContains(response, words)
                 self.assertContains(response, "npx wrangler pages secret put SITE_PASSWORD")
 
+    def test_settings_page_says_the_cloudflare_site_must_be_published_again(self):
+        # Without a new publication the old password goes on working there.
+        with translation.override("en"):
+            description = str(SiteSettingsAdmin.fieldsets[1][1]["description"])
+        self.assertIn("SITE_PASSWORD, then publish the site again (see the README)", description)
+
 
 class ConnectedPageTests(TestCase):
     def setUp(self):
+        # A page in Spanish leaves Spanish active for the next test.
+        self.addCleanup(translation.deactivate)
         self.client.force_login(make_staff(superuser=True))
         self.site = SiteSettings.get()
         self.site.set_view_password(OLD)
@@ -290,3 +303,16 @@ class ReadOnlyAndSecrecyTests(TestCase):
         with CaptureQueriesContext(connection) as many:
             self.client.get(self.devices)
         self.assertEqual(len(one), len(many))
+
+
+class PanelOnPhonesTests(SimpleTestCase):
+    def test_buttons_above_a_form_are_large_and_in_line(self):
+        # "History" and "View on site"; the exact size is seen in the browser.
+        css = (settings.BASE_DIR / "access" / "static" / "access" / "panel.css").read_text(encoding="utf-8")
+        phones = css[css.index("@media (max-width: 767px)"):]
+        rule = re.search(r"#container \.object-tools a \{([^}]*)\}", phones)
+
+        self.assertIsNotNone(rule)
+        self.assertIn("min-height: 44px", rule.group(1))
+        self.assertIn("font-size: 0.875rem", rule.group(1))
+        self.assertRegex(phones, r"\.object-tools \{\s*display: flex;")

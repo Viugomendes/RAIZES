@@ -5,9 +5,19 @@
 
 # Backups hold the private data and .env.
 /backups/
+# What `restaurar` uses while it runs (it holds private data).
+/restaurar-*/
 
-# The exported site (it contains whatever data was exported).
+# The exported site (it contains whatever data was exported), and the two folders
+# an export uses while it runs.
 /dist/
+/dist.raizes-new/
+/dist.raizes-old/
+
+# Notes and reports of whoever works on the site: they may name the real family.
+/docs/
+/reports/
+/research_notes/
 
 # Secrets and local configuration.
 .env

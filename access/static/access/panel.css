@@ -190,6 +190,25 @@ button.raizes-invite[hidden] {
     background-position: 0 50%;
   }
 
+  /* "History", "View on site" and "Add", above a form or a list. */
+  .object-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .object-tools li + li {
+    margin-left: 0;
+  }
+  #container .object-tools a {
+    display: inline-flex;
+    float: none;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    border-radius: 22px;
+    font-size: 0.875rem;
+  }
+
   /* Edit, add, remove and view icons next to a choice ("Lugar de nascimento"). */
   .related-widget-wrapper {
     gap: 0.25rem;

@@ -57,6 +57,7 @@ function openTree(screen, { search = "", top = 200 } = {}) {
     return { x: x + width / 2, y: y + height / 2, scale: Math.min(across / width, down / height) };
   }
 
+  const delays = []; // of the timers, in milliseconds
   const scrolls = []; // what was brought into the visible part of the page
   const links = Object.entries(PEOPLE).map(([id, person]) => {
     const link = element({ "data-id": id });
@@ -85,7 +86,7 @@ function openTree(screen, { search = "", top = 200 } = {}) {
   // On phones the menu is a bar at the bottom of the screen; on computers it is at the top.
   const menu = element();
   menu.getBoundingClientRect = () =>
-    screen.width <= 720 ? box(0, screen.height - 57, screen.width, 57) : box(300, 0, 300, 46);
+    screen.width <= 720 ? box(0, screen.height - 61, screen.width, 61) : box(300, 0, 300, 46);
 
   const page = Object.assign(element(), {
     body: element(),
@@ -96,7 +97,7 @@ function openTree(screen, { search = "", top = 200 } = {}) {
     document: page,
     location: { search },
     URLSearchParams,
-    setTimeout,
+    setTimeout: (_run, delay) => delays.push(delay),
     clearTimeout,
     innerHeight: screen.height,
     addEventListener: (type, listener) => (window[`on${type}`] = listener),
@@ -108,6 +109,12 @@ function openTree(screen, { search = "", top = 200 } = {}) {
   return {
     drawn,
     scrolls,
+    delays,
+    scrollOverTree: () => {
+      const event = { pointerId: 1, pointerType: "touch", clientX: 0, clientY: 0, button: 0 };
+      svg.fire("pointerdown", event);
+      svg.fire("pointercancel", event); // the browser takes the finger to scroll the page
+    },
     press: (id) => parts[id].fire("click"),
     key: (key) => { page.fire("keydown", { key }); svg.fire("keydown", { key }); },
     // A key moves the focus to a person; or a mouse or a finger does.
@@ -215,6 +222,14 @@ test("the page scrolls when the bar at the bottom covers the name", () => {
 
   assert.equal(openTree(visible, { top: 298 }).scrolls.length, 0);
   assert.equal(openTree(covered, { top: 298 }).scrolls.length, 1);
+});
+
+test("the hint of the two fingers stays long enough to read it", () => {
+  const tree = openTree(PHONE);
+  tree.scrollOverTree();
+
+  assert.equal(tree.delays.length, 1);
+  assert.ok(tree.delays[0] >= 4000 && tree.delays[0] <= 5000);
 });
 
 test("a window made narrow and wide again goes back to the whole family", () => {

@@ -1,7 +1,8 @@
-"""Smaller copies of the photos, the only ones that reach the site.
+"""Clean copies of the photos and recordings, the only ones that reach the site.
 
-The original files stay in the media folder on the owner's computer. The
-site uses JPEG copies of a few fixed widths, made with Pillow:
+The original files stay in the media folder. Recordings are copied without
+their hidden data (see recordings/). For the photos, the site uses JPEG
+copies of a few fixed widths, made with Pillow:
 
 - turned upright when the camera stored the photo sideways;
 - without the hidden data of the file (camera model, date, GPS position);
@@ -11,10 +12,16 @@ Copies are kept in a cache folder, so each one is made only once, and are
 made again when the original changes.
 """
 import hashlib
+import os
+import tempfile
 from pathlib import Path, PurePosixPath
 
+from django.apps import apps
 from django.conf import settings
+from django.db.models import FileField, ImageField
 from PIL import Image, ImageOps, UnidentifiedImageError
+
+from .recordings import RecordingError, clean_recording
 
 TREE = 128  # round photo inside the circles of the tree
 AVATAR = 320  # main photo of a person
@@ -25,6 +32,7 @@ WIDTHS = (TREE, AVATAR, THUMB, LARGE)
 URL_PREFIX = "v"  # /media/v/<width>/<original name>.jpg
 QUALITY = 82
 CACHE_VERSION = 2  # 2: JPEG comments are removed too
+RECORDING_VERSION = 3  # raised whenever a copy could come out different
 
 
 class VariantError(Exception):
@@ -38,6 +46,25 @@ def variant_url(name: str, width: int) -> str:
     return f"{settings.MEDIA_URL}{URL_PREFIX}/{width}/{name}.jpg"
 
 
+def media_fields(kind=FileField) -> list:
+    """(model, field name) of every field of the family that holds a file."""
+    return [
+        (model, field.name)
+        for model in apps.get_app_config("family").get_models()
+        for field in model._meta.get_fields()
+        if isinstance(field, kind)
+    ]
+
+
+def is_known_image(name: str) -> bool:
+    """True when the database uses this image (one query for all the fields)."""
+    first, *others = (
+        model.objects.filter(**{field: name}).order_by().values("pk")
+        for model, field in media_fields(ImageField)
+    )
+    return first.union(*others).exists()
+
+
 def _original(name: str) -> Path:
     relative = PurePosixPath(name)
     if relative.is_absolute() or ".." in relative.parts or not relative.parts:
@@ -49,19 +76,43 @@ def _original(name: str) -> Path:
     return path
 
 
+def _key(version: int, name: str, original: Path) -> str:
+    """The name of a copy. It changes when the original changes, so a stale copy
+    is never used, and with the version, when the way copies are made changes."""
+    stat = original.stat()
+    return hashlib.sha256(
+        f"{version}|{name}|{stat.st_size}|{stat.st_mtime_ns}".encode()
+    ).hexdigest()[:20]
+
+
+def _put_in_cache(cached: Path, write) -> None:
+    """Write a copy with `write(temporary_path)` and give it its final name.
+
+    Each request writes its own temporary file: two visitors can ask for the
+    same new copy at the same moment.
+    """
+    cached.parent.mkdir(parents=True, exist_ok=True)
+    handle, name = tempfile.mkstemp(suffix=".tmp", dir=cached.parent)
+    os.close(handle)
+    temporary = Path(name)
+    try:
+        write(temporary)
+        try:
+            os.rename(temporary, cached)
+        except OSError:
+            # Windows refuses when the copy is already there: it is the same one.
+            if not cached.is_file():
+                raise
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def make_variant(name: str, width: int) -> Path:
     """Make (or reuse) the copy of `name` at `width` and return its path."""
     if width not in WIDTHS:
         raise VariantError(f"unknown width: {width}")
     original = _original(name)
-    stat = original.stat()
-    # The key changes when the original changes, so a stale copy is never used.
-    # CACHE_VERSION changes when the way copies are made changes, so old
-    # copies are made again.
-    key = hashlib.sha256(
-        f"{CACHE_VERSION}|{name}|{stat.st_size}|{stat.st_mtime_ns}".encode()
-    ).hexdigest()[:20]
-    cached = Path(settings.RAIZES_CACHE_DIR) / f"{width}" / f"{key}.jpg"
+    cached = Path(settings.RAIZES_CACHE_DIR) / f"{width}" / f"{_key(CACHE_VERSION, name, original)}.jpg"
     if cached.is_file():
         return cached
 
@@ -79,13 +130,31 @@ def make_variant(name: str, width: int) -> Path:
             # Nothing of the original file goes with the copy: no EXIF, no XMP,
             # no comments (Pillow would copy a JPEG comment otherwise).
             image.info = {}
-            cached.parent.mkdir(parents=True, exist_ok=True)
-            temporary = cached.with_suffix(".tmp")
             # No "exif" argument: the copy carries none of the original's data.
-            image.save(temporary, format="JPEG", quality=QUALITY, optimize=True, progressive=True)
-            temporary.replace(cached)
+            _put_in_cache(
+                cached,
+                lambda temporary: image.save(
+                    temporary, format="JPEG", quality=QUALITY, optimize=True, progressive=True
+                ),
+            )
     except (UnidentifiedImageError, OSError) as error:
         raise VariantError(f"not an image: {name!r}") from error
+    return cached
+
+
+def make_clean_copy(name: str) -> Path:
+    """Make (or reuse) the copy of a recording without its hidden data."""
+    original = _original(name)
+    extension = original.suffix.lower()
+    key = _key(RECORDING_VERSION, name, original)
+    cached = Path(settings.RAIZES_CACHE_DIR) / "clips" / f"{key}{extension}"
+    if cached.is_file():
+        return cached
+    try:
+        content = clean_recording(original.read_bytes(), extension[1:])
+        _put_in_cache(cached, lambda temporary: temporary.write_bytes(content))
+    except (RecordingError, OSError) as error:
+        raise VariantError(f"the recording cannot be cleaned: {name!r}") from error
     return cached
 
 

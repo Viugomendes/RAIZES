@@ -57,7 +57,11 @@ class Command(BaseCommand):
         values = self.collect(options)
         family_name, language, email, view_password = values
         self.validate(language, email, view_password)
+        # From here on, in the language just chosen.
+        with translation.override(language):
+            self.install(dataset, *values)
 
+    def install(self, dataset, family_name, language, email, view_password):
         # First, so that a failure here leaves no account whose password was never shown.
         try:
             set_env_values(
@@ -83,7 +87,7 @@ class Command(BaseCommand):
         site.save(update_fields=["family_name"])
         site.set_view_password(view_password)
         self.stdout.write(self.style.SUCCESS(_("Installed. The site opens in the chosen language.")))
-        self.send_password(email, admin_password, language)
+        self.send_password(email, admin_password)
 
     def run_again(self, dataset, options):
         command = [sys.executable, "-m", "django", "instalar"]
@@ -134,24 +138,21 @@ class Command(BaseCommand):
         ).exists():
             raise CommandError(_("There is already an account with this e-mail."))
 
-    def send_password(self, email, password, language):
+    def send_password(self, email, password):
         try:
             if not settings.RAIZES_EMAIL_CONFIGURED:
                 # The e-mail would only be written to a file in DATA_DIR/emails.
                 raise OSError("e-mail is not configured")
-            with translation.override(language):
-                send_mail(
-                    str(_("Your Raízes panel password")),
-                    str(
-                        _(
-                            "Hello!\n\nThe panel is at /painel/. Log in with this e-mail and "
-                            "this password:\n\n%(password)s\n\nKeep it safe."
-                        )
-                    )
-                    % {"password": password},
-                    None,
-                    [email],
+            send_mail(
+                _("Your Raízes panel password"),
+                _(
+                    "Hello!\n\nThe panel is at /painel/. Log in with this e-mail and "
+                    "this password:\n\n%(password)s\n\nKeep it safe."
                 )
+                % {"password": password},
+                None,
+                [email],
+            )
         except Exception:
             # Shown once, here only: never logged.
             self.stdout.write(

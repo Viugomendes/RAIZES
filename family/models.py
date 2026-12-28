@@ -3,6 +3,8 @@
 Only facts are stored here. Parents, siblings, children and grandchildren are
 never typed in: they are calculated from the unions (see kinship.py).
 """
+import datetime
+
 from django.core.exceptions import ValidationError
 from django.core.validators import (
     FileExtensionValidator,
@@ -11,10 +13,13 @@ from django.core.validators import (
 )
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from .dates import PartialDate
 from .fields import PartialDateField, parse_stored_date
-from .identifiers import is_valid_identifier, suggest_identifier
+from .identifiers import MAX_LENGTH, is_valid_identifier, suggest_identifier
+from .recordings import RecordingError, clean_recording
 from .youtube import extract_video_id
 
 # The free texts of a person's page: (field name, title of the section).
@@ -47,16 +52,22 @@ def validate_youtube_url(value: str) -> None:
         )
 
 
+def late_date_errors(record: models.Model, fields: tuple[str, ...], latest: PartialDate, message) -> dict:
+    """The message, for each of these dates that is surely after the latest one."""
+    dates = {field: parse_stored_date(getattr(record, field)) for field in fields}
+    return {field: message for field, date in dates.items() if date and latest.is_surely_before(date)}
+
+
 class Place(models.Model):
     """A place, written once and reused in every person and photo."""
 
     slug = models.SlugField(
         _("identifier"),
         unique=True,
-        help_text=_("Short name used in links, for example: valencia."),
+        help_text=_("Short name used in links, for example: ouro-preto."),
     )
     name = models.CharField(
-        _("name"), max_length=200, help_text=_("For example: Valência, Espanha.")
+        _("name"), max_length=200, help_text=_("For example: Ouro Preto, Brasil.")
     )
     latitude = models.FloatField(
         _("latitude"),
@@ -95,11 +106,11 @@ class Person(models.Model):
 
     identifier = models.CharField(
         _("identifier"),
-        max_length=80,
+        max_length=MAX_LENGTH,
         unique=True,
         blank=True,
         help_text=_(
-            "Format name-surname-year, for example: ramon-garcia-1962. Leave it "
+            "Format name-surname-year, for example: alvaro-figueira-1962. Leave it "
             "empty to have it created for you. It never changes afterwards."
         ),
     )
@@ -130,6 +141,16 @@ class Person(models.Model):
         blank=True,
         on_delete=models.PROTECT,
         related_name="people_born",
+    )
+    hide_birth_details = models.BooleanField(
+        _("show only the year of birth"),
+        default=False,
+        help_text=_(
+            "Visitors then see neither the day and month of birth nor the birth place, and "
+            "this person no longer appears in the birthdays of the news. Texts, captions, "
+            "photos and other places (lives in, lived in) do not change: check that they do "
+            "not tell it. If the site is already published, publish it again."
+        ),
     )
 
     deceased = models.BooleanField(
@@ -231,14 +252,29 @@ class Person(models.Model):
 
     @property
     def initials(self) -> str:
-        """First letters of the given name and of the last surname: "RO"."""
+        """First letters of the given name and of the last surname: "LC"."""
         last_surname = self.surname.split()[-1:] or [""]
         return (self.given_name[:1] + last_surname[0][:1]).upper()
 
     @property
     def birth(self):
-        """The birth date as a PartialDate, or None if unknown."""
+        """The birth date as a PartialDate, or None if unknown.
+
+        It is the real one, for the panel and the checks. What visitors see
+        comes from visible_birth and visible_birth_place.
+        """
         return parse_stored_date(self.birth_date)
+
+    @property
+    def visible_birth(self):
+        """The birth date as visitors may know it: only the year when it is hidden."""
+        if self.birth and self.hide_birth_details:
+            return PartialDate(self.birth.year)
+        return self.birth
+
+    @property
+    def visible_birth_place(self) -> Place | None:
+        return None if self.hide_birth_details else self.birth_place
 
     @property
     def death(self):
@@ -254,7 +290,9 @@ class Person(models.Model):
 
     @property
     def birth_display(self) -> str:
-        return self.birth.display(self.birth_date_approximate) if self.birth else ""
+        """The birth date as the site shows it to visitors."""
+        birth = self.visible_birth
+        return birth.display(self.birth_date_approximate) if birth else ""
 
     @property
     def death_display(self) -> str:
@@ -299,7 +337,17 @@ class Person(models.Model):
         )
 
     def clean(self):
-        errors = {}
+        # The dates come first: the identifier takes the year and never changes.
+        # Tomorrow is accepted: it has already begun for a relative further east.
+        tomorrow = timezone.localdate() + datetime.timedelta(days=1)
+        errors = late_date_errors(
+            self,
+            ("birth_date", "death_date"),
+            PartialDate(tomorrow.year, tomorrow.month, tomorrow.day),
+            _("This date is in the future. Check the year."),
+        )
+        if self.birth and self.death and self.death.is_surely_before(self.birth):
+            errors.setdefault("death_date", _("The death date is before the birth date."))
 
         stored = self._stored_identifier()
         if stored is not None and self.identifier != stored:
@@ -308,15 +356,13 @@ class Person(models.Model):
                 "every link to this person depends on it."
             )
         elif not self.identifier:
-            self.identifier = self._new_identifier()
+            if not errors:
+                self.identifier = self._new_identifier()
         elif not is_valid_identifier(self.identifier):
             errors["identifier"] = _(
                 "Use only lowercase letters without accents, digits and hyphens, "
-                "for example: ramon-garcia-1962."
+                "for example: alvaro-figueira-1962."
             )
-
-        if self.birth and self.death and self.death.is_surely_before(self.birth):
-            errors["death_date"] = _("The death date is before the birth date.")
 
         if self.death_date:
             self.deceased = True
@@ -428,15 +474,46 @@ class Union(models.Model):
         return self.ended or bool(self.end_date)
 
     def clean(self):
-        errors = {}
+        # A wedding may already be planned for this year or the next.
+        errors = late_date_errors(
+            self,
+            ("start_date", "end_date"),
+            PartialDate(timezone.localdate().year + 1),
+            _("This date is too far in the future. Check the year."),
+        )
         if self.partner1_id is not None and self.partner1_id == self.partner2_id:
             errors["partner2"] = _("A union needs two different people.")
         if self.start and self.end and self.end.is_surely_before(self.start):
-            errors["end_date"] = _("The end is before the start.")
+            errors.setdefault("end_date", _("The end is before the start."))
         if self.end_date:
             self.ended = True
+        errors.update(self._descent_errors())
         if errors:
             raise ValidationError(errors)
+
+    def _descent_errors(self) -> dict:
+        """Nobody can be their own ancestor: a partner cannot be a child of
+        this union, nor descend from one.
+
+        Only a partner who changed is checked: ChildLink.clean checks the
+        children, and wrong data can be corrected by removing the child."""
+        if self.pk is None:
+            return {}  # no children yet
+        children = [link.child for link in self.child_links.select_related("child")]
+        stored = Union.objects.filter(pk=self.pk).values_list("partner1_id", "partner2_id").first() or ()
+        errors = {}
+        for field in ("partner1", "partner2") if children else ():
+            partner_id = getattr(self, f"{field}_id")
+            if partner_id is None or partner_id in stored:
+                continue
+            above = {partner_id} | ancestor_ids({partner_id})
+            for child in children:
+                if child.pk in above:
+                    errors[field] = _(
+                        "This person is %(child)s, or descends from %(child)s, who is a child of "
+                        "this union. If the child is wrong, remove it and save before changing the partner."
+                    ) % {"child": child}
+        return errors
 
     def save(self, *args, **kwargs):
         if self.end_date:
@@ -525,8 +602,8 @@ class Photo(models.Model):
         _("file"),
         upload_to="photos/",
         help_text=_(
-            "The original stays on this computer. The site only receives smaller "
-            "copies, without the hidden data of the file (camera, GPS)."
+            "The family only sees smaller copies, without the hidden data of the "
+            "file (camera, GPS). The original is kept whole and is never published."
         ),
     )
     date = PartialDateField(
@@ -565,10 +642,20 @@ class Photo(models.Model):
         return parse_stored_date(self.date)
 
 
-# Clips are copied to the site as they are, so they must be small.
+# Clips are never made smaller for the site, so they must be small already.
 CLIP_MAX_BYTES = 25 * 1024 * 1024  # the limit of one file on Cloudflare Pages
-AUDIO_EXTENSIONS = ("mp3", "m4a", "ogg", "oga", "wav")
+AUDIO_EXTENSIONS = ("mp3", "m4a", "ogg", "oga", "opus", "wav")
 VIDEO_EXTENSIONS = ("mp4", "webm")
+CLIP_TYPES = {
+    "mp3": "audio/mpeg",
+    "m4a": "audio/mp4",
+    "ogg": "audio/ogg",
+    "oga": "audio/ogg",
+    "opus": "audio/ogg",
+    "wav": "audio/wav",
+    "mp4": "video/mp4",
+    "webm": "video/webm",
+}
 
 
 def validate_clip_size(file) -> None:
@@ -582,6 +669,30 @@ def validate_clip_size(file) -> None:
         )
 
 
+def validate_clip_is_clean(file) -> None:
+    """Refuse a new recording whose hidden data cannot be removed for the site."""
+    extension = file.name.rpartition(".")[2].lower()
+    # Only a new file: the ones already saved are checked in the panel's list and
+    # when the site is exported. The other problems have their own messages.
+    if file._committed or extension not in CLIP_TYPES or file.size > CLIP_MAX_BYTES:
+        return
+    file.open()
+    try:
+        clean_recording(file.read(), extension)
+    except RecordingError:
+        raise ValidationError(
+            _(
+                "The hidden data of this recording (GPS, phone model) cannot be removed: "
+                "the file is damaged, is not really a .%(extension)s file or is of an "
+                "unknown kind. Convert it to mp3 or mp4 and try again."
+            ),
+            code="clip_not_clean",
+            params={"extension": extension},
+        ) from None
+    finally:
+        file.seek(0)
+
+
 class Clip(models.Model):
     """A short audio or video recording, shown inside the site."""
 
@@ -591,12 +702,13 @@ class Clip(models.Model):
         validators=[
             FileExtensionValidator(AUDIO_EXTENSIONS + VIDEO_EXTENSIONS),
             validate_clip_size,
+            validate_clip_is_clean,
         ],
         help_text=_(
-            "Audio (mp3, m4a, ogg, wav) or short video (mp4, webm), up to 25 MB. "
-            "Long interviews go on YouTube. The file goes to the site as it is: "
-            "phone videos may carry hidden data (GPS, phone model), so prefer "
-            "audio or a video already cleaned."
+            "Audio (mp3, m4a, ogg, opus, wav) or short video (mp4, webm), up to 25 MB. "
+            "Long interviews go on YouTube. The site receives a copy without the GPS "
+            "position and the phone model that the file keeps beside the sound and the "
+            "picture; the original is kept whole."
         ),
     )
     caption = models.CharField(_("caption"), max_length=300, blank=True)

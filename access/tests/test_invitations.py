@@ -4,21 +4,23 @@ import hashlib
 import re
 import sqlite3
 import zipfile
+from contextlib import closing
 from html import unescape
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 import segno
 from django.contrib.auth import SESSION_KEY as AUTH_SESSION_KEY
-from django.core.management import CommandError
-from django.db import OperationalError, connection
-from django.test import TestCase, override_settings
+from django.core.management import CommandError, call_command
+from django.db import OperationalError
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.dateparse import parse_datetime
 
 from access import invitations, ratelimit
 from access.devices import connect
+from access.management.commands import restaurar
 from access.middleware import SESSION_KEY
 from access.models import Invitation, Member, SiteSettings, ViewerDevice
 from access.roles import ADMINISTRATORS, REVIEWERS
@@ -629,28 +631,37 @@ class InvitePanelTests(TestCase):
         self.assertFalse(Invitation.objects.exists())
 
 
-class RestoreTests(TempProject, TestCase):
-    """The backup is edited as a file: it may belong to the other data folder."""
+class RestoreTests(TempProject, SimpleTestCase):
+    """The copy inside the backup is edited, before it takes the place of what is here."""
 
     NOTICE = "alguém que foi suspenso depois desta cópia está ativo de novo"
 
-    def backup(self, *tables):
-        """A backup whose database has these tables, as the migrations make them."""
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # The tests refuse a database they do not know: the one inside a backup.
+        cls.databases = cls.databases | {restaurar.ALIAS}
+
+    def setUp(self):
+        super().setUp()
+        # The pages in Spanish of other tests leave Spanish active.
+        translation.deactivate()
+
+    def backup(self, access=None):
+        """A backup as `migrate` leaves it, or with `access` back at that migration."""
         source = self.root / "source.sqlite3"
-        database = sqlite3.connect(source)
-        with connection.cursor() as cursor:
-            for table in tables:
-                cursor.execute("select sql from sqlite_master where name = %s", [table])
-                database.execute(cursor.fetchone()[0])
-        if "access_invitation" in tables:
-            for name, used_at in (("waiting", None), ("used", "2026-12-01 10:00:00")):
-                database.execute(
-                    "insert into access_invitation"
-                    " (token_hash, created_at, expires_at, used_at, member_id)"
-                    " values (?, '2026-12-01 09:00:00', '2099-01-01 00:00:00', ?, 1)",
-                    (name, used_at),
-                )
-        if "access_viewerdevice" in tables:
+        with restaurar.connected(source) as alias:
+            for args in [(), *([("access", access)] if access else [])]:
+                call_command("migrate", *args, database=alias, interactive=False, verbosity=0)
+        with closing(sqlite3.connect(source)) as database:
+            if not access:
+                for name, used_at in (("waiting", None), ("used", "2026-12-01 10:00:00")):
+                    database.execute(
+                        "insert into access_invitation"
+                        " (token_hash, created_at, expires_at, used_at, member_id)"
+                        " values (?, '2026-12-01 09:00:00', '2099-01-01 00:00:00', ?, 1)",
+                        (name, used_at),
+                    )
             for number in range(2):
                 database.execute(
                     "insert into access_viewerdevice"
@@ -658,23 +669,18 @@ class RestoreTests(TempProject, TestCase):
                     " values (?, '', '', '', 1, '2026-12-01', '2026-12-01', 0)",
                     (str(number),),
                 )
-        database.execute("create table person (name text)")
-        database.commit()
-        database.close()
+            database.commit()
         archive = self.root / "raizes-2026-12-01-000000.zip"
         with zipfile.ZipFile(archive, "w") as zipped:
             zipped.write(source, "data/raizes.sqlite3")
         return str(archive)
 
     def rows(self, query):
-        database = sqlite3.connect(self.data / "raizes.sqlite3")
-        try:
+        with closing(sqlite3.connect(self.data / "raizes.sqlite3")) as database:
             return database.execute(query).fetchall()
-        finally:
-            database.close()
 
     def test_restoring_cancels_unused_invitations(self):
-        output = run("restaurar", self.backup("access_invitation", "access_viewerdevice"))
+        output = run("restaurar", self.backup())
 
         cancelled = dict(self.rows("select token_hash, cancelled_at from access_invitation"))
         self.assertIsNone(cancelled["used"])
@@ -687,7 +693,7 @@ class RestoreTests(TempProject, TestCase):
         self.assertIn(self.NOTICE, output)
 
     def test_restoring_keeps_devices_unless_asked(self):
-        archive = self.backup("access_invitation", "access_viewerdevice")
+        archive = self.backup()
 
         for options, revoked in (([], 0), (["--desconectar"], 1)):
             with self.subTest(options=options):
@@ -696,16 +702,30 @@ class RestoreTests(TempProject, TestCase):
                     self.rows("select revoked from access_viewerdevice"), [(revoked,)] * 2
                 )
 
-    def test_restoring_an_old_backup_without_these_tables(self):
-        output = run("restaurar", self.backup(), "--desconectar")
+    def test_restoring_a_backup_from_before_the_accounts(self):
+        # It is brought up to date first, and only then edited.
+        output = run("restaurar", self.backup(access="0003"), "--desconectar")
 
-        self.assertEqual(self.rows("select name from sqlite_master"), [("person",)])
+        self.assertEqual(self.rows("select revoked, member_id from access_viewerdevice"), [(1, None)] * 2)
+        self.assertEqual(self.rows("select * from access_invitation"), [])
         self.assertIn(self.NOTICE, output)
 
-    def test_a_damaged_database_is_not_restored_in_silence(self):
-        archive = self.root / "raizes-2026-12-01-000000.zip"
+    def test_when_the_invitations_cannot_be_cancelled_nothing_changes(self):
+        archive = self.backup()
+        (self.data / "raizes.sqlite3").write_bytes(b"what was here")
+        with closing(sqlite3.connect(self.root / "source.sqlite3")) as database:
+            # The devices come after the invitations: it fails with half of it done.
+            database.execute(
+                "create trigger no_room before update on access_viewerdevice"
+                " begin select raise(abort, 'disk full'); end"
+            )
+            database.commit()
         with zipfile.ZipFile(archive, "w") as zipped:
-            zipped.writestr("data/raizes.sqlite3", "not a database")
+            zipped.write(self.root / "source.sqlite3", "data/raizes.sqlite3")
 
-        with self.assertRaisesMessage(CommandError, "os convites não puderam ser anulados"):
-            run("restaurar", str(archive))
+        with self.assertRaisesRegex(CommandError, "anular os convites.*disk full.*Nada foi substituído"):
+            run("restaurar", archive, "--desconectar")
+
+        self.assertEqual((self.data / "raizes.sqlite3").read_bytes(), b"what was here")
+        self.assertFalse(self.backups.exists())
+        self.assertEqual(list(self.root.glob("restaurar-*")), [])

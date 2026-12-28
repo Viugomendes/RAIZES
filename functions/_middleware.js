@@ -1,19 +1,21 @@
 // Raízes: the family password, checked on the server before every request.
 //
 // This file runs on Cloudflare Pages, in front of every page, photo and data
-// file of the exported site (section 3 of the plan):
+// file of the exported site. The family's data is private, so:
 // - the password is never in the pages: it is the SITE_PASSWORD secret of
 //   the Cloudflare project;
 // - whoever types it gets a cookie for one year, so the grandparents type it
 //   once per device;
-// - wrong attempts are limited per connection (10 every 15 minutes);
-// - changing SITE_PASSWORD logs everybody out, because the cookie is signed
-//   with it;
+// - wrong attempts are limited per connection (10 every 15 minutes, see below);
+// - changing SITE_PASSWORD and publishing again logs everybody out, because
+//   the cookie is signed with it;
 // - search engines are asked not to index anything.
 //
-// The attempt counter is kept in a KV namespace bound as RAIZES_KV when there
-// is one (see README); without it, it is kept in memory, which still slows
-// down guessing but resets more often.
+// Every instance of this function counts the attempts in its own memory, which
+// also stops many attempts sent at once. A KV namespace bound as RAIZES_KV (see
+// README) shares the count between instances, but up to a minute late: together
+// they slow guessing down, they are not an exact limit. The real protection is
+// a long password.
 
 const COOKIE = "raizes_session";
 const MAX_AGE = 365 * 24 * 60 * 60; // seconds
@@ -21,6 +23,9 @@ const LOGIN_PATH = "/__login";
 const LOGOUT_PATH = "/__logout";
 const MAX_FAILURES = 10;
 const FAILURE_WINDOW = 15 * 60; // seconds
+const KV_PATIENCE = 2000; // milliseconds
+const KV_FAILED = Symbol("KV failed");
+const MAX_REMEMBERED = 10000; // connections in memory, so it never fills up
 const PUBLIC_PATHS = new Set(["/robots.txt"]);
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -118,10 +123,15 @@ function readCookie(request, name) {
   return "";
 }
 
-function language(request) {
+// The browser's language; one in neither Spanish nor Portuguese gets the site's
+// own (SITE_LANGUAGE in wrangler.toml), or Portuguese when it is not set.
+function language(request, env) {
   const header = (request.headers.get("Accept-Language") || "").toLowerCase();
   const es = header.indexOf("es");
   const pt = header.indexOf("pt");
+  if (es === -1 && pt === -1) {
+    return String(env.SITE_LANGUAGE || "").toLowerCase().startsWith("es") ? "es" : "pt";
+  }
   return es !== -1 && (pt === -1 || es < pt) ? "es" : "pt";
 }
 
@@ -188,28 +198,85 @@ function page(texts, { status, message = "", next = "/", siteTitle = "Raízes" }
   return new Response(html, { status, headers: protectHeaders(new Headers({ "Content-Type": "text/html; charset=utf-8" })) });
 }
 
-async function failures(env, key, now) {
-  if (env.RAIZES_KV) {
-    const stored = await env.RAIZES_KV.get(`failures:${key}`, { type: "json" });
-    return stored && now - stored.first < FAILURE_WINDOW ? stored : { count: 0, first: now };
+// One IPv6 client usually owns a whole /64, so it counts as one connection;
+// the same rule as access/ratelimit.py.
+function connection(request) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  if (!ip.includes(":")) {
+    return ip;
   }
-  const stored = memoryFailures.get(key);
+  let address;
+  try {
+    address = new URL(`http://[${ip}]/`).hostname.slice(1, -1); // always written the same way
+  } catch (error) {
+    return ip;
+  }
+  const [left, right] = address.split("::").map((side) => (side ? side.split(":") : []));
+  const zeros = right ? new Array(8 - left.length - right.length).fill("0") : [];
+  const groups = [...left, ...zeros, ...(right || [])];
+  if (groups.slice(0, 6).join(":") === "0:0:0:0:0:ffff") {
+    // ::ffff:1.2.3.4 is the IPv4 client 1.2.3.4
+    return groups.slice(6).map((group) => parseInt(group, 16)).map((n) => `${n >> 8}.${n & 255}`).join(".");
+  }
+  return `${groups.slice(0, 4).join(":")}::/64`;
+}
+
+// Counts the attempt in this instance. Nothing here waits, so attempts that
+// arrive together cannot all read the same old number.
+function countAttempt(key, now) {
+  let record = memoryFailures.get(key);
+  if (!record || now - record.first >= FAILURE_WINDOW) {
+    record = { count: 0, first: now };
+    memoryFailures.delete(key);
+    if (memoryFailures.size >= MAX_REMEMBERED) {
+      memoryFailures.delete(memoryFailures.keys().next().value); // the oldest
+    }
+    memoryFailures.set(key, record);
+  }
+  record.count += 1;
+  return record;
+}
+
+// KV can fail (its free daily quota runs out, or it is down) or never answer.
+// The family must still get in, and this instance's own count still limits the
+// wrong attempts.
+async function askKV(operation) {
+  let timer;
+  const tooLate = new Promise((resolve) => {
+    timer = setTimeout(resolve, KV_PATIENCE, KV_FAILED);
+  });
+  try {
+    return await Promise.race([operation(), tooLate]);
+  } catch (error) {
+    return KV_FAILED;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The wrong attempts that all the instances wrote down in KV; null when it
+// cannot be read.
+async function sharedFailures(env, key, now) {
+  const stored = env.RAIZES_KV && (await askKV(() => env.RAIZES_KV.get(`failures:${key}`, { type: "json" })));
+  if (stored === KV_FAILED) {
+    return null;
+  }
   return stored && now - stored.first < FAILURE_WINDOW ? stored : { count: 0, first: now };
 }
 
-async function saveFailures(env, key, value) {
-  if (env.RAIZES_KV) {
-    if (value) {
-      await env.RAIZES_KV.put(`failures:${key}`, JSON.stringify(value), { expirationTtl: FAILURE_WINDOW + 60 });
-    } else {
-      await env.RAIZES_KV.delete(`failures:${key}`);
-    }
-    return;
+async function saveFailure(env, key, record, shared) {
+  // Without knowing the shared number, writing could lower it and lift a block.
+  if (env.RAIZES_KV && shared) {
+    // KV may answer with an old number: this instance may know a higher one.
+    const value = { count: Math.max(shared.count + 1, record.count), first: Math.min(shared.first, record.first) };
+    await askKV(() => env.RAIZES_KV.put(`failures:${key}`, JSON.stringify(value), { expirationTtl: FAILURE_WINDOW + 60 }));
   }
-  if (value) {
-    memoryFailures.set(key, value);
-  } else {
-    memoryFailures.delete(key);
+}
+
+async function forgetFailures(env, key, shared) {
+  memoryFailures.delete(key);
+  if (env.RAIZES_KV && shared) {
+    await askKV(() => env.RAIZES_KV.delete(`failures:${key}`));
   }
 }
 
@@ -220,7 +287,7 @@ export function resetMemory() {
 export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
-  const texts = TEXTS[language(request)];
+  const texts = TEXTS[language(request, env)];
   const siteTitle = env.SITE_TITLE || "Raízes";
   const now = Math.floor(Date.now() / 1000);
   const password = env.SITE_PASSWORD;
@@ -251,18 +318,22 @@ export async function onRequest(context) {
       return page(texts, { status: 400, message: texts.wrong, siteTitle });
     }
     const target = safeNext(form.get("next"));
-    const who = request.headers.get("CF-Connecting-IP") || "unknown";
-    const record = await failures(env, who, now);
-    if (record.count >= MAX_FAILURES) {
+    const who = connection(request);
+    // The attempt is counted before the password is checked. An instance that
+    // already blocks this connection does not spend the daily quota of KV.
+    const record = countAttempt(who, now);
+    const blockedHere = record.count > MAX_FAILURES;
+    const shared = blockedHere ? null : await sharedFailures(env, who, now);
+    if (blockedHere || (shared && shared.count >= MAX_FAILURES)) {
       return page(texts, { status: 429, message: texts.tooMany, next: target, siteTitle });
     }
     if (await sameText(form.get("password") || "", password)) {
-      await saveFailures(env, who, null);
+      await forgetFailures(env, who, shared);
       const headers = protectHeaders(new Headers({ Location: target }));
       headers.append("Set-Cookie", `${COOKIE}=${await makeSession(password, now)}; Max-Age=${MAX_AGE}; Path=/; HttpOnly; Secure; SameSite=Lax`);
       return new Response(null, { status: 303, headers });
     }
-    await saveFailures(env, who, { count: record.count + 1, first: record.first });
+    await saveFailure(env, who, record, shared);
     return page(texts, { status: 401, message: texts.wrong, next: target, siteTitle });
   }
 

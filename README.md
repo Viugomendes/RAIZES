@@ -21,8 +21,10 @@ in Portuguese and Spanish; this README is in English.
 >   ignores. Never commit it, and never force it into the repository.
 > - Everything in this repository uses an invented family, in `demo/`.
 >   All its surnames are names of trees; nobody there exists.
-> - Original photos never leave your computer. The site only gets smaller
->   copies, with the hidden data of the file (EXIF, including GPS) removed.
+> - The original photos and recordings are never published: they stay in the
+>   data folder. The family only sees copies, without the hidden data of the
+>   file, such as the GPS position (see
+>   [Photos and recordings](#photos-and-recordings)).
 > - Passwords are never in the code or in Git. The view password and the
 >   panel passwords are stored only as hashes.
 
@@ -44,8 +46,17 @@ in Portuguese and Spanish; this README is in English.
 
 ## Quick start: try the invented family
 
-You need Python 3.12 or newer and Git. In a terminal, inside the project
-folder:
+You need [Python](https://www.python.org/downloads/) 3.12 or newer.
+
+First, get the project folder. On the
+[GitHub page of the project](https://github.com/Viugomendes/RAIZES), choose
+**Code > Download ZIP** and unzip it. If you use Git, run this instead:
+
+```
+git clone https://github.com/Viugomendes/RAIZES.git
+```
+
+Then open a terminal inside that folder and run:
 
 Windows (PowerShell):
 
@@ -57,6 +68,10 @@ python manage.py instalar --demo
 python manage.py load_demo
 python manage.py servir
 ```
+
+If PowerShell refuses to run `Activate.ps1`, run
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and start again from
+that line.
 
 macOS / Linux:
 
@@ -83,8 +98,10 @@ When you are ready for your own family, see
 
 ## Install
 
-You need Python 3.12 or newer and Git. In a terminal, inside the project
-folder, create a virtual environment and install the packages:
+If you already did the [Quick start](#quick-start-try-the-invented-family), go
+straight to `instalar` below. Otherwise, get the project folder as explained
+there. In a terminal inside it, create a virtual environment and install the
+packages:
 
 Windows (PowerShell):
 
@@ -93,9 +110,6 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
-
-If PowerShell refuses to run `Activate.ps1`, run
-`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and try again.
 
 macOS / Linux:
 
@@ -165,6 +179,7 @@ source .venv/bin/activate         # macOS / Linux
 | The same, for the devices on your home network (shows the address to open) | `python manage.py servir --rede` |
 | Save a copy of everything into `backups/` | `python manage.py backup` |
 | Put a copy back (see [Moving to another place](#moving-to-another-place)) | `python manage.py restaurar backups/file.zip` |
+| See the photos and recordings that nothing uses any more (`--apagar` erases them) | `python manage.py limpar` |
 | Load the invented family (only with `RAIZES_DATASET=demo`) | `python manage.py load_demo` |
 | Development server for programmers (reloads when the code changes) | `python manage.py runserver` |
 | Run the tests | `python manage.py test` |
@@ -176,10 +191,19 @@ A few details:
 
 - `servir` needs `RAIZES_DEBUG=false` (which `instalar` writes) and the view
   password turned on. It refuses to start otherwise.
-- `restaurar`: the copy wins. Whatever was there before is first saved in
-  `backups/`. Invitations that were not used yet are cancelled (invite again).
-  Connected phones and computers stay connected; to disconnect all of them,
-  add `--desconectar` at the end of the command.
+- `backup` makes one `.zip` with the whole family and the passwords of `.env`,
+  and shows where it is. Anyone who has the file can read it: keep it in a
+  private place, on another disk if you can. The site may stay open meanwhile.
+- `restaurar` puts a copy back. Stop `servir` first (`Ctrl+C`). Everything
+  becomes as it was in the copy, so a photo added later is no longer there. What
+  you had before is saved first, in `backups/antes-de-restaurar-....zip`. If
+  something fails, everything goes back to how it was.
+- After `restaurar`, invitations that were not used yet no longer work: invite
+  again. Connected phones and computers stay connected; to disconnect all of
+  them, add `--desconectar` at the end of the command.
+- `limpar` only shows a list. `python manage.py limpar --apagar` asks you to
+  type a word and then erases those files for good; the backups you already
+  made still have them.
 - `load_demo` erases and recreates the invented family's data. It prints its
   view password: the one in `RAIZES_DEMO_PASSWORD` in `.env`, or a new one
   every time. It refuses to run with the real family.
@@ -194,7 +218,8 @@ Press `Ctrl+C` in the terminal to stop the server.
 
 After `export_site`, double-click `dist/index.html`: the site works straight
 from the disk. If some text links to a person who does not exist, the export
-stops and lists what needs fixing.
+stops and lists what needs fixing. If an export fails, the previous site stays
+as it was.
 
 Opened from the disk, the map images may not show (OpenStreetMap refuses
 requests that do not come from a website address). With `servir` and on a
@@ -204,20 +229,37 @@ E-mail (for the panel password and "forgot my password") is explained in
 [E-mail with Gmail](#e-mail-with-gmail). Where to put the site for the family
 is in [Where to host it](#where-to-host-it).
 
+### Backups in unusual cases
+
+You only need this if something here happens to you:
+
+- **The power went out during `restaurar`:** run the same command again. When
+  the site is fine, delete any folder of the project whose name starts with
+  `restaurar-`: it holds your family's private data.
+- **A file in `backups/` ends in `.part`:** that backup was cut off. Delete it.
+- **The copy is from another version of Raízes:** an older one is brought up to
+  date by itself. A newer one is refused: update the code first.
+- **`media/` was a link to another disk:** the restored photos go to a normal
+  `media/` folder. The ones on the other disk are not touched.
+- **Something seems to be missing in the copy:** `cache/` (the smaller photos,
+  made again when needed) and `emails/` (e-mails written as files) are left out
+  on purpose.
+
 ## What the site has
 
 | Page | What it does |
 |---|---|
 | News | An automatic board: birthdays this week, "on this day", "in memory", a memory of the day and what is new on the site. The browser works it out each day, so there is no need to republish. At the top, an endless strip with all the family's photos, in a new random order on every visit. |
 | Tree | The whole family, with each person's photo in the circle. On a computer it opens on the whole family; on a phone (upright or on its side), on the central person, with names large enough to read ("Whole family" shows everybody). Zoom with Ctrl + mouse wheel, two fingers or the buttons; "Full screen" gives the tree the whole screen. On a person's page, "See in the tree" opens the tree at that person. |
-| Tree > Map | All the family's places, with a filter by generation. Zooms like the tree. |
-| Search | The magnifier in the header opens a search right there, with names appearing as you type (on phones, a sheet at the top of the screen, above the keyboard). There is also a full search page with filters: name, year, place, distance, generation, living or deceased, occupation, tag, and whether the person has photos, an interview or a recipe. The search runs in the browser and needs JavaScript. |
+| Tree > Map | All the family's places, with a filter by generation. Zooms like the tree. Under the map, a list of the same places with the people of each one. |
+| Search | The magnifier in the header opens a search right there, with names appearing as you type. There is also a full search page with filters: name, year, place, distance, generation, living or deceased, occupation, tag, and whether the person has photos, an interview or a recipe. On a phone, touch "More filters" to see them. The search runs in the browser and needs JavaScript. |
 | Person page | Ten sections (basic data, eight story sections, and gallery and places), with photos, recordings, recipes and a personal map. |
 | Who is this? | Photos with someone who has not been identified yet. |
 
-The photo strip stops while the mouse is over it, while a card has the
-keyboard focus, or while a finger touches it. With fewer than 4 photos, or
-when the device asks for reduced motion, it stays still and scrolls by hand.
+The button beside the title stops the strip of photos. It also stops while the
+mouse or a finger is on it, or while the keyboard is on one of its photos, and
+a finger can slide it to either side. With fewer than 4 photos, or when the
+device asks for reduced motion, it stays still and scrolls by hand.
 
 "New on the site" shows people, photos and recipes for 30 days. From when
 depends on how the site is published:
@@ -235,8 +277,8 @@ depends on how the site is published:
 
 - **On a computer:** a thin bar at the top, with the family name and the
   icons for News, Tree and Search. It tucks away when the page scrolls down.
-- **On a phone:** the icon bar (icons only, no text) sits at the bottom of
-  the screen.
+- **On a phone:** the same three sit in a bar at the bottom of the screen,
+  each icon with its name under it.
 - **Language:** a single flag that switches to the other language
   (Portuguese and Spanish). The flag shown is the language in use; clicking
   it takes you to the other one.
@@ -315,12 +357,26 @@ Safety, in short:
 
 ## Photos and recordings
 
-- The original photo stays on your computer. The site only gets smaller
-  copies (a thumbnail and a large version), without the hidden data of the
-  file, such as GPS. The copies are kept in `cache/`, inside `data/` or
-  `demo/`.
-- Short recordings (audio or video up to 25 MB) go to the site as they are.
-  Long interviews go on YouTube as "unlisted", and you paste the link.
+- **Photos:** upload them as they are. The family sees smaller copies, without
+  the hidden data of the file, such as the GPS position.
+- **Short recordings,** up to 25 MB: mp3, m4a, ogg, opus (the voice notes of
+  WhatsApp) or wav for sound, mp4 or webm for video. The family gets a copy
+  that sounds and looks the same, without the hidden data of the file: GPS
+  position, phone model, dates, titles and cover pictures.
+- **Long interviews** go on YouTube as "unlisted", and you paste the link.
+- **If a recording is refused,** the file is damaged or of an unusual kind:
+  convert it to mp3 or mp4 and upload it again. An older recording with this
+  problem is not shown on the site: the list of recordings in the panel says
+  which one it is, and the export stops until you replace it.
+- **What is not removed:** what is said or seen in the recording, and what a
+  camera writes inside the picture itself (some action and car cameras do). If
+  you are not sure, pass the video through a converter first.
+- **The originals** are kept whole and are never published. They are in
+  `media/`, inside `data/` (or `demo/`), in the place where the site runs: your
+  computer or, if you rent one, your server.
+- **When you delete or replace** a photo or recording, it leaves the site but
+  its file stays in `media/` and goes into every backup. The command `limpar`
+  (see [Everyday commands](#everyday-commands)) shows and erases those files.
 
 ## Where to host it
 
@@ -524,24 +580,24 @@ family's data would be open to anyone. Use one of the options above.
    commands up to `pip install`; `instalar` is not needed).
 4. Run `python manage.py restaurar path/to/file.zip`. The copy wins: its
    data folder and its `.env` (which family, the secret key, the e-mail)
-   replace whatever is there. If something was already there (for example,
-   an `instalar` run by mistake), it is first saved in
-   `backups/antes-de-restaurar-....zip`. Unused invitations are cancelled.
-   Add `--desconectar` to also disconnect every device, and check the accounts
-   in the panel: somebody suspended after the copy was made is active again.
+   take the place of whatever is there. If something was already there (for
+   example, an `instalar` run by mistake), it is first saved in
+   `backups/antes-de-restaurar-....zip`. Unused invitations are
+   cancelled. Add `--desconectar` to also disconnect every device, and check the
+   accounts in the panel: somebody suspended after the copy was made is active
+   again.
 5. Adjust in `.env` what changes with the place (`RAIZES_PUBLIC_URL`,
    `RAIZES_PROXY_HEADER`) and run `servir`.
 
 ## E-mail with Gmail
 
 E-mail sends the panel password (in `instalar`) and the "forgot my password"
-link. Without e-mail set up nothing leaves the computer: the messages are
-written as files in `data/emails/` (or `demo/emails/`), and `instalar` shows
-the panel password once on the screen (write it down right away).
+link. Without e-mail set up nothing leaves the computer:
 
-Without e-mail, the "forgot my password" link is also written to a file in
-`data/emails/`, and those files go into every backup. After using the link,
-delete the file.
+- `instalar` shows the panel password once on the screen: write it down right
+  away;
+- the "forgot my password" link is written to a file in `data/emails/` (or
+  `demo/emails/`). After using the link, delete the file.
 
 A Gmail account with an "app password" is free and enough for a family:
 
@@ -570,50 +626,152 @@ connection is always encrypted: port 465 uses TLS from the start; the others
 ## Publishing with a password (Cloudflare Pages)
 
 The free option without a server: the exported site (ready-made pages) lives
-on Cloudflare, and the panel stays on your computer only.
+on Cloudflare, and the panel stays on your computer only. Before showing
+anything, Cloudflare asks for the family password. Whoever gets it right stays
+logged in for a year on that device; after 10 wrong passwords, that connection
+waits 15 minutes.
 
-The function [functions/_middleware.js](functions/_middleware.js) asks for
-the family password on the server, before handing out any page, photo or
-data file. Whoever gets it right stays logged in for a year on that device.
-After 10 wrong passwords, that connection waits 15 minutes. To change the
-password, just change the secret: everyone has to log in again.
+You need a free [Cloudflare account](https://dash.cloudflare.com/sign-up) and
+[Node.js](https://nodejs.org/) installed. Type the commands in a terminal, in
+the project folder.
 
-**Important:** the site on Cloudflare Pages has its own password, the
-`SITE_PASSWORD` secret. Changing the family password in the panel, or
-disconnecting a device under "connected devices", only applies to the site
-served by Django (`servir`). To change the password of the published site,
-run `npx wrangler pages secret put SITE_PASSWORD` again. The panel's device
-list does not show who came in through Cloudflare.
+**The first time:**
 
-You need Node.js installed. Once:
+1. Connect to your account (the browser opens and asks you to allow it) and
+   create the project:
 
-```
-npx wrangler login
-npx wrangler pages project create raizes
-npx wrangler pages secret put SITE_PASSWORD
-```
+   ```
+   npx wrangler login
+   npx wrangler pages project create raizes
+   ```
 
-The last command asks for the password; it is kept only on Cloudflare, never
-in the code. Optional but recommended: create the attempt counter with
-`npx wrangler kv namespace create RAIZES_KV` and copy the `id` into
-[wrangler.toml](wrangler.toml), as its comments explain.
+2. Choose the password of the published site. The command asks for it, and it
+   is kept only on Cloudflare. Use a long one: four or more random words, not a
+   name, a date or a saying of the family.
 
-Every time you publish:
+   ```
+   npx wrangler pages secret put SITE_PASSWORD
+   ```
+
+3. Close the site for when the free quota runs out. Each page, photo or file
+   that somebody opens counts, up to 100,000 a day. After that, unless you do
+   this, Cloudflare shows the site **without asking for the password**. In the
+   [Cloudflare dashboard](https://dash.cloudflare.com/), open **Workers &
+   Pages**, choose the project (`raizes`), go to **Settings > Runtime > Fail
+   open / closed** and choose **Fail closed**. If the quota runs out, visitors
+   then see an error page until midnight UTC, and never the family
+   ([Cloudflare's explanation](https://developers.cloudflare.com/pages/functions/routing/#fail-open--closed)).
+
+**Every time you want to publish** (the first time too):
 
 ```
 python manage.py export_site
 npx wrangler pages deploy
 ```
 
-To test the password on your computer before publishing:
+The last command shows the address of the site. Open it: you must see a page
+that asks for the password, and the family only after typing it.
 
-```
-npx wrangler pages dev dist --binding SITE_PASSWORD=a-test-password
-```
+**Do not publish the real family before checking that the password works and
+that the project is in "Fail closed".** You can check with the invented family
+first.
 
-and open <http://127.0.0.1:8788/>.
+**This password is not the one of the panel.** Changing the family password in
+the panel, or disconnecting a device there, only applies to the site served by
+`servir`. The panel's device list does not show who came in through Cloudflare
+either. To change the password of the published site, see
+[below](#changing-the-password-of-the-published-site).
 
-**Do not publish the real family before checking that the password works.**
+### Optional settings
+
+- **A stricter count of wrong passwords** (recommended): run
+  `npx wrangler kv namespace create RAIZES_KV` and copy the `id` it shows into
+  [wrangler.toml](wrangler.toml), as its comments explain. See
+  [what the limit guarantees](#what-the-limit-of-wrong-passwords-guarantees).
+- **The name and the language of the password page:** `SITE_TITLE` and
+  `SITE_LANGUAGE` (`pt-br` or `es`), also in [wrangler.toml](wrangler.toml). The
+  page speaks Portuguese or Spanish, like the browser; `SITE_LANGUAGE` is for
+  browsers in any other language, which otherwise get Portuguese.
+- **Trying the password on your computer,** without publishing: after
+  `export_site`, run the command below and open <http://127.0.0.1:8788/>.
+
+  ```
+  npx wrangler pages dev dist --binding SITE_PASSWORD=a-test-password
+  ```
+
+The password page is in [functions/_middleware.js](functions/_middleware.js).
+
+### Changing the password of the published site
+
+1. Choose the new password and publish again. The new one only works after
+   publishing:
+
+   ```
+   npx wrangler pages secret put SITE_PASSWORD
+   python manage.py export_site
+   npx wrangler pages deploy
+   ```
+
+   Everyone has to type the new password.
+
+2. If the old password got out, also delete the older publications. Cloudflare
+   calls each one a "deployment" and keeps the 100 most recent, each at an
+   address of its own (`https://<letters-and-numbers>.raizes.pages.dev`), with
+   the **old password** and the old pages.
+
+   ```
+   npx wrangler pages deployment list --project-name raizes
+   npx wrangler pages deployment delete <DEPLOYMENT_ID> --project-name raizes
+   ```
+
+   The first command shows the ID of each one. Repeat the second for all except
+   the newest, which is the site itself. The list may show only some of them:
+   list and delete again until only the newest is left. If it refuses because
+   the deployment has an alias, add `--force`. It cannot be undone, but nothing
+   is lost: the site can always be exported again.
+
+Do not use "Rollback to this deployment" in the dashboard for a deployment from
+before the change: the old password would come back with it.
+
+Cloudflare's pages:
+[secrets](https://developers.cloudflare.com/pages/functions/bindings/#secrets),
+[deployments and how to delete them](https://developers.cloudflare.com/pages/configuration/preview-deployments/).
+
+### What the limit of wrong passwords guarantees
+
+You do not need this to publish: it is for whoever wants the details. The limit
+slows guessing down a lot, but it is not exact:
+
+- Cloudflare runs many copies of the function. Each one lets a connection try
+  10 times every 15 minutes, even when the attempts arrive all at once.
+- With `RAIZES_KV` the copies share the count, but they can take a minute or
+  more to see it. Somebody whose attempts reach many copies at the same time
+  gets more than 10. Without it, each copy counts alone and forgets when it
+  stops.
+- If `RAIZES_KV` fails or its free daily quota runs out, each copy goes on
+  counting alone and the right password still works.
+- Somebody with many addresses gets 10 attempts with each one. An IPv6
+  connection counts by its /64, but one person may have many /64s.
+
+That is why the password must be long: with four random words from a list of
+several thousand, even all the 100,000 requests of every day would need
+millions of years.
+
+**Optional, only with your own domain managed by Cloudflare:** its free plan has
+one rate limiting rule that also stops bursts before they reach the password
+page. It does not cover the `pages.dev` addresses, so first
+[redirect them to your domain](https://developers.cloudflare.com/pages/how-to/redirect-to-custom-domain/)
+(with "Include subdomains" on). Then, in the dashboard, inside the domain:
+
+1. Open **Security rules** and choose **Create rule > Rate limiting rules**.
+2. Give it a name. Field **URI Path**, operator **equals**, value `/__login`.
+3. **When rate exceeds**: 5 requests in 10 seconds, the same **IP**.
+4. **Then take action**: **Block**, for 10 seconds. Choose **Deploy**.
+
+The free plan only offers those 10 seconds, and each Cloudflare data centre
+counts separately
+([details](https://developers.cloudflare.com/waf/rate-limiting-rules/)): it
+helps, but it does not replace a long password.
 
 ## Invented family or real family
 
@@ -656,7 +814,16 @@ To start the real family after trying the invented one:
 
 - **Person:** only the name is required. The identifier
   (`name-surname-year`, for example `lia-carvalho-1996`) is created by itself
-  and never changes. Dates take `14/03/1962` or just `1962`.
+  and never changes. Dates take `14/03/1962` or just `1962`. A birth or a death
+  in the future is refused; an unlikely date (a father younger than his child,
+  say) is saved, with a warning.
+- **A person who prefers not to show their birthday:** tick "show only the year
+  of birth". Visitors no longer see the day, the month or the birth place, and
+  the person leaves the birthdays of the news board. Texts and captions do not
+  change: check that they do not tell it. If the site is on Cloudflare, publish
+  it again; [the older publications](#changing-the-password-of-the-published-site)
+  still have the date until you delete them. Restoring a backup made before you
+  ticked it turns it off again: tick it once more.
 - **Union:** choose the two people (or just one, when the other parent is
   unknown) and, in the table below, the children and the kind of bond
   (biological, adoptive or foster). Parents, siblings and grandchildren are
@@ -668,6 +835,9 @@ To start the real family after trying the invented one:
     `[[receita:bolo-de-fuba-da-dalva]]` the title of a recipe (`place:`,
     `recipe:` and `receta:` work too);
   - `[04:12]` links to that minute of the interview.
+
+  Before deleting a person, the panel lists the texts that mention them, with
+  a link to correct each one: the export stops while a link points nowhere.
 - **Interview:** paste the normal YouTube link (`youtube.com/watch?v=...`
   or `youtu.be/...`).
 
@@ -676,7 +846,7 @@ To start the real family after trying the invented one:
 | File | What it does |
 |---|---|
 | `config/settings.py` | The settings, read from `.env` |
-| `access/` | Passwords, login, roles, the panel's look and the commands `instalar`, `servir`, `backup` and `restaurar` |
+| `access/` | Passwords, login, roles, the panel's look and the commands `instalar`, `servir`, `backup`, `restaurar` and `limpar` |
 | `access/roles.py` | The panel roles and what each one can do |
 | `family/models.py` | The data: Person, Union, Child link, Place, Photo, Recipe |
 | `family/admin.py` | The admin panel |
@@ -687,7 +857,8 @@ To start the real family after trying the invented one:
 | `family/tree_skin.py` | The skin of the tree: colours, shapes and lines |
 | `family/export.py` | The static export to `dist/` |
 | `family/site_data.py` | The data the browser reads (`data/family.js`) |
-| `family/images.py` | The smaller copies of the photos |
+| `family/images.py` | The clean copies of the photos and recordings |
+| `family/recordings/` | Takes the hidden data out of the recordings (one file for each format) |
 | `static/js/` | News board, search, maps, tree and the kinship rules in the browser |
 | `functions/_middleware.js` | The password on Cloudflare |
 | `demo/family.toml` | The invented family |

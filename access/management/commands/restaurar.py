@@ -1,47 +1,68 @@
 """`python manage.py restaurar <zip>`: puts a backup back in place.
 
 The backup wins: its data folder and its `.env` (family, secret key, e-mail)
-replace what is here. What was here is first saved in backups/.
+take the place of what is here, whole: a file that is not in the backup does not
+stay. What was here is first saved in backups/. If something fails, nothing changes.
 
 Invitations not used yet are cancelled: the backup does not know which ones were
 used or cancelled after it. The devices stay connected, unless `--desconectar`.
 """
 import datetime
+import secrets
 import sqlite3
 import zipfile
+from contextlib import closing, contextmanager
 from pathlib import Path, PurePosixPath
 
 from django.conf import settings
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
+from django.db import DatabaseError, connections
+from django.db.migrations.loader import MigrationLoader
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from access.management.commands.backup import JOURNAL_SUFFIXES, make_backup
+from access.management.commands.backup import LEFT_OUT, check_database, make_backup
 from config.env import owner_only
+from config.files import remove_folder, swap
 
 # The data folders a backup can hold, and the database inside each one.
 FOLDERS = {"data": "raizes.sqlite3", "demo": "demo.sqlite3"}
+# The name Django gives to the database of the backup while it is being prepared.
+ALIAS = "being_restored"
+
+
+@contextmanager
+def connected(database):
+    """Let Django use this database file (the one in the settings is another)."""
+    connections.settings[ALIAS] = {**connections.settings["default"], "NAME": database}
+    try:
+        yield ALIAS
+    finally:
+        # Closed: Windows does not move a folder with an open file.
+        connections[ALIAS].close()
+        del connections[ALIAS]
+        del connections.settings[ALIAS]
+
+
+def applied_migrations(database):
+    with closing(sqlite3.connect(database)) as opened:
+        return set(opened.execute("select app, name from django_migrations"))
 
 
 def close_invitations(database: Path, disconnect: bool) -> None:
-    """Edit the restored file itself: Django may be using the other data folder."""
+    """Cancel the invitations not used yet, and disconnect every device if asked."""
     # As Django stores it: in UTC, without the zone.
     now = timezone.now().astimezone(datetime.UTC).replace(tzinfo=None).isoformat(" ")
-    connection = sqlite3.connect(database)
-    try:
-        tables = {name for (name,) in connection.execute("SELECT name FROM sqlite_master")}
-        # A backup from before accounts existed has no such tables.
-        if "access_invitation" in tables:
-            connection.execute(
-                "UPDATE access_invitation SET cancelled_at = ?"
-                " WHERE used_at IS NULL AND cancelled_at IS NULL",
-                (now,),
-            )
-        if disconnect and "access_viewerdevice" in tables:
-            connection.execute("UPDATE access_viewerdevice SET revoked = 1")
-        connection.commit()
-    finally:
-        connection.close()
+    with closing(sqlite3.connect(database)) as opened:
+        opened.execute(
+            "UPDATE access_invitation SET cancelled_at = ?"
+            " WHERE used_at IS NULL AND cancelled_at IS NULL",
+            (now,),
+        )
+        if disconnect:
+            opened.execute("UPDATE access_viewerdevice SET revoked = 1")
+        opened.commit()
 
 
 class Command(BaseCommand):
@@ -71,14 +92,15 @@ class Command(BaseCommand):
             return settings.ENV_FILE
         if parts[0] in FOLDERS:
             # The data folders sit next to .env, in the project folder.
-            folder = Path(settings.ENV_FILE).parent / parts[0]
-            target = folder.joinpath(*parts[1:])
-            if folder.resolve() not in target.resolve().parents:
-                raise self.unsafe(name)
-            return target
+            return Path(settings.ENV_FILE).parent.joinpath(*parts)
         raise CommandError(
             _("This backup does not belong here (unexpected entry: %(name)s).") % {"name": name}
         )
+
+    def left_out(self, name):
+        """An older backup may still hold a folder that no longer travels."""
+        parts = PurePosixPath(name.replace("\\", "/")).parts
+        return len(parts) > 1 and parts[1].lower() in LEFT_OUT
 
     def handle(self, *args, **options):
         archive = Path(options["archive"])
@@ -91,34 +113,10 @@ class Command(BaseCommand):
         with zipped:
             # Everything is checked before anything is written.
             entries = [(info, self.target(info.filename)) for info in zipped.infolist()]
+            entries = [entry for entry in entries if not self.left_out(entry[0].filename)]
             if not entries:
                 raise CommandError(_("The backup is empty."))
-            self.save_what_is_there(entries)
-            for info, target in entries:
-                if info.is_dir():
-                    target.mkdir(parents=True, exist_ok=True)
-                    continue
-                target.parent.mkdir(parents=True, exist_ok=True)
-                # An old journal next to the restored database would bring old pages back.
-                for suffix in JOURNAL_SUFFIXES:
-                    Path(f"{target}{suffix}").unlink(missing_ok=True)
-                target.write_bytes(zipped.read(info))
-                if target == settings.ENV_FILE:
-                    owner_only(target)
-            databases = {
-                Path(settings.ENV_FILE).parent / folder / name for folder, name in FOLDERS.items()
-            }
-            for database in databases & {target for _info, target in entries}:
-                try:
-                    close_invitations(database, options["desconectar"])
-                except sqlite3.Error as error:
-                    raise CommandError(
-                        _(
-                            "The files were restored, but the invitations could not be "
-                            "cancelled (%(error)s). Check the accounts before opening the site."
-                        )
-                        % {"error": error}
-                    )
+            self.restore(zipped, entries, options["desconectar"])
         self.stdout.write(self.style.SUCCESS(_("Backup restored.")))
         self.stdout.write(_("Start the site again (servir), so it reads the restored .env."))
         self.stdout.write(
@@ -128,16 +126,140 @@ class Command(BaseCommand):
             )
         )
 
-    def save_what_is_there(self, entries):
-        names = {
-            PurePosixPath(info.filename.replace("\\", "/")).parts[0]
-            for info, target in entries
-            if target != settings.ENV_FILE
-        }
-        for name in sorted(names):
-            folder = Path(settings.ENV_FILE).parent / name
-            if folder.is_dir() and any(folder.iterdir()):
-                saved = make_backup("antes-de-restaurar", folder, folder / FOLDERS[name])
+    def restore(self, zipped, entries, disconnect):
+        """Prepare everything in a folder apart, and only then swap it with what is here."""
+        # Beside the data folder: the same disk, so it can be moved in one step.
+        work = Path(settings.ENV_FILE).parent / f"restaurar-{secrets.token_hex(4)}"
+        # Not mkdtemp: on Windows only this account could then read the restored data.
+        work.mkdir()
+        owner_only(work, 0o700)
+        new, old = work / "new", work / "old"
+        new.mkdir()
+        old.mkdir()
+        try:
+            self.extract(zipped, entries, new)
+            names = [name for name in FOLDERS if (new / name).is_dir()]
+            for name in names:
+                database = new / name / FOLDERS[name]
+                self.prepare_database(database)
+                # After the update: an older database gets these tables from it.
+                self.close_invitations(database, disconnect)
+            self.save_what_is_there(names)
+            self.put_in_place(new, old)
+            remove_folder(old)
+        finally:
+            remove_folder(new)
+            # Only what could not be put back is still in "old": then it stays.
+            for folder in (old, work):
+                if folder.is_dir() and not any(folder.iterdir()):
+                    folder.rmdir()
+
+    def extract(self, zipped, entries, new):
+        project = Path(settings.ENV_FILE).parent
+        try:
+            for info, target in entries:
+                path = new / target.relative_to(project)
+                # Checked in the new folder: the one in use may hold links to another disk.
+                if target != settings.ENV_FILE:
+                    folder = new / target.relative_to(project).parts[0]
+                    if folder.resolve() not in path.resolve().parents:
+                        raise self.unsafe(info.filename)
+                if info.is_dir():
+                    path.mkdir(parents=True, exist_ok=True)
+                    continue
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(zipped.read(info))
+                if target == settings.ENV_FILE:
+                    owner_only(path)
+        except CommandError:
+            raise
+        except Exception as error:
+            raise CommandError(
+                _("The backup could not be read (%(error)s). Nothing was replaced.")
+                % {"error": error}
+            )
+
+    def prepare_database(self, database):
+        """Refuse the database of a newer version; bring an older one up to date."""
+        if not database.is_file():
+            raise CommandError(
+                _("The backup has no database (%(file)s). Nothing was replaced.")
+                % {"file": f"{database.parent.name}/{database.name}"}
+            )
+        try:
+            check_database(database)
+            # Without the table of migrations it is not a database of this site: an error.
+            applied = applied_migrations(database)
+            migrations = MigrationLoader(None).disk_migrations
+            # A migration that joins old ones ("squashed") knows their names.
+            known = set(migrations).union(*(m.replaces for m in migrations.values()))
+            if applied - known:
+                names = ", ".join(sorted(".".join(migration) for migration in applied - known))
+                raise CommandError(
+                    _(
+                        "The backup is from a newer version of Raízes (it has %(names)s). "
+                        "Update the code first and try again. Nothing was replaced."
+                    )
+                    % {"names": names}
+                )
+            if set(migrations) - applied:
+                # As `instalar` does. Here on the copy: a failure touches nothing.
+                with connected(database) as alias:
+                    call_command("migrate", database=alias, interactive=False, verbosity=0)
+                self.stdout.write(
+                    _("The backup is from an older version: its database was updated.")
+                )
+        except (sqlite3.Error, DatabaseError) as error:
+            raise CommandError(
+                _("The database of the backup cannot be used (%(error)s). Nothing was replaced.")
+                % {"error": error}
+            )
+
+    def close_invitations(self, database, disconnect):
+        try:
+            close_invitations(database, disconnect)
+        except sqlite3.Error as error:
+            raise CommandError(
+                _(
+                    "The invitations of the backup could not be cancelled (%(error)s). Nothing was "
+                    "replaced. Check that the disk is not full and try again, or use another backup."
+                )
+                % {"error": error}
+            )
+
+    def put_in_place(self, new, old):
+        project = Path(settings.ENV_FILE).parent
+        try:
+            swap([(item, project / item.name, old / item.name) for item in sorted(new.iterdir())])
+        except OSError as error:
+            if any(old.iterdir()):
+                raise CommandError(
+                    _(
+                        "The backup could not be put in place (%(error)s). What was there "
+                        "before is in %(folder)s: move it back by hand."
+                    )
+                    % {"error": error, "folder": old}
+                )
+            raise CommandError(
+                _(
+                    "The backup could not be put in place (%(error)s). Nothing was replaced. "
+                    "Stop the site, close what is using the data folder and try again."
+                )
+                % {"error": error}
+            )
+
+    def say_damaged(self):
+        self.stdout.write(
+            _("The database that was here is damaged. It was saved as it is, and the restore goes on.")
+        )
+
+    def save_what_is_there(self, names):
+        project = Path(settings.ENV_FILE).parent
+        # A backup with only .env: it is saved together with the family in use.
+        for name in names or [settings.DATA_DIR.name]:
+            folder = project / name
+            if settings.ENV_FILE.is_file() or (folder.is_dir() and any(folder.iterdir())):
+                saved = make_backup("antes-de-restaurar", folder, folder / FOLDERS[name], self.say_damaged)
                 self.stdout.write(
                     _("What was there before was saved first in %(file)s.") % {"file": saved}
                 )

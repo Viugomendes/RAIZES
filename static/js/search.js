@@ -101,6 +101,13 @@
     });
   }
 
+  // How many filters are in use, besides the name (which is always in view).
+  function activeFilters(criteria) {
+    return Object.keys(criteria).filter(function (key) {
+      return key !== "text" && criteria[key];
+    }).length;
+  }
+
   function filterRecipes(data, text) {
     var textWords = words(text);
     if (!textWords.length) {
@@ -199,6 +206,10 @@
       var wanted = criteria();
       var found = filterPeople(index, wanted);
       var recipes = filterRecipes(data, wanted.text);
+      var active = activeFilters(wanted);
+      doc.getElementById("active-filters").textContent = active
+        ? Raizes.format(Raizes.plural(strings.activeFilters, active), { count: active })
+        : "";
       var html = '<p class="results-count">' + Raizes.format(Raizes.plural(strings.results, found.length), { count: found.length }) + "</p>";
       if (!found.length) {
         html += '<p class="notice">' + Raizes.escapeHtml(strings.noResults) + "</p>";
@@ -232,6 +243,10 @@
       form.elements.text.value = typed;
     }
 
+    // Phones, upright or on their side: the results come before the filters.
+    if (doc.defaultView && doc.defaultView.matchMedia("(max-width: 45rem), (max-height: 500px)").matches) {
+      form.querySelector(".more-filters").open = false;
+    }
     form.hidden = false;
     form.addEventListener("input", render);
     form.addEventListener("change", render);
@@ -245,5 +260,5 @@
     render();
   }
 
-  return { buildIndex: buildIndex, filterPeople: filterPeople, filterRecipes: filterRecipes, words: words, initialText: initialText, start: start };
+  return { buildIndex: buildIndex, filterPeople: filterPeople, activeFilters: activeFilters, filterRecipes: filterRecipes, words: words, initialText: initialText, start: start };
 });

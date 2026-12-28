@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 from zoneinfo import ZoneInfo
 
+import markdown
 from django.conf import settings
 from django.db import connection
 from django.test import TestCase, override_settings
@@ -60,6 +61,59 @@ class QueryCountTests(DemoFamilyTestCase):
             self.add_family(number)
 
         self.assertEqual([self.queries(served=False), self.queries(served=True)], small)
+
+
+class PhraseTests(TestCase):
+    """The quotes of the news board: plain text, without the marks of Markdown."""
+
+    def phrases(self, text: str, **fields) -> list[str]:
+        Person.objects.create(given_name="Dalva", memories=text, **fields)
+        return [phrase["text"] for phrase in build_site_data()["phrases"]]
+
+    def test_links_show_their_text_or_the_name(self):
+        Person.objects.create(given_name="Lia", surname="Carvalho", birth_date="1996")
+        Place.objects.create(slug="recife", name="Recife")
+        Recipe.objects.create(slug="cake", title="Corn cake")
+
+        self.assertEqual(
+            self.phrases(
+                "> **Sempre** dizia [[lia-carvalho-1996|a Lia]]: *vem*, [[lia-carvalho-1996]],\n"
+                "> de [[lugar:recife]] com [[receita:cake]] e [isto](https://example.com)."
+            ),
+            ["Sempre dizia a Lia: vem, Lia Carvalho, de Recife com Corn cake e isto."],
+        )
+
+    def test_signs_that_are_not_marks_stay(self):
+        text = "1962. Tom & Bia: 3 < 5 > 2, “sim” e 'não'"
+
+        self.assertEqual(self.phrases(f"> {text}"), [text])
+
+    def test_a_minute_of_the_interview_loses_its_brackets(self):
+        text = self.phrases("> Olha [04:12]", interview_url="https://youtu.be/dQw4w9WgXcQ")
+
+        self.assertEqual(text, ["Olha 04:12"])
+
+    def test_all_the_quotes_share_one_markdown_converter(self):
+        with mock.patch("family.markup.markdown.Markdown", wraps=markdown.Markdown) as created:
+            for _number in range(5):
+                self.phrases("> Oi, **tia**")
+
+            created.reset_mock()
+            build_site_data()
+
+        self.assertEqual(created.call_count, 1)
+
+    def test_quotes_make_no_query_per_person(self):
+        self.phrases("> Oi, [[dalva-1]]")
+        SiteSettings.get()
+        with CaptureQueriesContext(connection) as one:
+            build_site_data()
+        for _number in range(5):
+            self.phrases("> Oi, [[dalva-1]]")
+        with CaptureQueriesContext(connection) as many:
+            build_site_data()
+
+        self.assertEqual(len(many), len(one))
 
 
 def read_news(script: str) -> set[tuple[str, str]]:

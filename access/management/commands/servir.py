@@ -1,4 +1,4 @@
-"""`python manage.py servir`: serves the site on the home network with waitress.
+"""`python manage.py servir`: serves the site with waitress.
 
 One process only: the attempt limits (access/ratelimit.py) are counted in memory.
 """
@@ -42,7 +42,10 @@ class Command(BaseCommand):
     # Translated when argparse reads it (a lazy text crashes `--help`).
     @property
     def help(self):
-        return _("Serves the site and the panel to the devices of the home network.")
+        return _(
+            "Opens the site and the panel on this computer. With --rede, also on the devices "
+            "of the home network."
+        )
 
     def add_arguments(self, parser):
         parser.add_argument("--port", type=int, default=8000, help=_("Port (default 8000)."))

@@ -1,5 +1,6 @@
 // The family map: every place, with the people linked to it, filtered by
-// generation (counted from the central person).
+// generation (counted from the central person). Under the map, the same places
+// in a list, for the keyboard and for screen readers.
 (function () {
   "use strict";
 
@@ -43,12 +44,42 @@
   var layer = window.L.layerGroup().addTo(map);
   var markersBySlug = {};
 
+  function countText(entries) {
+    return R.format(R.plural(strings.people, entries.length), { count: entries.length });
+  }
+
+  // Each person links to their page, with what happened to them there.
+  function peopleList(entries) {
+    return '<ul class="map-people">' + entries.map(function (entry) {
+      var person = people[entry.person];
+      var roles = entry.roles.map(function (role) {
+        return strings.roles[role];
+      }).join(", ");
+      return '<li><a href="' + R.escapeHtml(R.pageUrl(root, lang + "/people/" + person.id + "/")) + '">' + R.escapeHtml(person.name) + '</a> <span class="muted">' + R.escapeHtml(roles) + "</span></li>";
+    }).join("") + "</ul>";
+  }
+
+  // The places in alphabetical order, those without coordinates too: nobody
+  // could find them on the map.
+  function drawList(byPlace) {
+    var slugs = Object.keys(byPlace).filter(function (slug) {
+      return data.places[slug];
+    }).sort(function (a, b) {
+      return R.normalize(data.places[a].name) < R.normalize(data.places[b].name) ? -1 : 1;
+    });
+    document.getElementById("map-places-list").innerHTML = slugs.map(function (slug) {
+      return '<details class="map-place"><summary><strong>' + R.escapeHtml(data.places[slug].name) + '</strong> <span class="muted">' + countText(byPlace[slug]) + "</span></summary>" + peopleList(byPlace[slug]) + "</details>";
+    }).join("");
+    document.getElementById("map-places").hidden = !slugs.length;
+  }
+
   function draw() {
     var generation = generationSelect.value;
     var chosen = data.people.filter(function (person) {
       return generation === "" || (kin && String(kin.generation[person.id]) === generation);
     });
     var byPlace = window.RaizesPlaces.peopleByPlace(chosen);
+    drawList(byPlace);
     layer.clearLayers();
     markersBySlug = {};
     var bounds = [];
@@ -65,15 +96,8 @@
         fillColor: COLOUR,
         fillOpacity: 0.85,
       });
-      var list = entries.map(function (entry) {
-        var person = people[entry.person];
-        var roles = entry.roles.map(function (role) {
-          return strings.roles[role];
-        }).join(", ");
-        return '<li><a href="' + R.escapeHtml(R.pageUrl(root, lang + "/people/" + person.id + "/")) + '">' + R.escapeHtml(person.name) + '</a> <span class="muted">' + R.escapeHtml(roles) + "</span></li>";
-      }).join("");
       marker.bindPopup(
-        "<strong>" + R.escapeHtml(place.name) + "</strong><br>" + R.format(R.plural(strings.people, entries.length), { count: entries.length }) + '<ul class="map-people">' + list + "</ul>",
+        "<strong>" + R.escapeHtml(place.name) + "</strong><br>" + countText(entries) + peopleList(entries),
         { maxHeight: 260 }
       );
       marker.addTo(layer);
@@ -91,7 +115,7 @@
   generationSelect.addEventListener("change", draw);
   draw();
 
-  // A link like ".../tree/map/#place-valencia" opens that place.
+  // A link like ".../tree/map/#place-ouro-preto" opens that place.
   var match = /^#place-(.+)$/.exec(window.location.hash);
   if (match && markersBySlug[match[1]]) {
     var marker = markersBySlug[match[1]];

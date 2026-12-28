@@ -1,6 +1,6 @@
 """The skin of the tree: how people, unions and links are drawn.
 
-This is the "first proof" of section 4.2 of the plan, a simple visual code:
+A simple visual code, explained to the visitor under the tree:
 
     person            round photo (or a coloured circle) with the name below
     central person    double ring
@@ -10,10 +10,10 @@ This is the "first proof" of section 4.2 of the plan, a simple visual code:
     dating            dotted line
     biological child  thin solid line         adoptive      dash-dot line
     foster child      thin dotted line
-    distance          the further from the central person, the smaller
+    distance          the further from the central person, the smaller and paler
 
-Everybody has the same colour: the owner decided (2026-11-17) that the
-sides of the family are not shown with colours.
+Everybody has the same colour: the sides of the family are told apart by
+their place in the drawing, not by colour.
 
 The positions come from tree_layout.py (the skeleton). Replacing this file by
 another skin changes the look without touching the rules of position.
@@ -23,13 +23,15 @@ from dataclasses import dataclass
 from .kinship import ADOPTIVE, FOSTER
 from .tree_layout import Band, PersonPlace, UnionPlace
 
-PERSON_COLOR = "#5f7a52"  # circles of people without a photo
+PERSON_COLOR = "#5a744b"  # circles of people without a photo
 SURFACE = "#ffffff"
 
 # By distance from the central person: 0, 1, 2, 3, 4 or more.
 RADII = [32, 28, 25, 22, 19]
 FONT_SIZES = [15, 14.5, 14, 13.5, 13]
-FADES = [0.0, 0.1, 0.25, 0.4, 0.5]  # share of white mixed into the colour
+# Share of white mixed into the colour. The two ends are as far apart as they can
+# be while everybody keeps a contrast of 3:1 with the page, light or dark.
+FADES = [0.0, 0.06, 0.12, 0.17, 0.21]
 
 DIAMOND = 6  # half of the diagonal of a union node
 LABEL_CHAR_WIDTH = 0.6  # average width of a letter, in font sizes

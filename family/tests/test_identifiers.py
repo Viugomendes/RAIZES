@@ -1,7 +1,7 @@
 """The stable identifier of a person: name-surname-year."""
 from django.test import SimpleTestCase
 
-from family.identifiers import is_valid_identifier, suggest_identifier
+from family.identifiers import MAX_LENGTH, is_valid_identifier, suggest_identifier
 
 
 def nothing_taken(identifier):
@@ -11,8 +11,8 @@ def nothing_taken(identifier):
 class SuggestIdentifierTests(SimpleTestCase):
     def test_first_name_first_surname_and_year(self):
         self.assertEqual(
-            suggest_identifier("Ramón", "García Ortega", 1962, nothing_taken),
-            "ramon-garcia-1962",
+            suggest_identifier("Álvaro", "Figueira Nogueira", 1962, nothing_taken),
+            "alvaro-figueira-1962",
         )
 
     def test_accents_and_cedilla_are_removed(self):
@@ -47,11 +47,11 @@ class SuggestIdentifierTests(SimpleTestCase):
         )
 
     def test_same_name_and_year_gets_a_suffix(self):
-        taken = {"ramon-garcia-1962"}
+        taken = {"alvaro-figueira-1962"}
 
         self.assertEqual(
-            suggest_identifier("Ramón", "García", 1962, taken.__contains__),
-            "ramon-garcia-1962-2",
+            suggest_identifier("Álvaro", "Figueira", 1962, taken.__contains__),
+            "alvaro-figueira-1962-2",
         )
 
     def test_person_without_surname(self):
@@ -59,14 +59,35 @@ class SuggestIdentifierTests(SimpleTestCase):
             suggest_identifier("Benedita", "", 1890, nothing_taken), "benedita-1890"
         )
 
+    def test_long_names_are_cut_to_the_room_of_the_field_and_keep_the_year(self):
+        identifier = suggest_identifier("A" * 99, "Figueira", 1962, nothing_taken)
+
+        self.assertEqual(identifier, "a" * 75 + "-1962")
+
+    def test_cut_identifiers_are_still_unique(self):
+        taken = set()
+        for year in (1962, 1962, 1962, None, None):
+            taken.add(suggest_identifier("A" * 99, "Figueira", year, taken.__contains__))
+
+        self.assertEqual(len(taken), 5)
+        for identifier in taken:
+            with self.subTest(identifier=identifier):
+                self.assertLessEqual(len(identifier), MAX_LENGTH)
+                self.assertTrue(is_valid_identifier(identifier))
+
+    def test_the_cut_never_leaves_two_hyphens_together(self):
+        self.assertEqual(
+            suggest_identifier("A" * 74, "Figueira", 1962, nothing_taken), "a" * 74 + "-1962"
+        )
+
 
 class IdentifierFormatTests(SimpleTestCase):
     def test_valid_identifiers(self):
-        for identifier in ("ramon-garcia-1962", "maria-silva-2", "benedita-1890"):
+        for identifier in ("alvaro-figueira-1962", "maria-silva-2", "benedita-1890"):
             with self.subTest(identifier=identifier):
                 self.assertTrue(is_valid_identifier(identifier))
 
     def test_invalid_identifiers(self):
-        for identifier in ("Ramon-Garcia", "ramón-garcia", "ramon garcia", "-ramon", "ramon--garcia", ""):
+        for identifier in ("Alvaro-Figueira", "álvaro-figueira", "alvaro figueira", "-alvaro", "alvaro--figueira", ""):
             with self.subTest(identifier=identifier):
                 self.assertFalse(is_valid_identifier(identifier))

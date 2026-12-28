@@ -22,7 +22,8 @@ from access.middleware import SESSION_KEY
 from access.models import SiteSettings, ViewerDevice
 from access.tests import clear_caches
 from family.export import export_site
-from family.models import Clip
+from family.models import Clip, Photo
+from family.tests import media_samples
 from family.tests.base import DemoFamilyTestCase
 from family.tests.test_images import save_image
 
@@ -101,7 +102,7 @@ class GateTests(TestCase):
         response = self.enter(password="errada", HTTP_ACCEPT_LANGUAGE="es")
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Contraseña equivocada")
+        self.assertContains(response, "Contraseña incorrecta")
         self.assertFalse(ViewerDevice.objects.exists())
         self.assertNotIn(SESSION_KEY, self.client.session)
 
@@ -246,9 +247,10 @@ class GateTests(TestCase):
         override.enable()
         self.addCleanup(override.disable)
         save_image(media / "photos" / "avo.jpg")
+        Photo.objects.create(image="photos/avo.jpg")
         clip = media / "clips" / "conversa.mp3"
         clip.parent.mkdir(parents=True)
-        clip.write_bytes(b"ID3 not really a song")
+        clip.write_bytes(media_samples.mp3())
         Clip.objects.create(file="clips/conversa.mp3")
         self.enter()
 
@@ -262,6 +264,11 @@ class GateTests(TestCase):
         staff = get_user_model().objects.create_user("dona", password="x", is_staff=True)
         self.client.force_login(staff)
         self.assertEqual(self.client.get("/data/family.js")["Cache-Control"], "private, no-store")
+
+    def test_a_part_of_a_recording_needs_the_password_too(self):
+        response = self.client.get("/media/clips/conversa.mp3", headers={"range": "bytes=0-1"})
+
+        self.assertEqual(response.status_code, 302)
 
     def test_the_gate_answers_are_never_kept_by_a_cache(self):
         # A kept redirect would send the family back to /entrar/ for minutes.

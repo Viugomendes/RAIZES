@@ -143,6 +143,14 @@ class NamesByBloodTests(SimpleTestCase):
         self.assertNames("d", ("sua meia-irmã", "tu media hermana"),
                          ("seu meio-irmão", "tu medio hermano"), start="c", graph=graph)
 
+    def test_children_of_a_couple_who_married_again_are_full_siblings(self):
+        graph = family(union("a b", "c"), union("b a", "d", adoptive="e"))
+
+        self.assertEqual(graph.siblings("c").full, ["d", "e"])
+        for sibling in ("d", "e"):
+            self.assertNames(sibling, ("sua irmã", "tu hermana"), ("seu irmão", "tu hermano"),
+                             start="c", graph=graph)
+
     def test_aunts_and_uncles(self):
         self.assertNames("b1", ("sua tia", "tu tía"), ("seu tio", "tu tío"), start="a2")
         self.assertNames("b1", ("sua tia-avó", "tu tía abuela"), ("seu tio-avô", "tu tío abuelo"), start="a3")

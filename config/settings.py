@@ -6,6 +6,7 @@ server: see "Where to host it" in the README) or exported as static pages.
 Everything that changes between places is read from `.env`.
 """
 import os
+import warnings
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -260,6 +261,8 @@ STATIC_ROOT = BASE_DIR / ".build" / "static"
 # WhiteNoise also finds the files where they are (static/ and each app): the CSS
 # loads under runserver and servir even without debug and before collectstatic.
 WHITENOISE_USE_FINDERS = True
+# So that folder may be missing: no need to alarm whoever runs a command.
+warnings.filterwarnings("ignore", message="No directory at: ")
 
 # Photos uploaded through the admin panel (the originals: never exported).
 MEDIA_URL = "/media/"

@@ -20,20 +20,85 @@ from django.contrib import admin
 from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
-from django.contrib.auth.forms import AdminUserCreationForm, PasswordResetForm, UserChangeForm
+from django.contrib.auth.forms import (
+    AdminPasswordChangeForm,
+    AdminUserCreationForm,
+    PasswordResetForm,
+    SetUnusablePasswordMixin,
+    UserChangeForm,
+)
 from django.contrib.auth.models import Group, User
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.http import HttpResponseRedirect
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import gettext_noop
+from django.utils.translation import gettext_noop, ngettext_lazy
 
 from . import ratelimit
 from .backends import is_suspended
 from .middleware import PANEL_LOGIN_KEY, STAFF_SESSION_AGE, keeping_member_device
 
-# Django's own texts that its pt-br and es catalogs do not translate yet (locale/ does).
-DJANGO_TEXTS = (gettext_noop("- Select an option -"),)
+# Django's own texts said in another way in locale/, which wins over Django's catalogs.
+DJANGO_TEXTS = (
+    # Missing in Django's Spanish (the panel would mix in the other language) or in both.
+    gettext_noop("- Select an option -"),
+    gettext_noop("Run"),
+    gettext_noop("The %(name)s “%(obj)s” was deleted successfully."),
+    gettext_noop("Search %(name)s"),
+    gettext_noop("Pagination %(name)s"),
+    gettext_noop("Pagination %(name)s entries"),
+    gettext_noop(
+        "Are you sure you want to delete the %(object_name)s “%(escaped_object)s”? All of the "
+        "following related items will be deleted:"
+    ),
+    gettext_noop(
+        "Deleting the %(object_name)s “%(escaped_object)s” would require deleting the following "
+        "protected related objects:"
+    ),
+    # The pages of a forgotten password: in Spanish Django mixes "tú" and "usted".
+    gettext_noop(
+        "Forgotten your password? Enter your email address below, and we’ll email "
+        "instructions for setting a new one."
+    ),
+    gettext_noop("Email address:"),
+    gettext_noop("Reset my password"),
+    gettext_noop("Enter a valid email address."),
+    gettext_noop(
+        "We’ve emailed you instructions for setting your password, if an account exists with "
+        "the email you entered. You should receive them shortly."
+    ),
+    gettext_noop(
+        "If you don’t receive an email, please make sure you’ve entered the address you "
+        "registered with, and check your spam folder."
+    ),
+    gettext_noop("Enter new password"),
+    gettext_noop(
+        "Please enter your new password twice so we can verify you typed it in correctly."
+    ),
+    gettext_noop("Confirm password:"),
+    gettext_noop(
+        "The password reset link was invalid, possibly because it has already been used.  "
+        "Please request a new password reset."
+    ),
+    gettext_noop("Your password has been set.  You may go ahead and log in now."),
+    # The pages to change a password.
+    gettext_noop(
+        "Please enter your old password, for security’s sake, and then enter your new "
+        "password twice so we can verify you typed it in correctly."
+    ),
+    gettext_noop("Your old password was entered incorrectly. Please enter it again."),
+    gettext_noop("Your password was changed."),
+    gettext_noop("Enter a new password for the user <strong>%(username)s</strong>."),
+    gettext_noop("Enter the same password as before, for verification."),
+    gettext_noop("Your password can’t be a commonly used password."),
+    ngettext_lazy(
+        "Your password must contain at least %(min_length)d character.",
+        "Your password must contain at least %(min_length)d characters.",
+        "min_length",
+    ),
+    ngettext_lazy("Please correct the error below.", "Please correct the errors below.", "counter"),
+)
 
 SCOPE = "admin-login"
 RESET_SCOPE = "password-reset"
@@ -155,9 +220,19 @@ class AccountChangeForm(UniqueEmailMixin, UserChangeForm):
     pass
 
 
+class AccountPasswordForm(AdminPasswordChangeForm):
+    # Django joins this text when it starts, and its last sentence is only in English.
+    usable_password_help_text = format_lazy(
+        '{}<ul id="id_unusable_warning" class="messagelist"><li class="warning">{}</li></ul>',
+        SetUnusablePasswordMixin.usable_password_help_text,
+        _("If disabled, the current password for this user will be lost."),
+    )
+
+
 class AccountAdmin(UserAdmin):
     add_form = AccountCreationForm
     form = AccountChangeForm
+    change_password_form = AccountPasswordForm
     add_fieldsets = (
         (
             None,

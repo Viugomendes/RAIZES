@@ -65,7 +65,7 @@
     clearTimeout(hintTimer);
     hintTimer = setTimeout(function () {
       hint.classList.remove("visible");
-    }, 2200);
+    }, 4500); // time to read it
   }
 
   // Convert a point of the screen to a point of the drawing.
@@ -132,7 +132,7 @@
     return svg.querySelector('a.person[data-id="' + person.id + '"]');
   }
 
-  // Where the visible part of the page ends: on phones, at the bar of icons.
+  // Where the visible part of the page ends: on phones, at the bar of pages.
   function bottomEdge() {
     var bar = document.querySelector(".site-nav").getBoundingClientRect();
     return bar.top > window.innerHeight / 2 ? bar.top : window.innerHeight;
