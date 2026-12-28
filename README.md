@@ -199,8 +199,11 @@ A few details:
   you had before is saved first, in `backups/antes-de-restaurar-....zip`. If
   something fails, everything goes back to how it was.
 - After `restaurar`, invitations that were not used yet no longer work: invite
-  again. Connected phones and computers stay connected; to disconnect all of
-  them, add `--desconectar` at the end of the command.
+  again. The accounts, the devices and the family password are the ones of the
+  copy: an account you suspended or a phone you disconnected after it is active
+  again, and an old password works again. Check them in the panel. To
+  disconnect every phone and computer, add `--desconectar` at the end of the
+  command.
 - `limpar` only shows a list. `python manage.py limpar --apagar` asks you to
   type a word and then erases those files for good; the backups you already
   made still have them.
@@ -311,6 +314,15 @@ conectados*) you can disconnect a device. That only applies to the site
 served by Django; see
 [Publishing with a password](#publishing-with-a-password-cloudflare-pages).
 
+Safety, in short:
+
+- `servir` refuses to start with debug mode on or with the view password
+  turned off.
+- Wrong password attempts are limited.
+- Passwords are never in the code or in Git; they are stored as hashes.
+- Every page asks search engines not to index anything (`robots.txt` and a
+  `noindex` tag).
+
 ### Inviting a relative
 
 Only the owner can do this. Each relative gets their own invitation, so the
@@ -336,9 +348,10 @@ person by person. Whoever enters with the family password does not see this.
 
 The page warns you when the link will not reach your relative:
 
-- **Only this computer:** you opened the panel at `localhost`. Start the site
-  with `python manage.py servir --rede`, open the panel at the address it
-  shows and invite again.
+- **Only this computer:** you opened the panel at `localhost`, so the page
+  shows neither the QR code nor the messages. Start the site with
+  `python manage.py servir --rede`, open the panel at the address it shows
+  and invite again.
 - **Only the home Wi-Fi:** there is no public address. The relative must be on
   your Wi-Fi, with this computer on.
 - **Connection not protected:** the public address starts with `http://`. Do
@@ -348,17 +361,22 @@ To invite relatives who are away from home, the site needs an `https://`
 address (see [Where to host it](#where-to-host-it)). The static export
 (`export_site`) has no accounts or invitations.
 
-Under **accounts** (*contas* / *cuentas*) the owner can suspend an account or
-reactivate it.
+**To suspend an account** (or reactivate it): under **accounts** (*contas* /
+*cuentas*), tick the account, choose the action in the list above and press
+the button beside it (*Executar* / *Ejecutar*). The site then stops
+recognising that person on all their devices. They can still enter with the
+family password: change it if they should not.
 
-Safety, in short:
+**If a phone is lost,** there is no need to suspend anybody: disconnect that
+phone under **connected devices**, and invite the person again on the new one.
 
-- `servir` refuses to start with debug mode on or with the view password
-  turned off.
-- Wrong password attempts are limited.
-- Passwords are never in the code or in Git; they are stored as hashes.
-- Every page asks search engines not to index anything (`robots.txt` and a
-  `noindex` tag).
+**Your own "My page":**
+
+- On your phone: open your own page in the panel and invite yourself, like any
+  relative. The link does not work in a browser where the panel is open.
+- In the browser where you use the panel: under **accounts**, open your
+  account (or add it, with your person) and choose your own login as **panel
+  user** (*usuário do painel* / *usuario del panel*).
 
 ## Photos and recordings
 
@@ -612,14 +630,15 @@ A Gmail account with an "app password" is free and enough for a family:
    Verification**.
 3. Open <https://myaccount.google.com/apppasswords>, type the name `Raízes`
    and click **Create**. Sixteen letters appear: that is the app password.
-4. Write in `.env` (the app password without the spaces):
+4. Write in `.env` (with your whole Gmail address in both places, and the app
+   password without the spaces):
 
    ```
    RAIZES_EMAIL_HOST=smtp.gmail.com
    RAIZES_EMAIL_PORT=587
-   RAIZES_EMAIL_USER=yourfamily@gmail.com
+   RAIZES_EMAIL_USER=yourfamily@example.com
    RAIZES_EMAIL_PASSWORD=abcdefghijklmnop
-   RAIZES_EMAIL_FROM=yourfamily@gmail.com
+   RAIZES_EMAIL_FROM=yourfamily@example.com
    ```
 
 5. Restart `servir`.

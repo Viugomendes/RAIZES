@@ -212,7 +212,7 @@ class SettingsTests(SimpleTestCase):
     def test_with_smtp_the_smtp_backend_is_used(self):
         built = self.build(
             RAIZES_EMAIL_HOST="smtp.gmail.com",
-            RAIZES_EMAIL_USER="familia@gmail.com",
+            RAIZES_EMAIL_USER="familia@example.com",
             RAIZES_EMAIL_PASSWORD="abcd efgh ijkl mnop",
         )
 
@@ -220,10 +220,10 @@ class SettingsTests(SimpleTestCase):
         self.assertIs(built["RAIZES_EMAIL_CONFIGURED"], True)
         self.assertEqual(built["EMAIL_HOST"], "smtp.gmail.com")
         self.assertEqual(built["EMAIL_PORT"], 587)
-        self.assertEqual(built["EMAIL_HOST_USER"], "familia@gmail.com")
+        self.assertEqual(built["EMAIL_HOST_USER"], "familia@example.com")
         self.assertEqual(built["EMAIL_HOST_PASSWORD"], "abcd efgh ijkl mnop")
         self.assertEqual((built["EMAIL_USE_TLS"], built["EMAIL_USE_SSL"]), (True, False))
-        self.assertEqual(built["DEFAULT_FROM_EMAIL"], "familia@gmail.com")
+        self.assertEqual(built["DEFAULT_FROM_EMAIL"], "familia@example.com")
 
         other = self.build(
             RAIZES_EMAIL_HOST="smtp.example.org", RAIZES_EMAIL_PORT="465",
