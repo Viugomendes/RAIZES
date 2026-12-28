@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+import zlib
 from pathlib import Path
 from unittest import mock, skipUnless
 
@@ -16,6 +17,7 @@ from django.core import mail
 from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 
+from access.management.commands import restaurar
 from access.management.commands.backup import snapshot
 from access.models import SiteSettings
 from access.passwords import generate_admin_password
@@ -377,6 +379,115 @@ class BackupTests(TempProject, TestCase):
         with zipfile.ZipFile(safety) as zipped:
             self.assertEqual(zipped.read("data/media/foto.jpg"), b"newer")
 
+    def contents(self):
+        """Every file of the data folder and .env, to see that nothing changed."""
+        files = [self.env, *(path for path in self.data.rglob("*") if path.is_file())]
+        return {path.relative_to(self.root).as_posix(): path.read_bytes() for path in files}
+
+    def test_what_is_not_in_the_backup_leaves_and_stays_in_the_safety_copy(self):
+        self.fill()
+        archive = self.make_backup()
+        (self.data / "media" / "later.jpg").write_bytes(b"added later")
+
+        run("restaurar", str(archive))
+
+        self.assertFalse((self.data / "media" / "later.jpg").exists())
+        (safety,) = self.backups.glob("antes-de-restaurar-*.zip")
+        with zipfile.ZipFile(safety) as zipped:
+            self.assertEqual(zipped.read("data/media/later.jpg"), b"added later")
+        self.assertEqual(sorted(self.backups.iterdir()), sorted([archive, safety]))
+
+    def test_the_env_is_saved_first_even_without_a_data_folder(self):
+        self.fill()
+        archive = self.make_backup()
+        self.empty_data()
+        self.data.rmdir()
+        self.env.write_text("RAIZES_EMAIL_USER=typed@example.com\n", "utf-8")
+
+        run("restaurar", str(archive))
+
+        (safety,) = self.backups.glob("antes-de-restaurar-*.zip")
+        with zipfile.ZipFile(safety) as zipped:
+            self.assertIn(b"typed@example.com", zipped.read(".env"))
+
+    def test_a_damaged_backup_changes_nothing(self):
+        self.fill()
+        archive = self.make_backup()
+        content = archive.read_bytes()
+        # The last file of the data folder, so that others were already read.
+        place = content.index(b"data/raizes.sqlite3") + 60
+        archive.write_bytes(content[:place] + b"damaged" + content[place + 7 :])
+        with zipfile.ZipFile(archive) as zipped, self.assertRaises((zipfile.BadZipFile, zlib.error)):
+            zipped.read("data/raizes.sqlite3")
+        before = self.contents()
+
+        with self.assertRaises(CommandError):
+            run("restaurar", str(archive))
+
+        self.assertEqual(self.contents(), before)
+        self.assertEqual(list(self.backups.iterdir()), [archive])
+
+    def test_a_backup_without_a_database_changes_nothing(self):
+        self.fill()
+        archive = self.root / "photos.zip"
+        with zipfile.ZipFile(archive, "w") as zipped:
+            zipped.writestr("data/media/foto.jpg", "x")
+        before = self.contents()
+
+        with self.assertRaises(CommandError):
+            run("restaurar", str(archive))
+
+        self.assertEqual(self.contents(), before)
+
+    def test_a_restore_that_fails_half_way_puts_everything_back(self):
+        self.fill()
+        archive = self.make_backup()
+        (self.data / "media" / "later.jpg").write_bytes(b"added later")
+        self.env.write_text("RAIZES_LANGUAGE=pt-br\n", "utf-8")
+        before = self.contents()
+        # Each time it fails one step later: .env and the data folder, out and in.
+        for step in range(1, 5):
+            with self.subTest(step=step):
+                calls = []
+
+                def fail_once(source, target):
+                    calls.append(target)
+                    if len(calls) == step:
+                        raise OSError("in use")
+                    source.rename(target)
+
+                with (
+                    mock.patch("config.files.rename", side_effect=fail_once),
+                    mock.patch.object(restaurar.Command, "save_what_is_there"),
+                    self.assertRaisesRegex(CommandError, "in use"),
+                ):
+                    run("restaurar", str(archive))
+
+                self.assertEqual(self.contents(), before)
+                self.assertEqual(list(self.backups.iterdir()), [archive])
+
+    def test_what_cannot_be_put_back_is_kept_and_its_place_is_said(self):
+        self.fill()
+        archive = self.make_backup()
+        calls = []
+
+        def fail_from_the_fourth(source, target):
+            calls.append(target)
+            if len(calls) >= 4:
+                raise OSError("in use")
+            source.rename(target)
+
+        with (
+            mock.patch("config.files.rename", side_effect=fail_from_the_fourth),
+            mock.patch.object(restaurar.Command, "save_what_is_there"),
+            self.assertRaises(CommandError) as caught,
+        ):
+            run("restaurar", str(archive))
+
+        (kept,) = self.backups.glob("restaurar-*/old")
+        self.assertIn(str(kept), str(caught.exception))
+        self.assertTrue((kept / "data" / "raizes.sqlite3").is_file())
+
     def test_the_backup_env_wins_over_the_one_of_this_computer(self):
         self.fill()
         archive = self.make_backup()
@@ -554,7 +665,8 @@ class BackupTests(TempProject, TestCase):
         self.assertOwnerOnly(calls, self.backups, 0o700)
         # Before the first byte: the file has another name until it is complete.
         self.assertOwnerOnly(calls, archive.with_name(f"{archive.name}.part"), 0o600)
-        self.assertEqual(calls.count(mock.call(self.env, 0o600)), 2)
+        # Once by restaurar (before it is in place), once by set_env_values.
+        self.assertEqual([call.args[1] for call in calls if call.args[0].name == ".env"], [0o600] * 2)
 
     def test_a_new_secret_key_is_written_for_the_owner_only(self):
         name = "RAIZES_KEY_ONLY_FOR_THIS_TEST"

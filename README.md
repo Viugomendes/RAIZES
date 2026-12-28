@@ -181,8 +181,11 @@ A few details:
   and the e-mails written as files (`emails/`). The `.zip` is not encrypted and
   holds the whole family and the passwords of `.env`: keep it private. A file
   ending in `.part` is a backup that was cut off: delete it.
-- `restaurar`: the copy wins. Whatever was there before is first saved in
-  `backups/`.
+- `restaurar`: the copy wins. Stop `servir` first. The data folder and `.env`
+  become exactly the ones of the copy: a photo added after it was made does
+  not stay. Whatever was there before is first saved in
+  `backups/antes-de-restaurar-....zip` (without `cache/` and `emails/`). If
+  something fails, everything stays as it was.
 - `load_demo` erases and recreates the invented family's data. It prints its
   view password: the one in `RAIZES_DEMO_PASSWORD` in `.env`, or a new one
   every time. It refuses to run with the real family.
@@ -493,8 +496,8 @@ family's data would be open to anyone. Use one of the options above.
    commands up to `pip install`; `instalar` is not needed).
 4. Run `python manage.py restaurar path/to/file.zip`. The copy wins: its
    data folder and its `.env` (which family, the secret key, the e-mail)
-   replace whatever is there. If something was already there (for example,
-   an `instalar` run by mistake), it is first saved in
+   take the place of whatever is there. If something was already there (for
+   example, an `instalar` run by mistake), it is first saved in
    `backups/antes-de-restaurar-....zip`.
 5. Adjust in `.env` what changes with the place (`RAIZES_PUBLIC_URL`,
    `RAIZES_PROXY_HEADER`) and run `servir`.

@@ -33,6 +33,9 @@ def snapshot(source: Path, destination: Path) -> None:
 def files_to_save(data: Path) -> set[Path]:
     """Every file of the data folder that travels in a backup."""
 
+    if not data.is_dir():
+        return set()
+
     def fail(error):
         raise error  # os.walk skips in silence a folder it cannot read
 
