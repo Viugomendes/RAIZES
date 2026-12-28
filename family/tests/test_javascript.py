@@ -58,6 +58,10 @@ class NodeTestFiles(SimpleTestCase):
         # The places of the map, also as a list, and the names of its buttons.
         self.assert_node_tests_pass("map.test.mjs")
 
+    def test_strip_search_and_photo_tests_pass(self):
+        # Sliding and stopping the strip, folding the filters, opening a photo.
+        self.assert_node_tests_pass("pages.test.mjs")
+
     def assert_node_tests_pass(self, name):
         tests = Path(__file__).parent / "js" / name
         completed = subprocess.run(
