@@ -1,8 +1,10 @@
 # Cloudflare Pages: the site is the dist/ folder, and functions/_middleware.js
 # asks for the family password before every page, photo and data file.
 #
-# The password is NOT written here. Set it once with:
+# The password is NOT written here. Set it, before publishing, with:
 #   npx wrangler pages secret put SITE_PASSWORD
+# In the dashboard, the project must be in "Fail closed": in "Fail open" the
+# pages are served without the password when the free daily quota runs out.
 # (see "Publishing with a password (Cloudflare Pages)" in README.md).
 
 name = "raizes"

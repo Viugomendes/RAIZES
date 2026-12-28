@@ -536,15 +536,15 @@ on Cloudflare, and the panel stays on your computer only.
 The function [functions/_middleware.js](functions/_middleware.js) asks for
 the family password on the server, before handing out any page, photo or
 data file. Whoever gets it right stays logged in for a year on that device.
-After 10 wrong passwords, that connection waits 15 minutes. To change the
-password, just change the secret: everyone has to log in again.
+After 10 wrong passwords, that connection waits 15 minutes (see
+[what the limit guarantees](#what-the-limit-of-wrong-passwords-guarantees)).
 
 **Important:** the site on Cloudflare Pages has its own password, the
 `SITE_PASSWORD` secret. Changing the family password in the panel, or
 disconnecting a device under "connected devices", only applies to the site
-served by Django (`servir`). To change the password of the published site,
-run `npx wrangler pages secret put SITE_PASSWORD` again. The panel's device
-list does not show who came in through Cloudflare.
+served by Django (`servir`). To change the one of the published site, see
+[Changing the password of the published site](#changing-the-password-of-the-published-site).
+The panel's device list does not show who came in through Cloudflare.
 
 You need Node.js installed. Once:
 
@@ -555,7 +555,23 @@ npx wrangler pages secret put SITE_PASSWORD
 ```
 
 The last command asks for the password; it is kept only on Cloudflare, never
-in the code. Optional but recommended: create the attempt counter with
+in the code. Choose a long one: four or more random words, not a name, a date
+or a saying of the family.
+
+**Then, before publishing the real family, close the site for when the free
+quota runs out.** The free plan runs the password function 100,000 times a
+day. After that, in "Fail open", Cloudflare hands out the pages **without
+asking for the password**. In the
+[Cloudflare dashboard](https://dash.cloudflare.com/):
+
+1. Open **Workers & Pages** and choose the project (`raizes`).
+2. Go to **Settings > Runtime > Fail open / closed**.
+3. Choose **Fail closed**. When the quota runs out, visitors see an error page
+   until midnight UTC, and never the family.
+
+([Cloudflare's explanation](https://developers.cloudflare.com/pages/functions/routing/#fail-open--closed).)
+
+Optional but recommended: create the attempt counter with
 `npx wrangler kv namespace create RAIZES_KV` and copy the `id` into
 [wrangler.toml](wrangler.toml), as its comments explain.
 
@@ -579,7 +595,75 @@ npx wrangler pages dev dist --binding SITE_PASSWORD=a-test-password
 
 and open <http://127.0.0.1:8788/>.
 
-**Do not publish the real family before checking that the password works.**
+**Do not publish the real family before checking that the password works and
+that the project is in "Fail closed".**
+
+### Changing the password of the published site
+
+A new password only works after publishing again: each publication
+("deployment") keeps the secret it was published with.
+
+```
+npx wrangler pages secret put SITE_PASSWORD
+python manage.py export_site
+npx wrangler pages deploy
+```
+
+Everyone has to log in again. But every older deployment is still online at an
+address of its own (`https://<letters-and-numbers>.raizes.pages.dev`), with the
+**old password** and the old pages. Cloudflare keeps the 100 most recent ones,
+however old. So, if the old password got out, delete them:
+
+```
+npx wrangler pages deployment list --project-name raizes
+npx wrangler pages deployment delete <DEPLOYMENT_ID> --project-name raizes
+```
+
+The first command shows the ID of each one. Repeat the second for every
+deployment except the newest, which is the site itself. If it refuses because
+the deployment has an alias, add `--force`. It cannot be undone, but nothing is
+lost: the site can always be exported again. Do not use "Rollback to this
+deployment" in the dashboard for a deployment from before the change: the old
+password would come back with it.
+
+Cloudflare's pages:
+[secrets](https://developers.cloudflare.com/pages/functions/bindings/#secrets),
+[deployments and how to delete them](https://developers.cloudflare.com/pages/configuration/preview-deployments/).
+
+### What the limit of wrong passwords guarantees
+
+It slows guessing down a lot, but it is not an exact limit:
+
+- Cloudflare runs many copies of the function. Each one lets a connection try
+  10 times every 15 minutes, even when the attempts arrive all at once.
+- With `RAIZES_KV` the copies share the count, but they can take a minute or
+  more to see it. Somebody whose attempts reach many copies at the same time
+  gets more than 10. Without it, each copy counts alone and forgets when it
+  stops.
+- If `RAIZES_KV` fails or its free daily quota runs out, each copy goes on
+  counting alone and the right password still works.
+- Somebody with many addresses gets 10 attempts with each one. An IPv6
+  connection counts as one address (its /64).
+
+That is why the password must be long: with four random words from a list of
+several thousand, even all the 100,000 requests of every day would need
+millions of years.
+
+If the site has your own domain and the domain is managed by Cloudflare, its
+free plan has one rate limiting rule that also stops bursts before they reach
+the function. It does not cover the `pages.dev` addresses, so first
+[redirect them to your domain](https://developers.cloudflare.com/pages/how-to/redirect-to-custom-domain/)
+(with "Include subdomains" on). Then, in the dashboard, inside the domain:
+
+1. Open **Security rules** and choose **Create rule > Rate limiting rules**.
+2. Give it a name. Field **URI Path**, operator **equals**, value `/__login`.
+3. **When rate exceeds**: 5 requests in 10 seconds, the same **IP**.
+4. **Then take action**: **Block**, for 10 seconds. Choose **Deploy**.
+
+The free plan only offers those 10 seconds, and each Cloudflare data centre
+counts separately
+([details](https://developers.cloudflare.com/waf/rate-limiting-rules/)): it
+helps, but it does not replace a long password.
 
 ## Invented family or real family
 

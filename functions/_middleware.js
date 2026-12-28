@@ -6,9 +6,9 @@
 //   the Cloudflare project;
 // - whoever types it gets a cookie for one year, so the grandparents type it
 //   once per device;
-// - wrong attempts are limited per connection (10 every 15 minutes);
-// - changing SITE_PASSWORD logs everybody out, because the cookie is signed
-//   with it;
+// - wrong attempts are limited per connection (10 every 15 minutes, see below);
+// - changing SITE_PASSWORD and publishing again logs everybody out, because
+//   the cookie is signed with it;
 // - search engines are asked not to index anything.
 //
 // Every instance of this function counts the attempts in its own memory, which
