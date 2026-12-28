@@ -298,7 +298,8 @@ class _Family:
         1. A current partner, even one who is also a cousin.
         2. Blood and adoption, then those who raised someone.
         3. A short in-law name ("your mother-in-law").
-        4. Other paths through unions: the current ones, then those that ended.
+        4. A former partner.
+        5. Other paths through unions: the current ones, then those that ended.
         """
         if start == end:
             return None
@@ -312,6 +313,8 @@ class _Family:
         for path in named:
             if tuple(path.links) in _IN_LAWS and len(path.pieces()) == 1:
                 return path
+        if end in self.graph.partners(start):
+            return _Path(self, start, [Step(end, PARTNER)])
         if named:
             return named[0]
         steps = self.graph.path(start, end)

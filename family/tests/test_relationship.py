@@ -515,6 +515,23 @@ class SeveralUnionsTests(SimpleTestCase):
                              union("father her_mother"), union("me wife")],
                             "me", "her_mother", ended=ended, men="father")
 
+    def test_my_former_wife_whose_sister_married_my_brother(self):
+        self.assertName(("sua ex-esposa", "tu exesposa"),
+                        [union("x", "me brother"), union("p", "wife sister"),
+                         union("me wife"), union("brother sister")],
+                        "me", "wife", ended=["me wife"], men="me brother")
+
+    def test_my_former_wife_now_married_to_my_uncle(self):
+        self.assertName(("sua ex-esposa", "tu exesposa"),
+                        [union("gf", "father uncle"), union("father", "me"),
+                         union("me wife"), union("uncle wife")],
+                        "me", "wife", ended=["me wife"], men="me uncle")
+
+    def test_my_former_wife_who_is_the_sister_of_my_wife(self):
+        self.assertName(("sua cunhada", "tu cuñada"),
+                        [union("p", "a b"), union("me a"), union("me b")],
+                        "me", "a", ended=["me a"], men="me")
+
     def test_the_name_and_the_steps_go_through_the_same_union(self):
         graph = family(union("mother", "a b"), union("me a"), union("me b"))
         with translation.override("pt-br"):
