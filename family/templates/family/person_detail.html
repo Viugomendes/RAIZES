@@ -217,5 +217,5 @@
 {% block scripts %}
   {% if map_places %}<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script><script src="{% static 'js/places.js' %}"></script>{% endif %}
   <script src="{% static 'js/person.js' %}" defer></script>
-  {% if photos %}<script src="{% static 'js/gallery.js' %}" defer></script>{% endif %}
+  {% if photos %}{% include "family/_lightbox.html" %}{% endif %}
 {% endblock %}

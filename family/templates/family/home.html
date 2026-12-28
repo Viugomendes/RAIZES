@@ -31,6 +31,6 @@
     <script src="{% static 'js/common.js' %}"></script>
     <script src="{% static 'js/mural.js' %}"></script>
     <script src="{% static 'js/carousel.js' %}"></script>
-    <script src="{% static 'js/gallery.js' %}" defer></script>
+    {% include "family/_lightbox.html" %}
   {% endif %}
 {% endblock %}

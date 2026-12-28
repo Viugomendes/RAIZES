@@ -1,0 +1,7 @@
+{% load i18n static %}{# A photo in large size over the page (gallery.js). Without the script the links open the photo on its own. #}
+<dialog class="lightbox" id="lightbox" aria-label="{% translate 'Enlarged photo' %}">
+  <form method="dialog"><button class="lightbox-close" title="{% translate 'Close' %}" aria-label="{% translate 'Close' %}"><span aria-hidden="true">×</span></button></form>
+  <img alt="">
+  <p class="lightbox-caption"></p>
+</dialog>
+<script src="{% static 'js/gallery.js' %}" defer></script>

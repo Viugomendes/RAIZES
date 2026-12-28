@@ -1,5 +1,5 @@
 {% extends "family/base.html" %}
-{% load i18n static raizes %}
+{% load i18n raizes %}
 
 {% block title %}{% translate "Who is this?" %} · {% endblock %}
 
@@ -25,4 +25,4 @@
   {% endif %}
 {% endblock %}
 
-{% block scripts %}<script src="{% static 'js/gallery.js' %}" defer></script>{% endblock %}
+{% block scripts %}{% include "family/_lightbox.html" %}{% endblock %}

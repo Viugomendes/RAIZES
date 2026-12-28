@@ -406,6 +406,16 @@ class OtherPagesTests(PersonPageTestCase):
                 map_tag = re.search(r'<div id="(?:family|personal)-map"[^>]*>', self.client.get(path).content.decode()).group(0)
                 self.assertRegex(map_tag, r'data-zoom-in="Aproximar" data-zoom-out="Afastar"')
 
+    def test_enlarged_photo_window_and_its_close_button_have_names(self):
+        paths = ("/pt-br/", "/pt-br/photos/who/", "/pt-br/people/lia-carvalho-1996/", "/pt-br/recipes/bolo-de-fuba-da-dalva/")
+        for path in paths:
+            with self.subTest(page=path):
+                html = self.client.get(path).content.decode()
+                self.assertIn("js/gallery.js", html)
+                dialog = re.search(r'<dialog class="lightbox" id="lightbox" aria-label="[^"]+">.*?</dialog>', html, re.DOTALL)
+                self.assertIsNotNone(dialog)
+                self.assertRegex(dialog.group(0), r'<button class="lightbox-close"[^>]* aria-label="Fechar"')
+
     def test_navigation_follows_the_plan(self):
         html = self.client.get("/pt-br/").content.decode()
         nav = re.search(r'<nav class="site-nav".*?</nav>', html, re.DOTALL).group(0)

@@ -1,5 +1,5 @@
 {% extends "family/base.html" %}
-{% load i18n static raizes %}
+{% load i18n raizes %}
 
 {% block title %}{{ recipe.title }} · {% endblock %}
 
@@ -18,4 +18,4 @@
 </article>
 {% endblock %}
 
-{% block scripts %}{% if recipe.photo %}<script src="{% static 'js/gallery.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if recipe.photo %}{% include "family/_lightbox.html" %}{% endif %}{% endblock %}
