@@ -1218,6 +1218,84 @@ class CleanUpTests(TempProject, TestCase):
 
         self.assertNotIn("o.jpg\n", run("limpar").replace("bolo.jpg", ""))
 
+    def junction(self, link, target):
+        """A Windows folder that is really another one (needs no permission)."""
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+        self.addCleanup(lambda: os.path.lexists(link) and os.rmdir(link))
+
+    @skipUnless(os.name == "nt", "junctions only exist on Windows")
+    def test_a_junction_inside_the_folder_is_never_entered(self):
+        self.junction(self.media / "shortcut", self.media / "photos")
+
+        with self.answer("apagar"):
+            text = run("limpar", apagar=True)
+
+        self.assertNotIn("shortcut", text)
+        self.assertEqual({name for name in self.files() if not name.startswith("shortcut")}, set(self.used))
+
+    @skipUnless(os.name == "nt", "junctions only exist on Windows")
+    def test_a_file_outside_the_folder_is_never_erased(self):
+        outside = self.root / "documents"
+        outside.mkdir()
+        (outside / "letter.txt").write_text("precious")
+        self.junction(self.media / "shortcut", outside)
+
+        with self.answer("apagar"):
+            text = run("limpar", apagar=True)
+
+        self.assertNotIn("letter", text)
+        self.assertEqual((outside / "letter.txt").read_text(), "precious")
+
+    def test_a_link_to_a_file_or_a_folder_is_left_alone(self):
+        outside = self.root / "documents"
+        outside.mkdir()
+        (outside / "letter.txt").write_text("precious")
+        try:
+            (self.media / "folder").symlink_to(outside, target_is_directory=True)
+            (self.media / "letter.txt").symlink_to(outside / "letter.txt")
+        except OSError:
+            self.skipTest("this computer does not allow links")
+
+        with self.answer("apagar"):
+            run("limpar", apagar=True)
+
+        self.assertTrue((self.media / "letter.txt").is_symlink())
+        self.assertEqual((outside / "letter.txt").read_text(), "precious")
+
+    @skipUnless(os.name == "nt", "junctions only exist on Windows")
+    def test_the_media_folder_itself_may_be_on_another_disk(self):
+        real = self.root / "other-disk"
+        self.media.rename(real)
+        self.junction(self.media, real)
+
+        with self.answer("apagar"):
+            run("limpar", apagar=True)
+
+        self.assertEqual({path.relative_to(real).as_posix() for path in real.rglob("*") if path.is_file()}, set(self.used))
+
+    def test_the_same_file_under_another_name_is_in_use(self):
+        # On a disk where capitals do not count, or with two names for one file.
+        os.link(self.media / "photos" / "festa.jpg", self.media / "photos" / "same.jpg")
+        Photo.objects.create(image="clips/VELHA.MP3")
+
+        text = run("limpar")
+
+        self.assertNotIn("same.jpg", text)
+        self.assertNotIn("velha.mp3", text)
+
+    def test_each_file_is_checked_again_just_before_it_is_erased(self):
+        unlink = Path.unlink
+
+        def slow_unlink(path, **options):
+            # While the first one (clips/velha.mp3) is erased, the second comes into use.
+            Photo.objects.create(image="photos/apagada.jpg")
+            unlink(path, **options)
+
+        with self.answer("apagar"), mock.patch.object(Path, "unlink", slow_unlink):
+            run("limpar", apagar=True)
+
+        self.assertEqual(self.files(), {*self.used, "photos/apagada.jpg"})
+
     def test_with_nothing_to_erase_it_asks_nothing(self):
         for name in self.unused:
             (self.media / name).unlink()
