@@ -6,10 +6,13 @@ import datetime
 import hashlib
 import secrets
 
+import segno
 from django.conf import settings
 from django.db import transaction
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.safestring import SafeString, mark_safe
+from django.utils.translation import gettext as _
 
 from .devices import connect
 from .middleware import SESSION_KEY, is_device_id
@@ -89,6 +92,34 @@ def cancel_unused(member: Member) -> int:
     )
 
 
-def link(token: str) -> str:
-    base = settings.RAIZES_PUBLIC_URL or "http://localhost:8000"
+def link(token: str, base: str = "") -> str:
+    """The address of the invitation: the public one, or else `base` (scheme and host)."""
+    base = settings.RAIZES_PUBLIC_URL or base or "http://localhost:8000"
     return base + reverse("access:invite", args=[token])
+
+
+def reach() -> str:
+    """Where the links work: "public", "home" (no public address) or "insecure" (http)."""
+    if settings.RAIZES_PUBLIC_HTTPS:
+        return "public"
+    return "insecure" if settings.RAIZES_PUBLIC_URL else "home"
+
+
+def qr_svg(url: str) -> SafeString:
+    """The QR code of the address, as inline SVG: black on white, in any theme."""
+    # make_qr: never a "micro" code, which phone cameras do not read.
+    # No size of its own (the style sheet gives it); 4 white modules around.
+    return mark_safe(
+        segno.make_qr(url).svg_inline(border=4, dark="#000", light="#fff", omitsize=True)
+    )
+
+
+def message(member: Member, url: str, language: str) -> str:
+    """What the owner sends with the link, in the language of the relative."""
+    with translation.override(language):
+        return _(
+            "Hi, %(name)s! This is your invitation to our family site. "
+            "Open this link on your phone and tap the button:\n"
+            "%(url)s\n"
+            "It works only once, for %(days)d days. It is only for you: please do not forward it."
+        ) % {"name": member.person.given_name, "url": url, "days": LIFE.days}

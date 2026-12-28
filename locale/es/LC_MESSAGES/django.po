@@ -1417,9 +1417,6 @@ msgstr "Entrar"
 msgid "Invite to the site"
 msgstr "Invitar al sitio"
 
-msgid "Copy this link and send it only to this person:"
-msgstr "Copia este enlace y envíalo solo a esta persona:"
-
 msgid "Copy it now: for safety, this page does not show it again."
 msgstr "Cópialo ahora: por seguridad, esta página no lo muestra otra vez."
 
@@ -1449,3 +1446,42 @@ msgstr "Inicio"
 
 msgid "The files were restored, but the invitations could not be cancelled (%(error)s). Check the accounts before opening the site."
 msgstr "Los archivos se restauraron, pero las invitaciones no se pudieron anular (%(error)s). Revisa las cuentas antes de abrir el sitio."
+
+msgid "Hi, %(name)s! This is your invitation to our family site. Open this link on your phone and tap the button:\n%(url)s\nIt works only once, for %(days)d days. It is only for you: please do not forward it."
+msgstr "¡Hola, %(name)s! Esta es tu invitación al sitio de nuestra familia. Abre este enlace en tu móvil y toca el botón:\n%(url)s\nFunciona una sola vez, durante %(days)d días. Es solo para ti: por favor, no lo reenvíes."
+
+msgid "Before you send it:"
+msgstr "Antes de enviarlo:"
+
+msgid "This link only opens on this computer. To send it to a relative at home, start the site with “python manage.py servir --rede”, open the panel at the address it shows and invite again."
+msgstr "Este enlace solo se abre en este ordenador. Para enviarlo a un familiar que está en casa, arranca el sitio con “python manage.py servir --rede”, abre el panel en la dirección que aparezca e invita de nuevo."
+
+msgid "This link only opens on your home Wi-Fi, while this computer is on."
+msgstr "Este enlace solo se abre con la wifi de casa, mientras este ordenador esté encendido."
+
+msgid "The connection to this site is not protected. Do not send this link outside your home."
+msgstr "La conexión con este sitio no está protegida. No envíes este enlace fuera de casa."
+
+msgid "Is your relative with you? Ask them to point their phone camera at this code."
+msgstr "¿Tu familiar está contigo? Pídele que apunte la cámara del móvil a este código."
+
+msgid "QR code of the invitation link"
+msgstr "Código QR del enlace de la invitación"
+
+msgid "Or send them a message. Choose the language they read:"
+msgstr "O envíale un mensaje. Elige el idioma que la persona lee:"
+
+msgid "Message copied. Now paste it in your conversation."
+msgstr "Mensaje copiado. Ahora pégalo en tu conversación."
+
+msgid "This browser cannot copy by itself. The message is now selected: press Ctrl+C, or touch and hold it and choose “Copy”."
+msgstr "Este navegador no puede copiar solo. El mensaje está seleccionado: pulsa Ctrl+C, o mantenlo pulsado y elige “Copiar”."
+
+msgid "Copy message"
+msgstr "Copiar mensaje"
+
+msgid "Open WhatsApp"
+msgstr "Abrir WhatsApp"
+
+msgid "Only the link, to send only to this person:"
+msgstr "Solo el enlace, para enviar únicamente a esta persona:"

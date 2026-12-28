@@ -4,14 +4,17 @@ import hashlib
 import re
 import sqlite3
 import zipfile
+from html import unescape
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
+import segno
 from django.contrib.auth import SESSION_KEY as AUTH_SESSION_KEY
 from django.core.management import CommandError
 from django.db import OperationalError, connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.dateparse import parse_datetime
 
 from access import invitations, ratelimit
@@ -32,6 +35,22 @@ REFUSED = "Este convite não funciona mais"
 
 def path(token):
     return f"/convite/{token}/"
+
+
+def dark_modules(svg):
+    """The (column, row) of every black module, read back from the drawn path."""
+    drawn = re.search(r'stroke="#000" d="([^"]+)"', svg)[1]
+    dark, x, y = set(), 0.0, 0.0
+    for command, numbers in re.findall(r"([Mmh])([^Mmh]+)", drawn):
+        values = [float(value) for value in re.findall(r"-?[\d.]+", numbers)]
+        if command == "M":
+            x, y = values
+        elif command == "m":
+            x, y = x + values[0], y + values[1]
+        else:
+            dark.update((column, int(y)) for column in range(int(x), int(x + values[0])))
+            x += values[0]
+    return dark
 
 
 class TokenTests(TestCase):
@@ -117,10 +136,58 @@ class TokenTests(TestCase):
                 self.assertIsNone(invitation.used_at)
 
     def test_the_link_uses_the_public_address(self):
+        home = "http://192.168.0.7:8000"
         with override_settings(RAIZES_PUBLIC_URL="https://familia.example.org"):
-            self.assertEqual(invitations.link("abc"), "https://familia.example.org/convite/abc/")
+            self.assertEqual(
+                invitations.link("abc", home), "https://familia.example.org/convite/abc/"
+            )
         with override_settings(RAIZES_PUBLIC_URL=""):
+            self.assertEqual(invitations.link("abc", home), f"{home}/convite/abc/")
             self.assertEqual(invitations.link("abc"), "http://localhost:8000/convite/abc/")
+
+
+class HandOverTests(TestCase):
+    """The QR code and the ready message of an invitation."""
+
+    URL = "http://192.168.0.9:8000/convite/abcdef/"
+
+    def test_the_qr_holds_the_link(self):
+        svg = invitations.qr_svg(self.URL)
+
+        expected = {
+            (x, y)
+            for y, row in enumerate(segno.make(self.URL).matrix_iter(border=4))
+            for x, module in enumerate(row)
+            if module
+        }
+        self.assertEqual(dark_modules(svg), expected)
+        # White behind the code and in the margin of 4 modules, in any theme.
+        side = segno.make(self.URL).symbol_size(border=4)[0]
+        self.assertIn(f'viewBox="0 0 {side} {side}"', svg)
+        self.assertIn(f'fill="#fff" d="M0 0h{side}v{side}h-{side}z"', svg)
+
+    def test_the_qr_loads_nothing_from_outside(self):
+        svg = invitations.qr_svg(self.URL)
+
+        self.assertTrue(svg.startswith("<svg "))
+        # The last one: the strict CSP of the site allows neither.
+        for forbidden in ("href", "url(", "http", "<image", "<script", "style"):
+            self.assertNotIn(forbidden, svg)
+
+    def test_the_message_in_both_languages(self):
+        member = make_member()
+
+        portuguese = invitations.message(member, self.URL, "pt-br")
+        spanish = invitations.message(member, self.URL, "es")
+
+        for text, words in ((portuguese, "7 dias"), (spanish, "7 días")):
+            self.assertIn("Lia", text)
+            self.assertNotIn("Figueira", text)
+            self.assertIn(f"\n{self.URL}\n", text)  # alone on its line, to be tappable
+            self.assertIn(words, text)
+        self.assertNotEqual(portuguese, spanish)
+        with mock.patch("access.invitations.LIFE", datetime.timedelta(days=3)):
+            self.assertIn("3 dias", invitations.message(member, self.URL, "pt-br"))
 
 
 @override_settings(RAIZES_VIEW_GATE=True)
@@ -426,7 +493,7 @@ class InvitePanelTests(TestCase):
         self.assertEqual(response.status_code, 200)
         member = Member.objects.get()
         self.assertEqual(member.person, self.person)
-        token = re.search(r'value="http://localhost:8000/convite/([\w-]+)/"', response.content.decode())[1]
+        token = re.search(r'value="http://testserver/convite/([\w-]+)/"', response.content.decode())[1]
         self.assertContains(response, "readonly")
         self.assertEqual(invitations.find(token).member, member)
         self.assertEqual(invitations.find(token).created_by, owner)
@@ -442,6 +509,68 @@ class InvitePanelTests(TestCase):
         self.client.post(self.url)
         self.assertEqual(Member.objects.count(), 1)
         self.assertIsNone(invitations.find(token))
+
+    def invite(self, **headers):
+        self.client.force_login(make_staff(superuser=True))
+        response = self.client.post(self.url, **headers)
+        return response.content.decode()
+
+    @override_settings(ALLOWED_HOSTS=["192.168.0.7"])
+    def test_the_page_shows_the_qr_and_both_messages(self):
+        self.addCleanup(translation.deactivate)  # the Spanish request leaves it active
+        html = self.invite(HTTP_HOST="192.168.0.7:8000", HTTP_ACCEPT_LANGUAGE="es")
+
+        link = re.search(r'value="(http://192\.168\.0\.7:8000/convite/[\w-]+/)"', html)[1]
+        self.assertIn('role="img" aria-label=', html)
+        self.assertIn(invitations.qr_svg(link), html)
+        # The panel's own language first.
+        boxes = re.findall(r'<textarea[^>]* lang="([\w-]+)"[^>]*>([^<]*)</textarea>', html)
+        self.assertEqual([language for language, _text in boxes], ["es", "pt-br"])
+        member = Member.objects.get()
+        for language, text in boxes:
+            self.assertEqual(unescape(text), invitations.message(member, link, language))
+        # WhatsApp gets the text and nothing else: no number, no page it came from.
+        anchors = re.findall(r'<a [^>]*href="(https://wa\.me/[^"]*)"([^>]*)>', html)
+        self.assertEqual(len(anchors), 2)
+        for (address, attributes), (language, _text) in zip(anchors, boxes):
+            parts = urlsplit(unescape(address))
+            self.assertEqual(parts.path, "/")
+            self.assertEqual(
+                parse_qs(parts.query),
+                {"text": [invitations.message(member, link, language)]},
+            )
+            self.assertIn('rel="noopener noreferrer"', attributes)
+            self.assertIn('target="_blank"', attributes)  # this page cannot be shown again
+        # Hidden until the script says it can do something.
+        self.assertEqual(len(re.findall(r"<button[^>]* data-copy=[^>]* hidden>", html)), 2)
+
+    def test_warning_when_the_link_only_works_at_home(self):
+        cases = (
+            # public address, https, host of the panel, reach, warning
+            ("https://familia.example.org", True, "localhost:8000", "public", None),
+            ("", False, "192.168.0.7:8000", "home", "só abre no Wi-Fi de casa"),
+            ("", False, "localhost:8000", "home", "só abre neste computador"),
+            ("", False, "127.0.0.1:8000", "home", "servir --rede"),
+            ("http://familia.example.org", False, "localhost:8000", "insecure", "não é protegida"),
+        )
+        self.client.force_login(make_staff(superuser=True))
+        for public, https, host, reach, warning in cases:
+            with (
+                self.subTest(public=public, host=host),
+                override_settings(
+                    RAIZES_PUBLIC_URL=public,
+                    RAIZES_PUBLIC_HTTPS=https,
+                    ALLOWED_HOSTS=["localhost", "127.0.0.1", "192.168.0.7"],
+                ),
+            ):
+                self.assertEqual(invitations.reach(), reach)
+                html = self.client.post(self.url, HTTP_HOST=host).content.decode()
+                if warning is None:
+                    self.assertNotIn("raizes-warning", html)
+                else:
+                    box = re.search(r'<p class="raizes-warning">(.*?)</p>', html, re.S)[1]
+                    self.assertIn(warning, box)
+                    self.assertLess(html.index("raizes-warning"), html.index("<svg viewBox"))
 
     def test_a_get_invites_nobody(self):
         self.client.force_login(make_staff(superuser=True))

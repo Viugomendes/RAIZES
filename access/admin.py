@@ -1,4 +1,7 @@
 """Panel pages: site settings (one row), connected devices, accounts and invitations."""
+from urllib.parse import quote, urlsplit
+
+from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -9,6 +12,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.text import capfirst, format_lazy
+from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 
 from family.models import Person
@@ -193,12 +197,32 @@ class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
                 messages.ERROR,
             )
             return HttpResponseRedirect(reverse("admin:family_person_change", args=[person.pk]))
+        # With no public address, the one this panel is open at: at home, the one
+        # `servir --rede` shows.
+        url = invitations.link(token, f"{request.scheme}://{request.get_host()}")
+        messages_to_send = []
+        # The panel's language first; the owner picks the one the relative reads.
+        for code, name in sorted(settings.LANGUAGES, key=lambda item: item[0] != get_language()):
+            text = invitations.message(member, url, code)
+            messages_to_send.append(
+                {
+                    "code": code,
+                    "name": name,
+                    "text": text,
+                    # No phone number: WhatsApp asks whom to send it to.
+                    "whatsapp": f"https://wa.me/?text={quote(text, safe='')}",
+                }
+            )
         context = {
             **self.admin_site.each_context(request),
             "title": _("Invitation for %(name)s") % {"name": person.full_name},
             "person": person,
             "invitation": invitation,
-            "link": invitations.link(token),
+            "link": url,
+            "qr": invitations.qr_svg(url),
+            "messages_to_send": messages_to_send,
+            "reach": invitations.reach(),
+            "this_computer_only": urlsplit(url).hostname in ("localhost", "127.0.0.1", "::1"),
         }
         return render(request, "admin/access/member/invitation.html", context)
 

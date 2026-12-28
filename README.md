@@ -177,7 +177,9 @@ A few details:
 - `servir` needs `RAIZES_DEBUG=false` (which `instalar` writes) and the view
   password turned on. It refuses to start otherwise.
 - `restaurar`: the copy wins. Whatever was there before is first saved in
-  `backups/`.
+  `backups/`. Invitations that were not used yet are cancelled (invite again).
+  Connected phones and computers stay connected; to disconnect all of them,
+  add `--desconectar` at the end of the command.
 - `load_demo` erases and recreates the invented family's data. It prints its
   view password: the one in `RAIZES_DEMO_PASSWORD` in `.env`, or a new one
   every time. It refuses to run with the real family.
@@ -266,6 +268,41 @@ Under **connected devices** (*Aparelhos conectados* / *Dispositivos
 conectados*) you can disconnect a device. That only applies to the site
 served by Django; see
 [Publishing with a password](#publishing-with-a-password-cloudflare-pages).
+
+### Inviting a relative
+
+Only the owner can do this. Each relative gets their own invitation, so the
+site knows who is using each phone.
+
+1. In the panel, open the page of the person and press **Invite to the site**
+   (*Convidar para o site* / *Invitar al sitio*). This creates their account.
+2. Hand it over in one of two ways:
+   - **With you:** they point their phone camera at the QR code on the screen.
+   - **From far away:** press **Copy message** or **Open WhatsApp** under the
+     language they read, and send it to them only.
+3. They open the link and press one button. That phone stays connected for a
+   year.
+
+An invitation works only once and for 7 days, and the page shows it only
+once. If it was lost or expired, press **Invite to the site** again: the
+earlier one stops working.
+
+The page warns you when the link will not reach your relative:
+
+- **Only this computer:** you opened the panel at `localhost`. Start the site
+  with `python manage.py servir --rede`, open the panel at the address it
+  shows and invite again.
+- **Only the home Wi-Fi:** there is no public address. The relative must be on
+  your Wi-Fi, with this computer on.
+- **Connection not protected:** the public address starts with `http://`. Do
+  not send the link outside your home.
+
+To invite relatives who are away from home, the site needs an `https://`
+address (see [Where to host it](#where-to-host-it)). The static export
+(`export_site`) has no accounts or invitations.
+
+Under **accounts** (*contas* / *cuentas*) the owner can suspend an account or
+reactivate it.
 
 Safety, in short:
 
@@ -489,7 +526,9 @@ family's data would be open to anyone. Use one of the options above.
    data folder and its `.env` (which family, the secret key, the e-mail)
    replace whatever is there. If something was already there (for example,
    an `instalar` run by mistake), it is first saved in
-   `backups/antes-de-restaurar-....zip`.
+   `backups/antes-de-restaurar-....zip`. Unused invitations are cancelled.
+   Add `--desconectar` to also disconnect every device, and check the accounts
+   in the panel: somebody suspended after the copy was made is active again.
 5. Adjust in `.env` what changes with the place (`RAIZES_PUBLIC_URL`,
    `RAIZES_PROXY_HEADER`) and run `servir`.
 

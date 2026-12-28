@@ -80,6 +80,57 @@
 .raizes-invite:hover {
   background: var(--button-hover-bg, #205067);
 }
+a.raizes-invite:link,
+a.raizes-invite:visited,
+button.raizes-invite {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  color: var(--button-fg, #fff);
+}
+a.raizes-invite:hover {
+  color: var(--button-fg, #fff);
+}
+button.raizes-invite[hidden] {
+  display: none;
+}
+.raizes-invitation,
+.raizes-invitation p,
+.raizes-invitation label {
+  font-size: 0.9375rem;
+}
+.raizes-warning {
+  max-width: 46rem;
+  padding: 0.8rem 1rem;
+  border-left: 6px solid #b26a00;
+  background: var(--message-warning-bg, #ffc);
+  color: var(--body-fg, #333);
+}
+/* The code brings its own white margin, also in the dark theme. */
+.raizes-qr {
+  width: 18rem;
+  max-width: 100%;
+  margin-bottom: 1rem;
+}
+.raizes-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.raizes-message {
+  max-width: 48rem;
+  margin-bottom: 1.5rem;
+}
+.raizes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.raizes-invitation textarea {
+  box-sizing: border-box;
+  width: 100%;
+  font-size: 1rem;
+}
 .raizes-invitation input {
   box-sizing: border-box;
   width: 100%;
@@ -112,6 +163,10 @@
   .breadcrumbs a {
     display: inline-block;
     padding: 0.75rem 0;
+  }
+  /* The whole message of an invitation in sight, without scrolling inside it. */
+  .raizes-invitation textarea {
+    min-height: 17rem;
   }
 
   /* Home of the panel: the model names and the add / change / view links. */
