@@ -830,8 +830,8 @@ msgstr "Arquivo ausente: %(file)s"
 msgid "Some files used by the pages could not be written."
 msgstr "Alguns arquivos usados pelas páginas não puderam ser gravados."
 
-msgid "Invented family loaded: %(people)d people, %(unions)d unions, %(places)d places, %(photos)d photos, %(clips)d recordings, %(recipes)d recipes."
-msgstr "Família inventada carregada: %(people)d pessoas, %(unions)d uniões, %(places)d lugares, %(photos)d fotos, %(clips)d gravações, %(recipes)d receitas."
+msgid "Invented family loaded: %(summary)s."
+msgstr "Família inventada carregada: %(summary)s."
 
 msgid "%(count)s person"
 msgid_plural "%(count)s people"
@@ -1347,8 +1347,10 @@ msgstr "Todas as fotos e gravações estão em uso."
 msgid "Files in %(folder)s that nothing on the site uses:"
 msgstr "Arquivos em %(folder)s que o site não usa mais:"
 
-msgid "Total: %(count)d files, %(size)s."
-msgstr "Total: %(count)d arquivos, %(size)s."
+msgid "Total: %(count)d file, %(size)s."
+msgid_plural "Total: %(count)d files, %(size)s."
+msgstr[0] "Total: %(count)d arquivo, %(size)s."
+msgstr[1] "Total: %(count)d arquivos, %(size)s."
 
 msgid "Nothing was erased. To erase them: python manage.py limpar --apagar"
 msgstr "Nada foi apagado. Para apagar: python manage.py limpar --apagar"
@@ -1406,3 +1408,45 @@ msgstr "Não foi possível colocar o site novo no lugar (%(error)s). O anterior 
 
 msgid "The export did not finish (%(error)s). Solve that and export again."
 msgstr "A exportação não terminou (%(error)s). Resolva isso e exporte de novo."
+
+msgid "%(count)s union"
+msgid_plural "%(count)s unions"
+msgstr[0] "%(count)s união"
+msgstr[1] "%(count)s uniões"
+
+msgid "%(count)s place"
+msgid_plural "%(count)s places"
+msgstr[0] "%(count)s lugar"
+msgstr[1] "%(count)s lugares"
+
+msgid "%(count)s photo"
+msgid_plural "%(count)s photos"
+msgstr[0] "%(count)s foto"
+msgstr[1] "%(count)s fotos"
+
+msgid "%(count)s recording"
+msgid_plural "%(count)s recordings"
+msgstr[0] "%(count)s gravação"
+msgstr[1] "%(count)s gravações"
+
+msgid "%(count)s recipe"
+msgid_plural "%(count)s recipes"
+msgstr[0] "%(count)s receita"
+msgstr[1] "%(count)s receitas"
+
+msgid "%(count)s file compiled."
+msgid_plural "%(count)s files compiled."
+msgstr[0] "%(count)s arquivo compilado."
+msgstr[1] "%(count)s arquivos compilados."
+
+msgid "Loads the invented family (it erases the invented family that is there)."
+msgstr "Carrega a família inventada (apaga a família inventada que estiver lá)."
+
+msgid "Exports the site, as ready-made pages, into dist/ (or the folder given in --output)."
+msgstr "Exporta o site, como páginas prontas, para dist/ (ou para a pasta indicada em --output)."
+
+msgid "Folder to write the site into (default dist/)."
+msgstr "Pasta onde gravar o site (padrão dist/)."
+
+msgid "Compiles the translations in locale/ (from .po to .mo)."
+msgstr "Compila as traduções de locale/ (de .po para .mo)."

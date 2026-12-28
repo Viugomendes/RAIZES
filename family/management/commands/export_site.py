@@ -11,13 +11,16 @@ from family.export import ExportError, export_site
 
 
 class Command(BaseCommand):
-    help = "Exports the site as static files into dist/ (or the folder given in --output)."
+    # Translated when argparse reads it (a lazy text crashes `--help`).
+    @property
+    def help(self):
+        return _("Exports the site, as ready-made pages, into dist/ (or the folder given in --output).")
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--output",
             default=None,
-            help="Folder to write the site into. Default: dist/",
+            help=_("Folder to write the site into (default dist/)."),
         )
 
     def handle(self, *args, **options):

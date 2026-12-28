@@ -11,6 +11,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.template.defaultfilters import filesizeformat
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from family.images import media_fields
 
@@ -83,7 +84,7 @@ class Command(BaseCommand):
         for path, size in zip(files, sizes):
             self.stdout.write(f"  {path.relative_to(root).as_posix()} ({filesizeformat(size)})")
         self.stdout.write(
-            _("Total: %(count)d files, %(size)s.")
+            ngettext("Total: %(count)d file, %(size)s.", "Total: %(count)d files, %(size)s.", len(files))
             % {"count": len(files), "size": filesizeformat(sum(sizes))}
         )
         if not options["apagar"]:

@@ -1134,7 +1134,7 @@ class ServeTests(SimpleTestCase):
 @override_settings(RAIZES_DATASET="demo")
 class DemoPasswordTests(TestCase):
     def load_demo(self, **environ):
-        counts = dict(people=1, unions=0, places=0, photos=0, clips=0, recipes=0)
+        counts = dict(people=2, unions=1, places=1, photos=1, clips=1, recipes=1)
         with mock.patch.dict(os.environ, environ), mock.patch(
             "family.management.commands.load_demo.load_demo_family", return_value=counts
         ):
@@ -1145,6 +1145,11 @@ class DemoPasswordTests(TestCase):
 
         self.assertTrue(SiteSettings.get().check_view_password("senha-da-demonstracao"))
         self.assertIn("senha-da-demonstracao", output)
+
+    def test_the_summary_counts_one_and_many(self):
+        self.assertIn(
+            "2 pessoas, 1 união, 1 lugar, 1 foto, 1 gravação, 1 receita.", self.load_demo()
+        )
 
     def test_without_a_chosen_password_a_new_one_is_made_and_shown(self):
         first = self.load_demo(RAIZES_DEMO_PASSWORD="")
@@ -1193,6 +1198,11 @@ class CleanUpTests(TempProject, TestCase):
         self.assertIn("2,0", text.replace(".", ","))  # the size of each one
         self.assertIn("4,0", text.replace(".", ","))  # and of all together
         self.assertEqual(self.files(), {*self.used, *self.unused})
+
+    def test_the_total_counts_one_and_many(self):
+        self.assertIn("Total: 2 arquivos, ", run("limpar"))
+        (self.media / self.unused[0]).unlink()
+        self.assertIn("Total: 1 arquivo, ", run("limpar"))
 
     def test_the_files_are_erased_after_typing_the_word(self):
         with self.answer(" Apagar "):
@@ -1327,9 +1337,9 @@ class HelpTests(SimpleTestCase):
         "restaurar": "Restaura uma cópia",
         "backup": "Salva a pasta de dados",
         "limpar": "--apagar",
-        "export_site": "--output",
-        "load_demo": "load_demo",
-        "compile_translations": "compile_translations",
+        "export_site": "Exporta o site",
+        "load_demo": "Carrega a família inventada",
+        "compile_translations": "Compila as traduções",
     }
 
     def test_every_command_prints_its_help(self):

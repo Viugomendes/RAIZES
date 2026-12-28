@@ -7,12 +7,17 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from family.pofiles import compile_po_file
 
 
 class Command(BaseCommand):
-    help = "Compiles the translation files in locale/ (.po) into .mo files."
+    # Translated when argparse reads it (a lazy text crashes `--help`).
+    @property
+    def help(self):
+        return _("Compiles the translations in locale/ (from .po to .mo).")
 
     def handle(self, *args, **options):
         count = 0
@@ -21,4 +26,5 @@ class Command(BaseCommand):
                 mo_path = compile_po_file(po_path)
                 self.stdout.write(f"{po_path} -> {mo_path.name}")
                 count += 1
-        self.stdout.write(self.style.SUCCESS(f"{count} translation file(s) compiled."))
+        done = ngettext("%(count)s file compiled.", "%(count)s files compiled.", count)
+        self.stdout.write(self.style.SUCCESS(done % {"count": count}))
