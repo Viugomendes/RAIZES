@@ -205,7 +205,7 @@
 
       {% if personal_places %}
         <h3>{% translate "Places" %}</h3>
-        {% if map_places %}<div id="personal-map" class="map map-small" aria-label="{% translate 'Places' %}" data-hint-wheel="{% translate 'Hold Ctrl and turn the mouse wheel to zoom.' %}" data-hint-touch="{% translate 'Use two fingers to move and zoom, or open the full screen.' %}" data-full="{% translate 'Full screen' %}" data-exit-full="{% translate 'Exit full screen' %}"></div>{{ map_places|json_script:"personal-places" }}{% endif %}
+        {% if map_places %}<div id="personal-map" class="map map-small" aria-label="{% translate 'Places' %}" data-hint-wheel="{% translate 'Hold Ctrl and turn the mouse wheel to zoom.' %}" data-hint-touch="{% translate 'Use two fingers to move and zoom, or open the full screen.' %}" data-full="{% translate 'Full screen' %}" data-exit-full="{% translate 'Exit full screen' %}" data-zoom-in="{% translate 'Zoom in' %}" data-zoom-out="{% translate 'Zoom out' %}"></div>{{ map_places|json_script:"personal-places" }}{% endif %}
         <ul class="places">{% for place in personal_places %}<li>{{ place.name }} <span class="muted">{{ place.roles|join:", " }}</span></li>{% endfor %}</ul>
       {% endif %}
     </section>

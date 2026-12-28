@@ -2065,6 +2065,32 @@ body.map-is-full {
   padding-left: 1rem;
 }
 
+/* The notice "no places", when there is nothing to say. */
+#map-count:empty {
+  margin: 0;
+  padding: 0;
+}
+
+.map-place + .map-place {
+  border-top: 1px solid var(--line);
+}
+
+.map-place summary {
+  padding: 0.55rem 0;
+  cursor: pointer;
+}
+
+.map-place .map-people {
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.map-place .map-people a {
+  display: inline-block;
+  padding: 0.55rem 0;
+}
+
 .place-link,
 .recipe-link {
   font-style: italic;

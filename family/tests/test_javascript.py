@@ -54,6 +54,10 @@ class NodeTestFiles(SimpleTestCase):
         # What the tree shows when it opens, moves or changes size.
         self.assert_node_tests_pass("tree.test.mjs")
 
+    def test_map_page_tests_pass(self):
+        # The places of the map, also as a list, and the names of its buttons.
+        self.assert_node_tests_pass("map.test.mjs")
+
     def assert_node_tests_pass(self, name):
         tests = Path(__file__).parent / "js" / name
         completed = subprocess.run(

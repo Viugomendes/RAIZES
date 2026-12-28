@@ -43,7 +43,9 @@
   // come from data-* attributes of the element, already translated.
   function baseMap(L, element, options) {
     var texts = element.dataset;
-    var map = L.map(element, Object.assign({ scrollWheelZoom: false, worldCopyJump: true }, options || {}));
+    var map = L.map(element, Object.assign({ scrollWheelZoom: false, worldCopyJump: true, zoomControl: false }, options || {}));
+    // Leaflet's own buttons are named in English.
+    L.control.zoom({ zoomInTitle: texts.zoomIn, zoomOutTitle: texts.zoomOut }).addTo(map);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 18,
       // OpenStreetMap asks to know which site shows its map (only the site, not the page).

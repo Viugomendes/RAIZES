@@ -393,6 +393,19 @@ class OtherPagesTests(PersonPageTestCase):
                 self.assertContains(response, f'id="{strings}"')
                 self.assertContains(response, 'src="/data/family.js"')
 
+    def test_map_notice_is_outside_the_filters_that_can_be_hidden(self):
+        html = self.client.get("/pt-br/tree/map/").content.decode()
+        form = re.search(r'<form class="filters map-filters".*?</form>', html, re.DOTALL).group(0)
+
+        self.assertNotIn("map-count", form)
+        self.assertIn('id="map-count"', html)
+
+    def test_zoom_buttons_of_both_maps_are_translated(self):
+        for path in ("/pt-br/tree/map/", "/pt-br/people/anselmo-figueira-1940/"):
+            with self.subTest(page=path):
+                map_tag = re.search(r'<div id="(?:family|personal)-map"[^>]*>', self.client.get(path).content.decode()).group(0)
+                self.assertRegex(map_tag, r'data-zoom-in="Aproximar" data-zoom-out="Afastar"')
+
     def test_navigation_follows_the_plan(self):
         html = self.client.get("/pt-br/").content.decode()
         nav = re.search(r'<nav class="site-nav".*?</nav>', html, re.DOTALL).group(0)
