@@ -337,6 +337,22 @@ test("no timer is left behind when KV answers", async (t) => {
   assert.deepEqual(cleared.mock.calls.map((call) => call.arguments[0]), timers);
 });
 
+test("a failed KV read never lowers the count the instances share", async () => {
+  const kv = fakeKV();
+  const env = { RAIZES_KV: kv };
+  for (let i = 0; i < 10; i++) {
+    await login("errada", { env });
+  }
+  resetMemory();
+  const failedRead = async () => {
+    throw new Error("KV is down");
+  };
+  await login("errada", { env: { RAIZES_KV: { ...kv, get: failedRead } } });
+  resetMemory();
+
+  assert.equal((await login(PASSWORD, { env })).response.status, 429);
+});
+
 test("without SITE_PASSWORD nothing is shown", async () => {
   const request = new Request("https://familia.example/pt-br/");
   let reached = false;

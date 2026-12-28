@@ -24,6 +24,7 @@ const LOGOUT_PATH = "/__logout";
 const MAX_FAILURES = 10;
 const FAILURE_WINDOW = 15 * 60; // seconds
 const KV_PATIENCE = 2000; // milliseconds
+const KV_FAILED = Symbol("KV failed");
 const MAX_REMEMBERED = 10000; // connections in memory, so it never fills up
 const PUBLIC_PATHS = new Set(["/robots.txt"]);
 export const CONTENT_SECURITY_POLICY = [
@@ -242,34 +243,39 @@ function countAttempt(key, now) {
 async function askKV(operation) {
   let timer;
   const tooLate = new Promise((resolve) => {
-    timer = setTimeout(resolve, KV_PATIENCE, null);
+    timer = setTimeout(resolve, KV_PATIENCE, KV_FAILED);
   });
   try {
     return await Promise.race([operation(), tooLate]);
   } catch (error) {
-    return null;
+    return KV_FAILED;
   } finally {
     clearTimeout(timer);
   }
 }
 
-// The wrong attempts that all the instances wrote down in KV.
+// The wrong attempts that all the instances wrote down in KV; null when it
+// cannot be read.
 async function sharedFailures(env, key, now) {
   const stored = env.RAIZES_KV && (await askKV(() => env.RAIZES_KV.get(`failures:${key}`, { type: "json" })));
+  if (stored === KV_FAILED) {
+    return null;
+  }
   return stored && now - stored.first < FAILURE_WINDOW ? stored : { count: 0, first: now };
 }
 
 async function saveFailure(env, key, record, shared) {
-  if (env.RAIZES_KV) {
+  // Without knowing the shared number, writing could lower it and lift a block.
+  if (env.RAIZES_KV && shared) {
     // KV may answer with an old number: this instance may know a higher one.
     const value = { count: Math.max(shared.count + 1, record.count), first: Math.min(shared.first, record.first) };
     await askKV(() => env.RAIZES_KV.put(`failures:${key}`, JSON.stringify(value), { expirationTtl: FAILURE_WINDOW + 60 }));
   }
 }
 
-async function forgetFailures(env, key) {
+async function forgetFailures(env, key, shared) {
   memoryFailures.delete(key);
-  if (env.RAIZES_KV) {
+  if (env.RAIZES_KV && shared) {
     await askKV(() => env.RAIZES_KV.delete(`failures:${key}`));
   }
 }
@@ -318,11 +324,11 @@ export async function onRequest(context) {
     const record = countAttempt(who, now);
     const blockedHere = record.count > MAX_FAILURES;
     const shared = blockedHere ? null : await sharedFailures(env, who, now);
-    if (blockedHere || shared.count >= MAX_FAILURES) {
+    if (blockedHere || (shared && shared.count >= MAX_FAILURES)) {
       return page(texts, { status: 429, message: texts.tooMany, next: target, siteTitle });
     }
     if (await sameText(form.get("password") || "", password)) {
-      await forgetFailures(env, who);
+      await forgetFailures(env, who, shared);
       const headers = protectHeaders(new Headers({ Location: target }));
       headers.append("Set-Cookie", `${COOKIE}=${await makeSession(password, now)}; Max-Age=${MAX_AGE}; Path=/; HttpOnly; Secure; SameSite=Lax`);
       return new Response(null, { status: 303, headers });
