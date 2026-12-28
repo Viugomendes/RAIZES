@@ -15,7 +15,7 @@ from django.utils.translation import gettext_lazy as _
 from access.admin_site import site
 
 from .datecheck import person_date_warnings, union_date_warnings
-from .images import VariantError, make_clean_copy
+from .images import VariantError, make_clean_copy, media_fields
 from .markup import LinkTargets
 from .models import TEXT_SECTIONS, ChildLink, Clip, Person, Photo, Place, Recipe, Union
 from .textcheck import person_problems, texts_mentioning, union_problems
@@ -57,6 +57,43 @@ def mentions_of(people) -> list[Mention]:
     ]
 
 
+class LeftoverFilesMixin:
+    """Tells the owner that the file of a deleted or replaced photo is still there."""
+
+    def file_fields(self):
+        return [name for model, name in media_fields() if model is self.model]
+
+    def has_file(self, obj):
+        return any(getattr(obj, name) for name in self.file_fields())
+
+    def tell_about_files(self, request):
+        messages.info(
+            request,
+            _(
+                "The old file is no longer on the site, but it is still in the media folder "
+                "and goes into the backups. To see and erase the files that nothing uses: "
+                "python manage.py limpar"
+            ),
+        )
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if any(form.initial.get(name) for name in form.changed_data if name in self.file_fields()):
+            self.tell_about_files(request)
+
+    def delete_model(self, request, obj):
+        had_file = self.has_file(obj)
+        super().delete_model(request, obj)
+        if had_file:
+            self.tell_about_files(request)
+
+    def delete_queryset(self, request, queryset):
+        had_file = any(self.has_file(obj) for obj in queryset)
+        super().delete_queryset(request, queryset)
+        if had_file:
+            self.tell_about_files(request)
+
+
 @admin.register(Place, site=site)
 class PlaceAdmin(admin.ModelAdmin):
     list_display = ("name", "slug", "latitude", "longitude")
@@ -65,7 +102,7 @@ class PlaceAdmin(admin.ModelAdmin):
 
 
 @admin.register(Person, site=site)
-class PersonAdmin(admin.ModelAdmin):
+class PersonAdmin(LeftoverFilesMixin, admin.ModelAdmin):
     list_display = ("full_name", "identifier", "years_display", "deceased", "confirmed")
     list_filter = ("confirmed", "deceased", "sex")
     actions = ("delete_selected",)
@@ -170,7 +207,7 @@ class UnionAdmin(admin.ModelAdmin):
 
 
 @admin.register(Photo, site=site)
-class PhotoAdmin(admin.ModelAdmin):
+class PhotoAdmin(LeftoverFilesMixin, admin.ModelAdmin):
     list_display = ("__str__", "date", "place", "has_unidentified_people")
     list_filter = ("has_unidentified_people",)
     search_fields = ("caption", "people__given_name", "people__surname")
@@ -179,7 +216,7 @@ class PhotoAdmin(admin.ModelAdmin):
 
 
 @admin.register(Clip, site=site)
-class ClipAdmin(admin.ModelAdmin):
+class ClipAdmin(LeftoverFilesMixin, admin.ModelAdmin):
     list_display = ("__str__", "date")
     search_fields = ("caption", "people__given_name", "people__surname")
     autocomplete_fields = ("people",)
@@ -209,7 +246,7 @@ class ClipAdmin(admin.ModelAdmin):
 
 
 @admin.register(Recipe, site=site)
-class RecipeAdmin(admin.ModelAdmin):
+class RecipeAdmin(LeftoverFilesMixin, admin.ModelAdmin):
     list_display = ("title", "author")
     search_fields = ("title",)
     prepopulated_fields = {"slug": ("title",)}

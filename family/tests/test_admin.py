@@ -1,4 +1,5 @@
 """The admin panel: where the owner fills in the family, on their own computer."""
+import io
 from pathlib import Path
 from unittest import mock
 
@@ -9,6 +10,7 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from PIL import Image
 
 from family.models import ChildLink, Clip, Person, Photo, Place, Recipe, Union
 
@@ -405,6 +407,47 @@ class AdminSiteTests(AdminTestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertIn("/painel/login/", response["Location"])
+
+
+class LeftoverFilesTests(IsolatedFilesMixin, AdminTestCase):
+    """Deleting or replacing a photo leaves its file: the owner is told."""
+
+    def setUp(self):
+        super().setUp()
+        image = io.BytesIO()
+        Image.new("RGB", (4, 4)).save(image, "PNG")
+        self.image = image.getvalue()
+        self.photo = Photo.objects.create(image=SimpleUploadedFile("festa.png", self.image), caption="Festa")
+
+    def notices(self, address, data):
+        response = self.client.post(address, data, follow=True)
+        self.assertEqual(response.status_code, 200)
+        return [str(message) for message in response.context["messages"] if "limpar" in str(message)]
+
+    def test_after_deleting_a_photo(self):
+        address = reverse("admin:family_photo_delete", args=[self.photo.pk])
+
+        self.assertEqual(len(self.notices(address, {"post": "yes"})), 1)
+        self.assertFalse(Photo.objects.exists())
+
+    def test_after_deleting_several_from_the_list(self):
+        data = {"action": "delete_selected", "_selected_action": [self.photo.pk], "post": "yes"}
+
+        self.assertEqual(len(self.notices(reverse("admin:family_photo_changelist"), data)), 1)
+        self.assertFalse(Photo.objects.exists())
+
+    def test_after_replacing_a_photo_but_not_after_changing_its_caption(self):
+        address = reverse("admin:family_photo_change", args=[self.photo.pk])
+
+        self.assertEqual(self.notices(address, {"caption": "Outra"}), [])
+        replaced = {"caption": "Outra", "image": SimpleUploadedFile("nova.png", self.image)}
+        self.assertEqual(len(self.notices(address, replaced)), 1)
+
+    def test_not_after_deleting_somebody_without_a_photo(self):
+        person = make_person("Lia")
+
+        self.assertEqual(self.notices(reverse("admin:family_person_delete", args=[person.pk]), {"post": "yes"}), [])
+        self.assertFalse(Person.objects.exists())
 
 
 class ClipAdminTests(IsolatedFilesMixin, AdminTestCase):

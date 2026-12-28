@@ -3,6 +3,7 @@ import errno
 import io
 import logging
 import os
+import shutil
 import sqlite3
 import stat
 import subprocess
@@ -29,6 +30,7 @@ from access.passwords import generate_admin_password
 from access.tests.test_settings import BASE_DIR, ENV_NAMES
 from config.env import get_or_create_secret_key, set_env_values
 from config.files import ATTEMPTS, rename
+from family.models import Clip, Person, Photo, Recipe
 
 EMAIL = "dona@example.com"
 # What restaurar says of a backup made before the newest migrations.
@@ -1149,6 +1151,88 @@ class DemoPasswordTests(TestCase):
         self.assertNotIn("demo-raizes", first)
 
 
+class CleanUpTests(TempProject, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.media = self.data / "media"
+        override = override_settings(MEDIA_ROOT=self.media)
+        override.enable()
+        self.addCleanup(override.disable)
+        # One file for each field that holds files, all of them in use.
+        self.used = ["people/lia.jpg", "photos/festa.jpg", "clips/conversa.mp3", "recipes/bolo.jpg"]
+        Person.objects.create(given_name="Lia", photo=self.used[0])
+        Photo.objects.create(image=self.used[1])
+        Clip.objects.create(file=self.used[2])
+        Recipe.objects.create(slug="bolo", title="Bolo", photo=self.used[3])
+        self.unused = ["photos/apagada.jpg", "clips/velha.mp3"]
+        for name in self.used + self.unused:
+            path = self.media / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"x" * 2048)
+
+    def files(self):
+        return {path.relative_to(self.media).as_posix() for path in self.media.rglob("*") if path.is_file()}
+
+    def answer(self, text):
+        return mock.patch("builtins.input", side_effect=[text] if isinstance(text, str) else text)
+
+    def test_without_options_it_only_lists(self):
+        with self.answer(AssertionError):
+            text = run("limpar")
+
+        for name in self.unused:
+            self.assertIn(name, text)
+        for name in self.used:
+            self.assertNotIn(name, text)
+        self.assertIn("2,0", text.replace(".", ","))  # the size of each one
+        self.assertIn("4,0", text.replace(".", ","))  # and of all together
+        self.assertEqual(self.files(), {*self.used, *self.unused})
+
+    def test_the_files_are_erased_after_typing_the_word(self):
+        with self.answer(" Apagar "):
+            run("limpar", apagar=True)
+
+        self.assertEqual(self.files(), set(self.used))
+
+    def test_any_other_answer_erases_nothing(self):
+        for text in ("", "sim", "s", "apaga", EOFError):
+            with self.subTest(answer=text), self.answer(text):
+                run("limpar", apagar=True)
+
+                self.assertEqual(self.files(), {*self.used, *self.unused})
+
+    def test_a_file_that_came_into_use_during_the_question_is_kept(self):
+        def slow_answer(prompt=""):
+            Photo.objects.create(image="photos/apagada.jpg")
+            return "apagar"
+
+        with mock.patch("builtins.input", slow_answer):
+            run("limpar", apagar=True)
+
+        self.assertEqual(self.files(), {*self.used, "photos/apagada.jpg"})
+
+    def test_a_name_with_accents_written_in_another_way_is_in_use(self):
+        # A backup made on a Mac can bring "ã" as two characters.
+        (self.media / "photos" / "a\u0303o.jpg").write_bytes(b"x")
+        Photo.objects.create(image="photos/\xe3o.jpg")
+
+        self.assertNotIn("o.jpg\n", run("limpar").replace("bolo.jpg", ""))
+
+    def test_with_nothing_to_erase_it_asks_nothing(self):
+        for name in self.unused:
+            (self.media / name).unlink()
+
+        with self.answer(AssertionError):
+            run("limpar", apagar=True)
+
+        self.assertEqual(self.files(), set(self.used))
+
+    def test_a_family_without_a_media_folder(self):
+        shutil.rmtree(self.media)
+
+        run("limpar")
+
+
 class HelpTests(SimpleTestCase):
     """`manage.py <command> --help` prints the translated help and exits cleanly."""
 
@@ -1158,6 +1242,7 @@ class HelpTests(SimpleTestCase):
         "instalar": "Instala o Raízes",
         "restaurar": "Restaura uma cópia",
         "backup": "Salva a pasta de dados",
+        "limpar": "--apagar",
         "export_site": "--output",
         "load_demo": "load_demo",
         "compile_translations": "compile_translations",
