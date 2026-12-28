@@ -1478,3 +1478,13 @@ msgstr "Este link não vale mais, talvez porque já foi usado. Peça um novo."
 
 msgid "Your password has been set.  You may go ahead and log in now."
 msgstr "Sua nova senha foi salva. Você já pode entrar."
+
+# --- Página não encontrada (2026-12-28) ---
+msgid "Page not found"
+msgstr "Página não encontrada"
+
+msgid "The address may have a mistake, or the page may no longer exist."
+msgstr "O endereço pode ter algum erro, ou a página pode não existir mais."
+
+msgid "Go to the first page"
+msgstr "Ir para a página inicial"

@@ -24,6 +24,17 @@ class SiteSkeletonTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '<html lang="es"')
 
+    def test_an_unknown_address_says_so_in_the_language_of_the_page(self):
+        for address, language, title in (
+            ("/pt-br/people/ninguem-1900/", "pt-br", "Página não encontrada"),
+            ("/es/no-existe/", "es", "No se encontró la página"),
+        ):
+            with self.subTest(address=address):
+                response = self.client.get(address)
+
+                self.assertContains(response, f"<h1>{title}</h1>", status_code=404)
+                self.assertContains(response, f'<a href="/{language}/">', status_code=404)
+
     def test_language_selector_links_to_the_same_page_in_the_other_language(self):
         response = self.client.get("/pt-br/search/")
 
