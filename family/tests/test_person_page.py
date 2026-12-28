@@ -201,6 +201,22 @@ class BasicDataTests(PersonPageTestCase):
         self.assertIn("desconhecido", unions)
         self.assertNotIn("union-period", unions)
 
+    def test_union_with_an_unknown_partner_shows_what_the_family_wrote(self):
+        union = Union.objects.get(partner1__identifier="baltazar-carvalho-1880")
+        for fields, shown in (
+            ({"start_date": "1905", "ended": True}, ["1905–?", "terminou"]),
+            ({"start_date": "1905", "ended": False}, ["1905–1941"]),
+            ({"start_date": "", "ended": True}, ["terminou"]),
+        ):
+            with self.subTest(**fields):
+                Union.objects.filter(pk=union.pk).update(story="Uma história.", **fields)
+                html = self.page("baltazar-carvalho-1880")
+                period = re.search(r'<span class="union-period">(.*?)</span>', html).group(1)
+                for text in shown:
+                    self.assertIn(text, period)
+                    if text[0].isdigit():
+                        self.assertIn(f'<span class="years">{text}</span></h3>', html)
+
     def test_adopted_child_is_marked_on_both_pages(self):
         marta = row(section(self.page("marta-figueira-1966"), "basic-data"), "Uniões")
         jonas = row(section(self.page("jonas-nogueira-2001"), "basic-data"), "Pais")

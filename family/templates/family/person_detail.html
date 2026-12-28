@@ -109,8 +109,7 @@
             {% else %}
               <span class="union-kind">{% translate "Other parent unknown" %}</span>
             {% endif %}
-            {# With an unknown partner the period would only be the life of this person. #}
-            {% if union.partner and union.period or union.partner and union.is_ended %}<span class="union-period">{{ union.period }}{% if union.period and union.is_ended %}, {% endif %}{% if union.is_ended %}{% translate "ended" %}{% endif %}</span>{% endif %}
+            {% if union.period or union.is_ended %}<span class="union-period">{{ union.period }}{% if union.period and union.is_ended %}, {% endif %}{% if union.is_ended %}{% translate "ended" %}{% endif %}</span>{% endif %}
           </span>
           {% if union.children %}
             <span class="union-children">{% translate "Children" %}:
@@ -138,7 +137,7 @@
       <h2>{{ section.title }}</h2>
       {% for union in section.stories %}
         <div class="union-story">
-          <h3>{% if union.partner %}{% translate "With" %} {{ union.partner.full_name }}{% else %}{% translate "Other parent unknown" %}{% endif %}{% if union.partner and union.period %} <span class="years">{{ union.period }}</span>{% endif %}</h3>
+          <h3>{% if union.partner %}{% translate "With" %} {{ union.partner.full_name }}{% else %}{% translate "Other parent unknown" %}{% endif %}{% if union.period %} <span class="years">{{ union.period }}</span>{% endif %}</h3>
           <div class="prose">{{ union.story }}</div>
         </div>
       {% endfor %}

@@ -56,13 +56,15 @@ def union_period(union: Union) -> str:
     """ "1992–2003", "since 2005", "until 2003" or nothing.
 
     A union that was never marked as ended still stops when one of the
-    partners dies, so the year of the first death closes the period.
+    partners dies, so the year of the first death closes the period. With the
+    other partner unknown and no date written, that would be only the death of
+    this person: nothing is shown.
     """
     start_year = union.start.year if union.start else None
     end_year = union.end.year if union.end else None
     is_over = union.is_ended
 
-    if end_year is None and not union.is_ended:
+    if end_year is None and not union.is_ended and (start_year or len(union.partners) == 2):
         deceased = [partner for partner in union.partners if partner.is_deceased]
         death_years = [partner.death.year for partner in deceased if partner.death]
         if deceased:
