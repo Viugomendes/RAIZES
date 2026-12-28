@@ -134,10 +134,35 @@ class SoundTests(SimpleTestCase):
         with self.assertRaises(RecordingError):
             clean_recording(samples.ogg_opus() + other, "ogg")
 
+    def test_ogg_with_zeros_at_the_end_is_accepted(self):
+        clean = clean_recording(samples.ogg_opus(), "ogg")
+
+        for zeros in (1, 4, 100):
+            with self.subTest(zeros=zeros):
+                self.assertEqual(clean_recording(samples.ogg_opus() + bytes(zeros), "ogg"), clean)
+        with self.assertRaises(RecordingError):
+            clean_recording(samples.ogg_opus() + bytes(4) + SECRET, "ogg")
+
 
 class Mp4Tests(SimpleTestCase):
     def sound(self, entry=None, samples_=(b"sound 1", b"sound 2")):
         return [(b"soun", entry or samples.sound_entry(), list(samples_), 300, 1000)]
+
+    def test_zeros_at_the_end_of_a_file_or_a_box_are_accepted(self):
+        for zeros in (1, 4, 7, 8, 100):
+            with self.subTest(zeros=zeros):
+                self.assertIn(b"sound 1", clean_recording(samples.mp4() + bytes(zeros), "mp4"))
+        self.assertIn(b"esds", clean_recording(samples.mp4(self.sound(samples.quicktime_sound_entry(1))), "mp4"))
+        with self.assertRaises(RecordingError):
+            clean_recording(samples.mp4() + b"FonePh", "mp4")
+
+    def test_the_sound_of_old_quicktime_files_keeps_its_settings(self):
+        for version in (1, 2):
+            with self.subTest(version=version):
+                clean = clean_recording(samples.mp4(self.sound(samples.quicktime_sound_entry(version))), "mp4")
+
+                self.assertIn(samples.box(b"esds", b"settings"), clean)
+                self.assertNotIn(b"Fone", clean)
 
     def padded(self, data, wanted):
         """The boxes again, with a text at the end of those called `wanted`."""

@@ -81,6 +81,8 @@ MP4_UNUSED = {b"jpeg", b"mjpa", b"mjpb", b"png ", b"apac"}
 def _boxes(data, start, end):
     """(name, start, start of the content, end) of each box."""
     while start < end:
+        if end - start < 8 and not any(data[start:end]):
+            return  # QuickTime may end a list with zeros
         size, name = struct.unpack_from(">I4s", data, start)
         content = start + 8
         if size == 1:
@@ -497,6 +499,9 @@ def _clean_ogg(data):
     position = 0
     while position < len(data):
         if data[position : position + 5] != b"OggS\0":
+            if pages and not any(data[position:]):
+                del data[position:]  # only zeros until the end
+                break
             raise RecordingError("not an ogg file")
         content = position + 27 + data[position + 26]
         stop = content + sum(data[position + 27 : content])
