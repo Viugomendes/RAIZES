@@ -104,6 +104,7 @@ class ChildLinkInline(admin.TabularInline):
 @admin.register(Union, site=site)
 class UnionAdmin(admin.ModelAdmin):
     list_display = ("__str__", "kind", "start_date", "end_date", "ended")
+    list_select_related = ("partner1", "partner2")  # each row shows both names
     list_filter = ("kind", "ended")
     search_fields = (
         "partner1__given_name",

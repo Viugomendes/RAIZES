@@ -1,8 +1,10 @@
 """The admin panel: where the owner fills in the family, on their own computer."""
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
-from family.models import ChildLink, Person, Union
+from family.models import ChildLink, Clip, Person, Photo, Place, Recipe, Union
 
 from .test_models import make_person, make_union
 
@@ -265,6 +267,32 @@ class AdminSiteTests(AdminTestCase):
             with self.subTest(model=name):
                 self.assertEqual(self.client.get(f"/painel/family/{name}/").status_code, 200)
                 self.assertEqual(self.client.get(f"/painel/family/{name}/add/").status_code, 200)
+
+    def test_queries_of_the_lists_do_not_grow_with_the_family(self):
+        def add_one_of_each(number):
+            place = Place.objects.create(slug=f"place-{number}", name="Place")
+            first = Person.objects.create(given_name="First", birth_place=place)
+            second = Person.objects.create(given_name="Second")
+            Union.objects.create(partner1=first, partner2=second)
+            Photo.objects.create(image="photos/a.png", place=place)
+            Clip.objects.create(file="clips/a.mp3")
+            Recipe.objects.create(slug=f"recipe-{number}", title="Recipe", author=first)
+
+        def queries():
+            counts = {}
+            for name in ("person", "union", "place", "photo", "clip", "recipe"):
+                with CaptureQueriesContext(connection) as captured:
+                    self.client.get(f"/painel/family/{name}/")
+                counts[name] = len(captured)
+            return counts
+
+        add_one_of_each(1)
+        queries()  # the first visit also reads what Django then remembers
+        few = queries()
+        for number in range(2, 8):
+            add_one_of_each(number)
+
+        self.assertEqual(queries(), few)
 
     def test_header_says_which_family_is_loaded(self):
         response = self.client.get("/painel/")
