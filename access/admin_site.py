@@ -25,6 +25,7 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 
 from . import ratelimit
+from .backends import is_suspended
 
 # Django's own texts that its pt-br and es catalogs do not translate yet (locale/ does).
 DJANGO_TEXTS = (gettext_noop("- Select an option -"),)
@@ -76,10 +77,14 @@ site = RaizesAdminSite(name="admin")
 
 
 class PanelPasswordResetForm(PasswordResetForm):
-    """Only panel accounts get the e-mail: another account cannot use the panel."""
+    """Only accounts that can use the panel get the e-mail."""
 
     def get_users(self, email):
-        return (user for user in super().get_users(email) if user.is_staff)
+        return (
+            user
+            for user in super().get_users(email)
+            if user.is_staff and not is_suspended(user)
+        )
 
 
 class PasswordResetView(auth_views.PasswordResetView):

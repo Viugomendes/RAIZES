@@ -11,6 +11,8 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 ONLINE_WINDOW = datetime.timedelta(minutes=5)
+# Counted here, on the server: the browser's cookie is not trusted for it.
+MEMBER_DEVICE_AGE = datetime.timedelta(days=365)
 
 
 class SiteSettings(models.Model):
@@ -63,9 +65,18 @@ class SiteSettings(models.Model):
 
 
 class ViewerDevice(models.Model):
-    """A browser that typed the family password."""
+    """A browser that typed the family password, or that belongs to a relative."""
 
     id = models.UUIDField(_("device code"), primary_key=True, default=uuid.uuid4, editable=False)
+    member = models.ForeignKey(
+        "Member",
+        verbose_name=_("account"),
+        null=True,
+        blank=True,
+        # Never SET_NULL: it would turn the device into a visitor's.
+        on_delete=models.CASCADE,
+        related_name="devices",
+    )
     name = models.CharField(_("name"), max_length=80, blank=True)
     browser = models.CharField(_("browser"), max_length=80, blank=True)
     # Only the start of the address, to respect privacy.
@@ -85,8 +96,16 @@ class ViewerDevice(models.Model):
         return timezone.now() - self.last_seen <= ONLINE_WINDOW
 
     def is_valid_for(self, password_version: int) -> bool:
-        """The one rule: not revoked, and typed with the current password."""
-        return not self.revoked and self.password_version == password_version
+        """The one rule: not revoked, and typed with the current password.
+
+        A relative's device depends on the account and on its age instead,
+        whatever the family password is.
+        """
+        if self.revoked:
+            return False
+        if self.member is None:
+            return self.password_version == password_version
+        return self.member.is_active and timezone.now() - self.created_at < MEMBER_DEVICE_AGE
 
     def is_valid(self, site: SiteSettings) -> bool:
         return self.is_valid_for(site.password_version)

@@ -1,0 +1,28 @@
+{% load i18n static %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% translate "Leave" %} · {% if family_name %}{{ family_name }} · {% endif %}Raízes</title>
+  <script src="{% static 'js/theme.js' %}"></script>
+  <link rel="icon" href="{% static 'icons/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+</head>
+<body class="enter-page">
+  <main class="enter-door">
+    <img class="enter-mark" src="{% static 'icons/favicon.svg' %}" alt="" width="72" height="72">
+    <h1>{% translate "Do you want to leave?" %}</h1>
+    <p>{% translate "If you leave, this device will no longer open the family site as you. To come back, you will need a new invitation." %}</p>
+    <p class="enter-lead">{% translate "Did you tap here by mistake? No problem: just stay connected." %}</p>
+
+    <a class="enter-already" href="{% url 'family:home' %}">{% translate "Stay connected" %}</a>
+    <form class="leave-form" method="post" action="{% url 'access:leave' %}">
+      {% csrf_token %}
+      <input type="hidden" name="lang" value="{{ LANGUAGE_CODE }}">
+      <input type="hidden" name="confirm" value="1">
+      <button type="submit" class="leave-button">{% translate "Yes, leave" %}</button>
+    </form>
+  </main>
+</body>
+</html>

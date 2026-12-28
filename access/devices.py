@@ -1,4 +1,12 @@
-"""Small helpers to describe a device without storing sensitive details."""
+"""Connecting a device, and describing it without storing sensitive details."""
+from django.contrib.auth import SESSION_KEY as AUTH_SESSION_KEY
+from django.middleware.csrf import rotate_token
+
+from . import ratelimit
+from .middleware import SESSION_KEY
+from .models import SiteSettings, ViewerDevice
+
+VIEWER_SESSION_AGE = 365 * 24 * 60 * 60
 
 # Order matters: Edge and Samsung also say "Chrome", Chrome also says "Safari".
 BROWSERS = (("Edg", "Edge"), ("SamsungBrowser", "Samsung"), ("Firefox", "Firefox"),
@@ -22,3 +30,31 @@ def ip_prefix(ip: str) -> str:
     if ip.count(".") == 3:
         return ip.rsplit(".", 1)[0] + ".x"
     return ""
+
+
+def connect(request, *, member=None, name="", site=None) -> ViewerDevice:
+    """Let this browser in for a year, as a relative or as a visitor.
+
+    Whoever checked the family password passes the `site` it was checked
+    against: a password changed meanwhile must not let the old one in.
+    """
+    site = site or SiteSettings.get()
+    device = ViewerDevice.objects.create(
+        member=member,
+        name=name,
+        browser=describe_browser(request.META.get("HTTP_USER_AGENT", ""))[:80],
+        ip_prefix=ip_prefix(ratelimit.client_ip(request)),
+        password_version=site.password_version,
+    )
+    if not request.user.is_authenticated and AUTH_SESSION_KEY in request.session:
+        # A panel login that is refused now (suspended account) must not come
+        # back later with the year of a viewer.
+        request.session.flush()
+    # A new session key, so a key known before connecting is useless.
+    request.session.cycle_key()
+    rotate_token(request)
+    request.session[SESSION_KEY] = str(device.pk)
+    # A viewer stays in for a year; a staff session keeps its own, shorter life.
+    if not request.user.is_staff:
+        request.session.set_expiry(VIEWER_SESSION_AGE)
+    return device

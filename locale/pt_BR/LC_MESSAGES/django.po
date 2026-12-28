@@ -1320,3 +1320,21 @@ msgstr "Reativar as contas selecionadas"
 
 msgid "Accounts reactivated: %(count)d."
 msgstr "Contas reativadas: %(count)d."
+
+msgid "This person can still look with the family password. Change it if they should not."
+msgstr "Esta pessoa ainda pode ver o site com a senha da família. Troque a senha se ela não deve ver."
+
+msgid "Do you want to leave?"
+msgstr "Você quer sair?"
+
+msgid "If you leave, this device will no longer open the family site as you. To come back, you will need a new invitation."
+msgstr "Se você sair, este aparelho não vai mais abrir o site da família como você. Para voltar, você vai precisar de um novo convite."
+
+msgid "Did you tap here by mistake? No problem: just stay connected."
+msgstr "Tocou aqui sem querer? Não tem problema: é só continuar conectado."
+
+msgid "Stay connected"
+msgstr "Continuar conectado"
+
+msgid "Yes, leave"
+msgstr "Sim, sair"

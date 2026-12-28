@@ -2,7 +2,8 @@
 
 The admin panel, the password page itself, the static files and robots.txt
 are public. Logged-in staff and the export (which asks Django for each page
-from inside the program) pass without a password.
+from inside the program) pass without a password. So does the device of a
+relative: every view finds who it is in `request.member` (None for a visitor).
 """
 import datetime
 import threading
@@ -17,7 +18,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
-from .models import SiteSettings, ViewerDevice
+from .models import Member, SiteSettings, ViewerDevice
 
 # The session key holding the id of this browser's ViewerDevice.
 SESSION_KEY = "raizes_device"
@@ -55,16 +56,25 @@ def _public_prefixes() -> tuple[str, ...]:
     )
 
 
-def current_device(request, site: SiteSettings) -> ViewerDevice | None:
+def current_device(request, site: SiteSettings | None = None) -> ViewerDevice | None:
     """The device of this session, if it is still allowed in."""
     device_id = request.session.get(SESSION_KEY)
     if device_id is None:
         return None
-    device = ViewerDevice.objects.filter(pk=device_id).first() if is_device_id(device_id) else None
-    if device is None or not device.is_valid(site):
+    devices = ViewerDevice.objects.select_related("member__person")
+    device = devices.filter(pk=device_id).first() if is_device_id(device_id) else None
+    if device is not None and device.is_valid(site or SiteSettings.get()):
+        return device
+    # A suspended account can be reactivated: its device is not forgotten.
+    if device is None or device.member is None or device.member.is_active:
         request.session.pop(SESSION_KEY, None)
-        return None
-    return device
+    return None
+
+
+def staff_member(user) -> Member | None:
+    """The relative a logged-in panel user is, unless that account is suspended."""
+    member = getattr(user, "member", None)
+    return member if member is not None and member.is_active else None
 
 
 def is_device_id(value) -> bool:
@@ -93,19 +103,23 @@ class ViewPasswordMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if (
-            not settings.RAIZES_VIEW_GATE
-            or is_exporting()
-            or request.path_info.startswith(_public_prefixes())
-        ):
+        request.member = None
+        if is_exporting():
             return self.get_response(request)
         user = request.user
-        if user.is_active and user.is_staff:
+        is_staff = user.is_active and user.is_staff
+        device = None if is_staff else current_device(request)
+        if is_staff:
+            request.member = staff_member(user)
+        elif device is not None:
+            request.member = device.member
+        if not settings.RAIZES_VIEW_GATE or request.path_info.startswith(_public_prefixes()):
+            return self.get_response(request)
+        if is_staff:
             return private(self.get_response(request))
-        site = SiteSettings.get()
-        if not site.has_view_password:
+        # Relatives do not depend on the family password.
+        if request.member is None and not SiteSettings.get().has_view_password:
             return site_closed(request)
-        device = current_device(request, site)
         if device is None:
             return private(redirect(enter_url(request.get_full_path())))
         now = timezone.now()

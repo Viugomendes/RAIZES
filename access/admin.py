@@ -80,8 +80,9 @@ class OnlineFilter(admin.SimpleListFilter):
 
 @admin.register(ViewerDevice, site=site)
 class ViewerDeviceAdmin(admin.ModelAdmin):
-    list_display = ("status", "name", "browser", "ip_prefix", "entered", "last_visit")
+    list_display = ("status", "member", "name", "browser", "ip_prefix", "entered", "last_visit")
     list_display_links = ("name",)
+    list_select_related = ("member__person",)
     list_filter = (OnlineFilter,)
     actions = ["disconnect"]
     ordering = ("-last_seen",)
@@ -161,12 +162,24 @@ class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
         actions.pop("delete_selected", None)
         return actions
 
+    def get_deleted_objects(self, objs, request):
+        # An account takes its devices with it, although the page of the
+        # devices lets nobody delete them.
+        to_delete, model_count, perms_needed, protected = super().get_deleted_objects(objs, request)
+        perms_needed.discard(ViewerDevice._meta.verbose_name)
+        return to_delete, model_count, perms_needed, protected
+
     @admin.action(description=_("Suspend the selected accounts"))
     def suspend(self, request, queryset):
         for member in queryset:
             member.suspend()
         self.message_user(
             request, _("Accounts suspended: %(count)d.") % {"count": len(queryset)}, messages.SUCCESS
+        )
+        self.message_user(
+            request,
+            _("This person can still look with the family password. Change it if they should not."),
+            messages.WARNING,
         )
 
     @admin.action(description=_("Reactivate the selected accounts"))

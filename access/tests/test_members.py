@@ -1,21 +1,33 @@
-"""Accounts of relatives: one per person, managed by the owner only."""
-from django.contrib.auth.models import Group, Permission
-from django.core.management.sql import emit_post_migrate_signal
-from django.db import IntegrityError, transaction
-from django.db.models import ProtectedError
-from django.test import TestCase
-from django.urls import reverse
+"""Accounts of relatives: one per person, managed by the owner only, and the
+devices on which the site recognises them."""
+import datetime
 
-from access.models import Member
+from django.contrib.auth import SESSION_KEY as AUTH_SESSION_KEY
+from django.contrib.auth.models import AnonymousUser, Group, Permission
+from django.core import mail
+from django.core.management.sql import emit_post_migrate_signal
+from django.db import IntegrityError, connection, transaction
+from django.db.models import ProtectedError
+from django.http import HttpResponse
+from django.test import RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from access.devices import connect
+from access.middleware import SESSION_KEY, ViewPasswordMiddleware, exporting
+from access.models import Member, SiteSettings, ViewerDevice
 from access.roles import ADMINISTRATORS, OWNER_ONLY, REVIEWERS
-from access.tests.test_admin_login import make_staff
+from access.tests import clear_caches
+from access.tests.test_admin_login import EMAIL, PASSWORD, STAFF_SESSION_AGE, make_staff
 from family.models import Person
 
 URL = "/painel/access/member/"
+FAMILY_PASSWORD = "bolo-de-fuba"
 
 
-def make_member(given_name="Ana", **extra):
-    person = Person.objects.create(given_name=given_name, surname="Teste")
+def make_member(given_name="Lia", **extra):
+    person = Person.objects.create(given_name=given_name, surname="Figueira Carvalho")
     return Member.objects.create(person=person, **extra)
 
 
@@ -24,7 +36,7 @@ class MemberTests(TestCase):
         member = make_member()
 
         self.assertTrue(member.is_active)
-        self.assertEqual(str(member), "Ana Teste")
+        self.assertEqual(str(member), "Lia Figueira Carvalho")
 
     def test_suspend_and_reactivate_are_saved(self):
         member = make_member()
@@ -107,3 +119,345 @@ class MemberPanelTests(TestCase):
         self.assertNotContains(listing, "delete_selected")
         self.assertContains(listing, 'value="suspend"')
         self.assertNotContains(form, 'name="person"')
+
+    def test_suspending_warns_about_the_family_password(self):
+        self.client.force_login(make_staff(superuser=True))
+        member = make_member()
+
+        for action, warned in (("suspend", True), ("reactivate", False)):
+            with self.subTest(action=action):
+                response = self.client.post(
+                    URL, {"action": action, "_selected_action": [member.pk]}, follow=True
+                )
+                text = "ainda pode ver o site com a senha da família"
+                self.assertEqual(text in response.content.decode(), warned)
+
+    def test_the_owner_deletes_an_account_with_devices(self):
+        # The devices page deletes nothing, but it must not block this.
+        self.client.force_login(make_staff(superuser=True))
+        member = make_member()
+        ViewerDevice.objects.create(member=member, password_version=1)
+
+        self.client.post(
+            reverse("admin:access_member_delete", args=[member.pk]), {"post": "yes"}
+        )
+
+        self.assertFalse(Member.objects.exists())
+        self.assertFalse(ViewerDevice.objects.exists())
+
+    def test_devices_page_shows_the_account(self):
+        self.client.force_login(make_staff(superuser=True))
+        url = reverse("admin:access_viewerdevice_changelist")
+        ViewerDevice.objects.create(name="Visita", password_version=1)
+        ViewerDevice.objects.create(member=make_member(), password_version=1)
+
+        response = self.client.get(url)
+        self.assertContains(response, "Lia Figueira Carvalho")
+        self.assertContains(response, "column-member")
+        with CaptureQueriesContext(connection) as few:
+            self.client.get(url)
+        for name in ("Bento", "Nina", "Theo"):
+            ViewerDevice.objects.create(member=make_member(name), password_version=1)
+        with CaptureQueriesContext(connection) as many:
+            self.assertContains(self.client.get(url), "Theo Figueira Carvalho")
+        self.assertEqual(len(few), len(many))
+
+
+@override_settings(RAIZES_VIEW_GATE=True)
+class MemberDeviceTests(TestCase):
+    def setUp(self):
+        clear_caches()
+        self.addCleanup(clear_caches)
+        SiteSettings.get().set_view_password(FAMILY_PASSWORD)
+        self.member = make_member()
+
+    def connect_device(self, member=None, client=None, **extra):
+        """A device already connected: the member's, or a visitor's without one."""
+        device = ViewerDevice.objects.create(
+            member=member, password_version=SiteSettings.get().password_version, **extra
+        )
+        session = (client or self.client).session
+        session[SESSION_KEY] = str(device.pk)
+        session.save()
+        return device
+
+    def request(self, path="/pt-br/", user=None):
+        request = RequestFactory().get(path)
+        request.session = self.client.session
+        request.user = user or AnonymousUser()
+        return request
+
+    def seen_member(self, **kwargs):
+        """The `request.member` a view gets."""
+        request = self.request(**kwargs)
+        answer = ViewPasswordMiddleware(lambda request: HttpResponse("the page"))(request)
+        self.assertEqual(answer.content, b"the page")
+        return request.member
+
+    def assert_open(self, client=None):
+        self.assertEqual((client or self.client).get("/pt-br/").status_code, 200)
+
+    def assert_closed(self, client=None):
+        response = (client or self.client).get("/pt-br/")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith("/entrar/"), response["Location"])
+
+    def test_a_member_device_opens_the_site(self):
+        self.connect_device(self.member)
+
+        self.assert_open()
+        self.assertEqual(self.seen_member(), self.member)
+        # Also on the addresses that are open to everybody, and with the gate off.
+        self.assertEqual(self.seen_member(path="/entrar/"), self.member)
+        with override_settings(RAIZES_VIEW_GATE=False):
+            self.assertEqual(self.seen_member(), self.member)
+
+    def test_a_visitor_is_no_member(self):
+        self.connect_device()
+
+        self.assertIsNone(self.seen_member())
+
+    def test_changing_the_family_password_keeps_members_in(self):
+        visitor = self.client_class()
+        self.connect_device(self.member)
+        self.connect_device(client=visitor)
+        self.assert_open(visitor)
+
+        SiteSettings.get().set_view_password("pao-de-queijo")
+
+        self.assert_open()
+        self.assert_closed(visitor)
+
+    def test_a_member_enters_even_without_a_family_password(self):
+        SiteSettings.objects.update(view_password_hash="")
+        self.connect_device(self.member)
+
+        self.assert_open()
+        response = self.client.get("/entrar/?next=/pt-br/tree/")
+        self.assertRedirects(response, "/pt-br/tree/", fetch_redirect_response=False)
+
+    def test_a_disconnected_member_device_stays_out(self):
+        self.connect_device(self.member, revoked=True)
+
+        self.assert_closed()
+
+    def test_suspending_closes_the_device_at_once(self):
+        self.connect_device(self.member)
+        self.assert_open()
+
+        self.member.suspend()
+
+        self.assert_closed()
+
+    def test_reactivating_opens_it_again(self):
+        self.connect_device(self.member)
+        self.member.suspend()
+        # A visit while suspended must not forget the device.
+        self.assert_closed()
+
+        self.member.reactivate()
+
+        self.assert_open()
+
+    def test_a_member_device_expires_after_a_year(self):
+        device = self.connect_device(self.member)
+        for days, check in ((364, self.assert_open), (366, self.assert_closed)):
+            with self.subTest(days=days):
+                created = timezone.now() - datetime.timedelta(days=days)
+                ViewerDevice.objects.filter(pk=device.pk).update(created_at=created)
+                check()
+
+    def test_deleting_the_account_does_not_leave_a_visitor_device(self):
+        self.connect_device(self.member)
+
+        self.member.delete()
+
+        self.assertFalse(ViewerDevice.objects.exists())
+        self.assert_closed()
+
+    def test_a_member_device_never_opens_the_panel(self):
+        self.connect_device(self.member)
+        for user in (None, make_staff(superuser=True)):
+            with self.subTest(user=user):
+                self.member.user = user
+                self.member.save()
+                response = self.client.get("/painel/")
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(response["Location"].startswith("/painel/login/"))
+
+    def test_staff_with_a_person_is_a_member_too(self):
+        user = make_staff()
+        self.assertIsNone(self.seen_member(user=user))
+        # Whose browser it is, the login says: not a device left in the session.
+        self.connect_device(self.member)
+        self.assertIsNone(self.seen_member(user=user))
+
+        own = make_member("Bento", user=user)
+        user.refresh_from_db()
+        self.assertEqual(self.seen_member(user=user), own)
+
+    def test_a_suspended_owner_is_no_member(self):
+        owner = make_staff(superuser=True)
+        make_member("Bento", user=owner).suspend()
+
+        self.assertIsNone(self.seen_member(user=owner))
+
+    def test_typing_the_family_password_keeps_the_member(self):
+        device = self.connect_device(self.member)
+
+        response = self.client.post(
+            "/entrar/", {"password": FAMILY_PASSWORD, "next": "/pt-br/tree/"}
+        )
+
+        self.assertRedirects(response, "/pt-br/tree/", fetch_redirect_response=False)
+        self.assertEqual(ViewerDevice.objects.get(), device)
+        self.assertEqual(self.client.session[SESSION_KEY], str(device.pk))
+
+    def test_a_suspended_member_with_the_password_is_a_visitor(self):
+        self.connect_device(self.member)
+        self.member.suspend()
+
+        self.client.post("/entrar/", {"password": FAMILY_PASSWORD, "next": "/"})
+
+        self.assert_open()
+        self.assertIsNone(self.seen_member())
+
+    def test_leaving_asks_a_member_first(self):
+        device = self.connect_device(self.member)
+
+        response = self.client.post("/sair/", {"lang": "es"}, HTTP_ACCEPT_LANGUAGE="pt-br")
+
+        self.assertContains(response, "una nueva invitación")
+        self.assertContains(response, '<html lang="es">')
+        self.assertContains(response, 'href="/es/"')
+        self.assertContains(response, "csrfmiddlewaretoken")
+        self.assertContains(response, '<input type="hidden" name="lang" value="es">')
+        self.assertContains(response, '<input type="hidden" name="confirm" value="1">')
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+        self.assert_open()
+
+        response = self.client.post("/sair/", {"lang": "es", "confirm": "1"})
+
+        self.assertRedirects(response, "/entrar/?lang=es", fetch_redirect_response=False)
+        device.refresh_from_db()
+        self.assertTrue(device.revoked)
+        self.assert_closed()
+
+    def test_a_suspended_member_is_asked_before_leaving_too(self):
+        # From a page still open: leaving would outlast the suspension.
+        device = self.connect_device(self.member)
+        self.member.suspend()
+
+        self.assertEqual(self.client.post("/sair/").status_code, 200)
+
+        device.refresh_from_db()
+        self.assertFalse(device.revoked)
+
+    def test_a_visitor_leaves_at_once(self):
+        device = self.connect_device()
+
+        self.assertEqual(self.client.post("/sair/").status_code, 302)
+
+        device.refresh_from_db()
+        self.assertTrue(device.revoked)
+
+    def test_no_member_in_the_export(self):
+        self.connect_device(self.member)
+
+        with exporting():
+            self.assertIsNone(self.seen_member())
+            self.assertIsNone(self.seen_member(user=make_staff()))
+
+    def test_connect_gives_the_member_a_device_for_a_year(self):
+        self.client.get("/entrar/")
+        session = self.client.session
+        session["before"] = "kept"
+        session.save()
+        request = self.request()
+        request.META["HTTP_USER_AGENT"] = "Firefox Android"
+        old_key = request.session.session_key
+
+        device = connect(request, member=self.member)
+
+        self.assertEqual(device.member, self.member)
+        self.assertEqual(device.browser, "Firefox · Android")
+        self.assertEqual(request.session[SESSION_KEY], str(device.pk))
+        self.assertNotEqual(request.session.session_key, old_key)
+        self.assertTrue(request.META["CSRF_COOKIE_NEEDS_UPDATE"])
+        self.assertEqual(request.session.get_expiry_age(), 365 * 24 * 60 * 60)
+        # Django's login is never used for a member.
+        self.assertNotIn(AUTH_SESSION_KEY, request.session)
+
+    def test_a_password_changed_while_it_was_checked_lets_nobody_in(self):
+        checked = SiteSettings.get()
+        SiteSettings.get().set_view_password("pao-de-queijo")
+
+        device = connect(self.request(), site=checked)
+
+        self.assertFalse(device.is_valid(SiteSettings.get()))
+
+    def test_connect_keeps_the_shorter_session_of_staff(self):
+        request = self.request(user=make_staff())
+
+        connect(request, member=self.member)
+
+        self.assertLess(request.session.get_expiry_age(), 364 * 24 * 60 * 60)
+
+
+@override_settings(RAIZES_VIEW_GATE=True)
+class SuspendedPanelTests(TestCase):
+    def setUp(self):
+        clear_caches()
+        self.addCleanup(clear_caches)
+
+    def log_in(self, client=None):
+        return (client or self.client_class()).post(
+            "/painel/login/", {"username": EMAIL, "password": PASSWORD, "next": "/painel/"}
+        )
+
+    def test_a_suspended_account_loses_the_panel(self):
+        member = make_member(user=make_staff())
+        self.assertEqual(self.log_in(self.client).status_code, 302)
+        self.assertEqual(self.client.get("/painel/").status_code, 200)
+
+        member.suspend()
+
+        self.assertEqual(self.client.get("/painel/").status_code, 302)
+        self.assertEqual(self.client.get("/pt-br/").status_code, 302)
+        refused = self.log_in()
+        self.assertContains(refused, "E-mail ou senha errados")
+        self.client_class().post("/painel/senha/", {"email": EMAIL})
+        self.assertEqual(mail.outbox, [])
+
+        member.reactivate()
+
+        self.assertEqual(self.log_in().status_code, 302)
+
+    def test_the_family_password_never_lengthens_a_suspended_panel_session(self):
+        SiteSettings.get().set_view_password(FAMILY_PASSWORD)
+        member = make_member(user=make_staff())
+        self.log_in(self.client)
+        self.assertLessEqual(self.client.session.get_expiry_age(), STAFF_SESSION_AGE)
+        member.suspend()
+
+        self.client.post("/entrar/", {"password": FAMILY_PASSWORD, "next": "/"})
+        self.assertEqual(self.client.get("/pt-br/").status_code, 200)
+        member.reactivate()
+
+        self.assertEqual(self.client.get("/painel/").status_code, 302)
+
+    def test_suspending_never_locks_the_owner_out(self):
+        make_member(user=make_staff(superuser=True)).suspend()
+
+        self.assertEqual(self.log_in(self.client).status_code, 302)
+        self.assertEqual(self.client.get("/painel/").status_code, 200)
+        self.client_class().post("/painel/senha/", {"email": EMAIL})
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_staff_without_an_account_still_log_in(self):
+        make_staff()
+
+        self.assertEqual(self.log_in(self.client).status_code, 302)
+        self.assertEqual(self.client.get("/painel/").status_code, 200)
+        self.client_class().post("/painel/senha/", {"email": EMAIL})
+        self.assertEqual(len(mail.outbox), 1)

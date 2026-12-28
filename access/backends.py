@@ -3,11 +3,24 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
 
 
+def is_suspended(user) -> bool:
+    """The relative's account of this panel user is suspended.
+
+    Never for a superuser: the owner must not lock themselves out.
+    """
+    member = getattr(user, "member", None)
+    return member is not None and not member.is_active and not user.is_superuser
+
+
 class EmailBackend(ModelBackend):
     """Finds an active staff account by its e-mail (upper or lower case alike).
 
     Permissions are checked as usual (inherited from ModelBackend).
     """
+
+    def user_can_authenticate(self, user):
+        # Django asks on every login and on every request of an open session.
+        return super().user_can_authenticate(user) and not is_suspended(user)
 
     def authenticate(self, request, username=None, password=None, **kwargs):
         email = (username or kwargs.get("email") or "").strip()
