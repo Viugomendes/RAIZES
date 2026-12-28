@@ -329,6 +329,11 @@ An invitation works only once and for 7 days, and the page shows it only
 once. If it was lost or expired, press **Invite to the site** again: the
 earlier one stops working.
 
+The site then shows your relative a **My page** button (*Minha página* / *Mi
+página*) at the top. On the page of anybody else, they read what that person
+is to them (*É sua tia-avó* / *Es tu tía abuela*) and the path between the two,
+person by person. Whoever enters with the family password does not see this.
+
 The page warns you when the link will not reach your relative:
 
 - **Only this computer:** you opened the panel at `localhost`. Start the site

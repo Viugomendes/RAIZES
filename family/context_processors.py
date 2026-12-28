@@ -11,7 +11,7 @@ from .strings import header_strings
 
 
 def site(request):
-    """Family name, demo flag and the links of the language selector."""
+    """Family name, demo flag, who is looking and the links of the language selector."""
     current = get_language()
     languages = [
         {
@@ -30,6 +30,7 @@ def site(request):
         next_language["label"] = gettext("Change language to %(language)s") % {
             "language": next_language["name"]
         }
+    member = getattr(request, "member", None)
     return {
         "family_name": family_name(),
         # A viewer's own device (never staff, never the static export): can leave.
@@ -38,6 +39,8 @@ def site(request):
             and request.session.get(SESSION_KEY)
             and not request.user.is_staff
         ),
+        # The person of the relative who is looking; None for a visitor.
+        "my_person": member.person if member else None,
         "is_demo": settings.RAIZES_DATASET == "demo",
         "site_languages": languages,
         "current_language": languages[position],

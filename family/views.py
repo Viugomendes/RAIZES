@@ -59,7 +59,8 @@ def person_detail(request, identifier):
         Person.objects.select_related("birth_place", "death_place", "resting_place", "lives_in"),
         identifier=identifier,
     )
-    context = build_person_page(person)
+    member = getattr(request, "member", None)
+    context = build_person_page(person, viewer=member.person if member else None)
     return render(request, "family/person_detail.html", context)
 
 

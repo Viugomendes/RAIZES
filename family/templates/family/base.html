@@ -35,6 +35,12 @@
         <span class="nav-label">{% translate "Search" %}</span>
       </a>
     </nav>
+    {% if my_person %}
+      <a class="my-page" href="{% url 'family:person_detail' my_person.identifier %}"{% if is_me %} aria-current="page"{% endif %}>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>
+        <span>{% translate "My page" %}</span>
+      </a>
+    {% endif %}
     {% include "family/_theme_button.html" %}
     <a class="flag header-button" href="{{ next_language.url }}" lang="{{ next_language.code }}" hreflang="{{ next_language.code }}" title="{{ next_language.label }}" aria-label="{{ next_language.label }}">
       {% if current_language.code == "pt-br" %}<svg viewBox="0 0 20 14" aria-hidden="true" focusable="false"><rect width="20" height="14" fill="#009b3a"/><path d="M10 2 18 7 10 12 2 7z" fill="#fedf00"/><circle cx="10" cy="7" r="3" fill="#002776"/></svg>

@@ -1,0 +1,15 @@
+{% load i18n %}{# Only for a relative with their own device: what this person is to them, step by step. #}
+<section class="relationship" aria-labelledby="relationship-title">
+  {% if is_me %}
+    <h2 id="relationship-title">{% translate "This is your page" %}</h2>
+  {% elif relationship %}
+    <h2 id="relationship-title">{% if person.is_deceased %}{% blocktranslate with phrase=relationship.phrase %}Was {{ phrase }}{% endblocktranslate %}{% else %}{% blocktranslate with phrase=relationship.phrase %}Is {{ phrase }}{% endblocktranslate %}{% endif %}</h2>
+    <ol class="path" aria-label="{% translate 'The path from you to this person' %}">
+      <li class="path-start">{% translate "You" %}</li>
+      {% for step in relationship.steps %}<li class="path-step"><a href="{% url 'family:person_detail' step.person.identifier %}"{% if forloop.last %} aria-current="page"{% endif %}><span class="path-label">{{ step.label }}</span> <span class="path-name">{{ step.person.full_name }}</span></a></li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <h2 id="relationship-title">{% translate "You are not linked in the tree yet" %}</h2>
+  {% endif %}
+</section>

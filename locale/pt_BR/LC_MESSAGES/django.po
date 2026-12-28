@@ -1983,3 +1983,25 @@ msgstr[1] "Corrija os erros abaixo."
 
 msgid "If disabled, the current password for this user will be lost."
 msgstr "Se você desativar, a senha atual dessa pessoa se perde."
+
+# --- Minha página e o que somos um do outro (2026-12-28) ---
+msgid "My page"
+msgstr "Minha página"
+
+msgid "This is your page"
+msgstr "Esta é a sua página"
+
+msgid "Is %(phrase)s"
+msgstr "É %(phrase)s"
+
+msgid "Was %(phrase)s"
+msgstr "Era %(phrase)s"
+
+msgid "The path from you to this person"
+msgstr "O caminho de você até esta pessoa"
+
+msgid "You"
+msgstr "Você"
+
+msgid "You are not linked in the tree yet"
+msgstr "Ainda não há ligação entre você e esta pessoa na árvore"

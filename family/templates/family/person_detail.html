@@ -34,6 +34,8 @@
     </div>
   </header>
 
+  {% if my_person %}{% include "family/_relationship.html" %}{% endif %}
+
   {# ---------- Section 1: basic data, calculated from the fields and the unions ---------- #}
   <section id="basic-data" class="page-section">
     <h2>{% translate "Basic data" %}</h2>

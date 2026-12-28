@@ -11,9 +11,10 @@ from django.utils.safestring import SafeString
 from django.utils.translation import gettext as _
 
 from .graph import load_family_graph
-from .kinship import ADOPTIVE, FOSTER
+from .kinship import ADOPTIVE, FOSTER, FamilyGraph
 from .markup import LinkTargets, render_text
 from .models import TEXT_SECTIONS, Person, Union
+from .relationship import Relationship, describe
 from .youtube import embed_url, watch_url
 
 
@@ -84,8 +85,18 @@ def union_period(union: Union) -> str:
     return ""
 
 
-def build_person_page(person: Person) -> dict:
-    """The values used by the template family/person_detail.html."""
+def relationship_between(graph: FamilyGraph, viewer: Person, person: Person) -> Relationship | None:
+    """What the person is to the relative who is looking."""
+    sexes = dict(Person.objects.values_list("identifier", "sex"))
+    unions = {union.pk: (union.kind, union.is_ended) for union in Union.objects.all()}
+    return describe(graph, viewer.identifier, person.identifier, sexes, unions)
+
+
+def build_person_page(person: Person, viewer: Person | None = None) -> dict:
+    """The values used by the template family/person_detail.html.
+
+    `viewer` is the relative who is looking, or None for a visitor.
+    """
     graph = load_family_graph()
     me = person.identifier
     targets = LinkTargets.from_database()
@@ -94,10 +105,14 @@ def build_person_page(person: Person) -> dict:
     siblings = graph.siblings(me)
     grandchildren = graph.grandchildren(me)
     union_records = graph.unions_of(me)
+    is_me = viewer == person
+    relationship = relationship_between(graph, viewer, person) if viewer and not is_me else None
 
     needed = {relative.person for relative in parents}
     needed |= set(siblings.all) | set(grandchildren)
     needed |= {child for record in union_records for child, _kind in record.children}
+    if relationship:
+        needed |= {identifier for identifier, _label in relationship.steps}
     people = {
         relative.identifier: relative
         for relative in Person.objects.filter(identifier__in=needed)
@@ -146,6 +161,15 @@ def build_person_page(person: Person) -> dict:
     video_id = person.youtube_id
     return {
         "person": person,
+        "is_me": is_me,
+        "relationship": relationship
+        and {
+            "phrase": relationship.phrase,
+            "steps": [
+                {"person": people[identifier], "label": label}
+                for identifier, label in relationship.steps
+            ],
+        },
         "parents": [
             RelativeView(people[relative.person], link_note(relative.kind))
             for relative in parents
