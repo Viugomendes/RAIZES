@@ -41,7 +41,7 @@ class Relative(NamedTuple):
 
 @dataclass(frozen=True)
 class Siblings:
-    full: list[str] = field(default_factory=list)  # children of the same union
+    full: list[str] = field(default_factory=list)  # the same two parents, or the same union
     half: list[str] = field(default_factory=list)  # one parent in common
     step: list[str] = field(default_factory=list)  # linked only by who raised them
 
@@ -187,11 +187,11 @@ class FamilyGraph:
             return None
         own_unions = {union.id for union, kind in self._unions_as_child[person] if kind != FOSTER}
         other_unions = {union.id for union, kind in self._unions_as_child[other] if kind != FOSTER}
-        if own_unions & other_unions:
+        close = [p for p in shared if own_parents[p] != FOSTER and other_parents[p] != FOSTER]
+        # A couple who married again has two unions, with the same two parents.
+        if own_unions & other_unions or len(close) > 1:
             return "full"
-        if any(own_parents[p] != FOSTER and other_parents[p] != FOSTER for p in shared):
-            return "half"
-        return "step"
+        return "half" if close else "step"
 
     def _in_direct_line(self, person: str, other: str) -> bool:
         """True when one of them is an ancestor of the other."""
@@ -200,8 +200,9 @@ class FamilyGraph:
     def siblings(self, person: str) -> Siblings:
         """Full, half and step siblings. Each sibling is in exactly one group.
 
-        - full: both are children of the same union, by blood or adoption;
-        - half: they share a parent by blood or adoption, but not the union;
+        - full: both are children, by blood or adoption, of the same union or
+          of the same two parents (a couple who married again has two unions);
+        - half: they share only one parent by blood or adoption;
         - step: the only parent they share raised one of them (a stepfather's
           own child, for example).
 

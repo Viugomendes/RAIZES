@@ -200,6 +200,25 @@ class SiblingsTests(SimpleTestCase):
         self.assertEqual(graph.siblings("c").full, ["d"])
         self.assertEqual(graph.siblings("d").full, ["c"])
 
+    def test_children_of_a_couple_who_married_again_are_full_siblings(self):
+        for second in ("mother father", "father mother"):
+            graph = family(union("mother father", "c"), union(second, "d", adoptive="e"))
+            with self.subTest(second=second):
+                self.assertEqual(graph.siblings("c").full, ["d", "e"])
+                self.assertEqual(graph.siblings("d").full, ["c", "e"])
+                self.assertEqual(graph.siblings("c").all, ["d", "e"])
+
+    def test_child_the_couple_only_raised_is_still_a_step_sibling(self):
+        graph = family(union("mother father", "c"), union("mother father", foster="d"))
+
+        self.assertEqual(graph.siblings("c").step, ["d"])
+        self.assertEqual(graph.siblings("c").full, [])
+
+    def test_children_of_one_parent_and_two_unknown_partners_are_half_siblings(self):
+        graph = family(union("mother", "c"), union("mother", "d"))
+
+        self.assertEqual(graph.siblings("c").half, ["d"])
+
     def test_child_of_mother_and_stepfather_is_a_half_sibling(self):
         graph = family(
             union("mother father", "me"),
