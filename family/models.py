@@ -452,14 +452,18 @@ class Union(models.Model):
 
     def _descent_errors(self) -> dict:
         """Nobody can be their own ancestor: a partner cannot be a child of
-        this union, nor descend from one (ChildLink.clean checks new children)."""
+        this union, nor descend from one.
+
+        Only a partner who changed is checked: ChildLink.clean checks the
+        children, and wrong data can be corrected by removing the child."""
         if self.pk is None:
             return {}  # no children yet
         children = [link.child for link in self.child_links.select_related("child")]
+        stored = Union.objects.filter(pk=self.pk).values_list("partner1_id", "partner2_id").first() or ()
         errors = {}
         for field in ("partner1", "partner2") if children else ():
             partner_id = getattr(self, f"{field}_id")
-            if partner_id is None:
+            if partner_id is None or partner_id in stored:
                 continue
             above = {partner_id} | ancestor_ids({partner_id})
             for child in children:

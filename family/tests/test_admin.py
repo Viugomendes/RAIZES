@@ -297,6 +297,29 @@ class UnionAdminTests(AdminTestCase):
         self.assertEqual(len(warnings), 1)
         self.assertIn("[[ninguem-1]]", warnings[0])
 
+    def test_a_wrong_child_can_be_removed_when_somebody_is_already_their_own_ancestor(self):
+        union = make_union(self.ramon, self.carmen, children=[self.javier])
+        make_union(self.javier, children=[make_person("Leo", "García", birth_date="2015")])
+        # Saved without the checks, as before they existed: Leo with his own grandmother.
+        Union.objects.filter(pk=union.pk).update(partner2=Person.objects.get(given_name="Leo"))
+        link = union.child_links.get()
+        form = {
+            **self.form,
+            "partner2": str(Person.objects.get(given_name="Leo").pk),
+            **inline_children((self.javier, "biological"), initial=1),
+            "child_links-0-id": str(link.pk),
+            "child_links-0-union": str(union.pk),
+        }
+        url = f"/painel/family/union/{union.pk}/change/"
+
+        kept = self.client.post(url, form)
+        self.assertEqual(kept.status_code, 200)
+        self.assertTrue(union.child_links.exists())
+
+        removed = self.client.post(url, {**form, "child_links-0-DELETE": "on"})
+        self.assertRedirects(removed, "/painel/family/union/")
+        self.assertFalse(union.child_links.exists())
+
     def test_ancestor_as_child_shows_an_error_when_editing(self):
         make_union(self.ramon, self.carmen, children=[self.javier])
         javier_union = make_union(self.javier)
