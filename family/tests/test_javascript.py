@@ -369,12 +369,24 @@ class TreeViewTests(JavaScriptTestCase):
         tablet = {"width": 701, "height": 500}
         limit = {"width": 700, "height": 500}
 
-        result = self.view(*[["opensWhole", self.DEMO, size, people] for size in (self.COMPUTER, tablet, limit, self.PHONE)])
+        result = self.view(*[["opensWhole", self.DEMO, size, people, 800] for size in (self.COMPUTER, tablet, limit, self.PHONE)])
 
         self.assertEqual(result, [True, True, False, False])
 
+    def test_a_phone_on_its_side_also_opens_on_a_person_but_not_a_laptop(self):
+        windows = [(667, 375), (844, 390), (932, 430), (1280, 600), (1366, 768)]
+
+        result = self.view(
+            *[
+                ["opensWhole", self.DEMO, {"width": width - 42, "height": height * 0.7}, [self.FAR, self.LIA], height]
+                for width, height in windows
+            ]
+        )
+
+        self.assertEqual(result, [False, False, False, True, True])
+
     def test_small_family_with_readable_names_opens_whole_on_a_phone(self):
-        self.assertEqual(self.view(["opensWhole", self.ALONE, self.PHONE, [self.LIA]]), [True])
+        self.assertEqual(self.view(["opensWhole", self.ALONE, self.PHONE, [self.LIA], 740]), [True])
 
     def test_opens_on_the_person_asked_for_or_the_central_one_or_the_one_in_the_middle(self):
         people = [self.FAR, self.MIDDLE, self.LIA]

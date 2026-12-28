@@ -117,10 +117,22 @@
 
   // A computer opens on the whole family; a phone, on a person with a readable name.
   function open() {
-    if (View.opensWhole(whole, size, people)) {
+    if (View.opensWhole(whole, size, people, window.innerHeight)) {
       fit(false);
     } else {
       goToStart();
+    }
+  }
+
+  // On a phone on its side the heading takes half of the screen: if the person
+  // the tree opened on is below the edge, scroll the page just enough.
+  function scrollToStart() {
+    if (showsWhole || !anchor || isFull()) {
+      return;
+    }
+    var link = svg.querySelector('a.person[data-id="' + anchor.id + '"]');
+    if (link.getBoundingClientRect().bottom > window.innerHeight) {
+      frame.scrollIntoView({ block: "nearest" });
     }
   }
 
@@ -134,6 +146,7 @@
     } else {
       zoomAt(view, 1); // same place and same size of letters, within the new limits
     }
+    scrollToStart();
   }
 
   // ----- Mouse wheel -----
@@ -332,6 +345,7 @@
     link.focus();
   } else {
     open();
+    scrollToStart();
   }
 
   function whenSizeChanges() {

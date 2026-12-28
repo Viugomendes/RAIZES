@@ -18,6 +18,7 @@
   var SMALLEST = 12; // pixels: no name is smaller than this when it opens on a person
   var LARGEST = 28; // pixels: every name reaches this at the maximum zoom
   var NARROW = 700; // pixels: up to this width (phones) the tree opens on a person
+  var SHORT = 500; // pixels: the same up to this window height (phones on their side)
   var BEYOND = 0.6; // zooming out stops at this share of the whole-family scale
 
   function fonts(people) {
@@ -71,9 +72,9 @@
 
   // Computers open on the whole family. Phones too, but only if every name can
   // be read; otherwise they open on one person.
-  function opensWhole(whole, size, people) {
+  function opensWhole(whole, size, people, windowHeight) {
     var smallest = Math.min.apply(null, fonts(people)) * limits(whole, size, people).whole;
-    return size.width > NARROW || smallest >= SMALLEST;
+    return (size.width > NARROW && windowHeight > SHORT) || smallest >= SMALLEST;
   }
 
   // Zoom keeping the given point of the drawing under the same screen point.

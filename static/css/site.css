@@ -2288,6 +2288,7 @@ body.map-is-full {
   /* The tree opens on one person: room for the generations around them. */
   #family-tree {
     height: 60vh;
+    min-height: 0; /* a small phone on its side */
   }
 
   .brand {
