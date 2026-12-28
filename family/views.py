@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404, render
 
 from access.middleware import is_exporting
 
-from .images import VariantError, make_variant, parse_variant_path
+from .images import VariantError, is_known_image, make_variant, parse_variant_path
 from .markup import LinkTargets, render_text
 from .models import Clip, Person, Photo, Recipe
 from .person_page import build_person_page
@@ -77,9 +77,10 @@ def family_data(request):
 
 
 def media_variant(request, path):
-    """A smaller copy of a photo, made on request (only while working locally)."""
+    """A smaller copy of a photo, made on request: only of photos the database
+    uses, so a deleted one is no longer seen at its old address."""
     parsed = parse_variant_path(path)
-    if parsed is None:
+    if parsed is None or not is_known_image(parsed[1]):
         raise Http404
     try:
         file = make_variant(parsed[1], parsed[0])

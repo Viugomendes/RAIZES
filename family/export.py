@@ -17,6 +17,7 @@ from urllib.parse import unquote
 
 from django.conf import settings
 from django.contrib.staticfiles import finders
+from django.db.models import ImageField
 from django.utils import translation
 from django.utils.translation import gettext as _
 from django_distill.errors import DistillError
@@ -27,8 +28,8 @@ from django_distill.utils import get_langs
 from access.middleware import exporting
 from config.files import rename, swap
 
-from .models import Clip, Person, Photo, Recipe
-from .images import URL_PREFIX, VariantError, make_variant, parse_variant_path
+from .models import Clip
+from .images import URL_PREFIX, VariantError, make_variant, media_fields, parse_variant_path
 from .site_data import update_history
 from .textcheck import all_text_problems
 
@@ -289,7 +290,7 @@ def _write_media(output_dir: Path) -> None:
     # Only files the database knows can be published: an address typed in a
     # text cannot send any other file of the media folder.
     known_images = set()
-    for model, field in ((Person, "photo"), (Photo, "image"), (Recipe, "photo")):
+    for model, field in media_fields(ImageField):
         known_images |= set(model.objects.exclude(**{field: ""}).values_list(field, flat=True))
     known_clips = set(Clip.objects.values_list("file", flat=True))
 

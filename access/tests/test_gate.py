@@ -22,7 +22,7 @@ from access.middleware import SESSION_KEY
 from access.models import SiteSettings, ViewerDevice
 from access.tests import clear_caches
 from family.export import export_site
-from family.models import Clip
+from family.models import Clip, Photo
 from family.tests.base import DemoFamilyTestCase
 from family.tests.test_images import save_image
 
@@ -246,6 +246,7 @@ class GateTests(TestCase):
         override.enable()
         self.addCleanup(override.disable)
         save_image(media / "photos" / "avo.jpg")
+        Photo.objects.create(image="photos/avo.jpg")
         clip = media / "clips" / "conversa.mp3"
         clip.parent.mkdir(parents=True)
         clip.write_bytes(b"ID3 not really a song")

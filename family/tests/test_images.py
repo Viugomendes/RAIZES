@@ -17,7 +17,7 @@ from family.images import (
     make_variant,
     variant_url,
 )
-from family.models import Clip
+from family.models import Clip, Person, Photo, Recipe
 
 
 def save_image(path: Path, size=(3000, 2000), exif_gps=False, orientation=None) -> None:
@@ -194,6 +194,7 @@ class VariantUrlTests(SimpleTestCase):
 class VariantViewTests(VariantTestCase, TestCase):
     def test_copy_is_served_while_working_locally(self):
         save_image(self.media / "photos" / "big.jpg")
+        Photo.objects.create(image="photos/big.jpg")
 
         response = self.client.get(f"/media/v/{THUMB}/photos/big.jpg.jpg")
 
@@ -205,6 +206,35 @@ class VariantViewTests(VariantTestCase, TestCase):
     def test_unknown_copy_is_a_404(self):
         self.assertEqual(self.client.get(f"/media/v/{THUMB}/photos/none.jpg.jpg").status_code, 404)
         self.assertEqual(self.client.get("/media/v/123/photos/none.jpg.jpg").status_code, 404)
+
+    def test_every_kind_of_photo_is_served(self):
+        for name in ("photos/a.jpg", "people/b.jpg", "recipes/c.jpg"):
+            save_image(self.media / name, size=(60, 40))
+        Photo.objects.create(image="photos/a.jpg")
+        Person.objects.create(given_name="Lia", photo="people/b.jpg")
+        Recipe.objects.create(slug="bolo", title="Bolo", photo="recipes/c.jpg")
+
+        for name in ("photos/a.jpg", "people/b.jpg", "recipes/c.jpg"):
+            with self.subTest(name=name), self.assertNumQueries(1):
+                response = self.client.get(f"/media/v/{THUMB}/{name}.jpg")
+                response.close()
+                self.assertEqual(response.status_code, 200)
+
+    def test_a_deleted_photo_is_no_longer_served(self):
+        save_image(self.media / "photos" / "big.jpg", size=(60, 40))
+        photo = Photo.objects.create(image="photos/big.jpg")
+        address = f"/media/v/{THUMB}/photos/big.jpg.jpg"
+        self.client.get(address).close()
+
+        photo.delete()
+
+        self.assertTrue((self.media / "photos" / "big.jpg").is_file())
+        self.assertEqual(self.client.get(address).status_code, 404)
+
+    def test_an_image_the_database_does_not_know_is_a_404(self):
+        save_image(self.media / "photos" / "stray.jpg", size=(60, 40))
+
+        self.assertEqual(self.client.get(f"/media/v/{THUMB}/photos/stray.jpg.jpg").status_code, 404)
 
     def test_originals_are_not_served(self):
         save_image(self.media / "photos" / "big.jpg")

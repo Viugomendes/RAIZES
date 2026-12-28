@@ -15,7 +15,9 @@ import os
 import tempfile
 from pathlib import Path, PurePosixPath
 
+from django.apps import apps
 from django.conf import settings
+from django.db.models import FileField, ImageField
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 TREE = 128  # round photo inside the circles of the tree
@@ -38,6 +40,25 @@ def variant_url(name: str, width: int) -> str:
     if not name:
         return ""
     return f"{settings.MEDIA_URL}{URL_PREFIX}/{width}/{name}.jpg"
+
+
+def media_fields(kind=FileField) -> list:
+    """(model, field name) of every field of the family that holds a file."""
+    return [
+        (model, field.name)
+        for model in apps.get_app_config("family").get_models()
+        for field in model._meta.get_fields()
+        if isinstance(field, kind)
+    ]
+
+
+def is_known_image(name: str) -> bool:
+    """True when the database uses this image (one query for all the fields)."""
+    first, *others = (
+        model.objects.filter(**{field: name}).order_by().values("pk")
+        for model, field in media_fields(ImageField)
+    )
+    return first.union(*others).exists()
 
 
 def _original(name: str) -> Path:
