@@ -1103,8 +1103,8 @@ msgstr "Aperte Ctrl+C para parar."
 msgid "Restores a backup made by the backup command."
 msgstr "Restaura uma cópia feita pelo comando backup."
 
-msgid "Serves the site and the panel to the devices of the home network."
-msgstr "Serve o site e o painel aos aparelhos da rede da casa."
+msgid "Opens the site and the panel on this computer. With --rede, also on the devices of the home network."
+msgstr "Abre o site e o painel neste computador. Com --rede, também nos aparelhos da rede da casa."
 
 msgid "Sets up Raízes: language, family name, view password and the owner's account."
 msgstr "Instala o Raízes: idioma, nome da família, senha de visualização e a conta de quem administra o site."

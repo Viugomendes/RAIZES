@@ -1332,7 +1332,7 @@ class HelpTests(SimpleTestCase):
 
     # A text of each command's own help, in Portuguese.
     COMMANDS = {
-        "servir": "Serve o site e o painel",
+        "servir": "Abre o site e o painel",
         "instalar": "Instala o Raízes",
         "restaurar": "Restaura uma cópia",
         "backup": "Salva a pasta de dados",

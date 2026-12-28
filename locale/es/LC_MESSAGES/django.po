@@ -1104,8 +1104,8 @@ msgstr "Pulsa Ctrl+C para detener."
 msgid "Restores a backup made by the backup command."
 msgstr "Restaura una copia hecha por el comando backup."
 
-msgid "Serves the site and the panel to the devices of the home network."
-msgstr "Sirve el sitio y el panel a los dispositivos de la red de la casa."
+msgid "Opens the site and the panel on this computer. With --rede, also on the devices of the home network."
+msgstr "Abre el sitio y el panel en este ordenador. Con --rede, también en los dispositivos de la red de la casa."
 
 msgid "Sets up Raízes: language, family name, view password and the owner's account."
 msgstr "Instala Raízes: idioma, nombre de la familia, contraseña de visualización y la cuenta de quien administra el sitio."
