@@ -14,6 +14,11 @@
 /dist.raizes-new/
 /dist.raizes-old/
 
+# Notes and reports of whoever works on the site: they may name the real family.
+/docs/
+/reports/
+/research_notes/
+
 # Secrets and local configuration.
 .env
 .env.*
