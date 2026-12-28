@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from .fields import PartialDateField, parse_stored_date
-from .identifiers import is_valid_identifier, suggest_identifier
+from .identifiers import MAX_LENGTH, is_valid_identifier, suggest_identifier
 from .youtube import extract_video_id
 
 # The free texts of a person's page: (field name, title of the section).
@@ -95,7 +95,7 @@ class Person(models.Model):
 
     identifier = models.CharField(
         _("identifier"),
-        max_length=80,
+        max_length=MAX_LENGTH,
         unique=True,
         blank=True,
         help_text=_(

@@ -1,7 +1,7 @@
 """The stable identifier of a person: name-surname-year."""
 from django.test import SimpleTestCase
 
-from family.identifiers import is_valid_identifier, suggest_identifier
+from family.identifiers import MAX_LENGTH, is_valid_identifier, suggest_identifier
 
 
 def nothing_taken(identifier):
@@ -57,6 +57,27 @@ class SuggestIdentifierTests(SimpleTestCase):
     def test_person_without_surname(self):
         self.assertEqual(
             suggest_identifier("Benedita", "", 1890, nothing_taken), "benedita-1890"
+        )
+
+    def test_long_names_are_cut_to_the_room_of_the_field_and_keep_the_year(self):
+        identifier = suggest_identifier("A" * 99, "García", 1962, nothing_taken)
+
+        self.assertEqual(identifier, "a" * 75 + "-1962")
+
+    def test_cut_identifiers_are_still_unique(self):
+        taken = set()
+        for year in (1962, 1962, 1962, None, None):
+            taken.add(suggest_identifier("A" * 99, "García", year, taken.__contains__))
+
+        self.assertEqual(len(taken), 5)
+        for identifier in taken:
+            with self.subTest(identifier=identifier):
+                self.assertLessEqual(len(identifier), MAX_LENGTH)
+                self.assertTrue(is_valid_identifier(identifier))
+
+    def test_the_cut_never_leaves_two_hyphens_together(self):
+        self.assertEqual(
+            suggest_identifier("A" * 74, "García", 1962, nothing_taken), "a" * 74 + "-1962"
         )
 
 

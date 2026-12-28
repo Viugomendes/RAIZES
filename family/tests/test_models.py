@@ -41,6 +41,13 @@ class PersonIdentifierTests(TestCase):
     def test_unknown_birth_year_uses_a_number(self):
         self.assertEqual(make_person("Maria", "Silva").identifier, "maria-silva-1")
 
+    def test_identifier_of_a_very_long_name_fits_the_field(self):
+        person = make_person("A" * 99, "García", birth_date="1962")
+
+        self.assertLessEqual(len(person.identifier), Person._meta.get_field("identifier").max_length)
+        self.assertTrue(person.identifier.endswith("-1962"))
+        person.full_clean()  # the form accepts it again when the person is edited
+
     def test_typed_identifier_is_kept(self):
         person = make_person(identifier="el-moncho-1962", birth_date="1962")
 
