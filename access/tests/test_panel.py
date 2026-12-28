@@ -32,6 +32,8 @@ def make_device(site, name="Tablet", minutes_ago=0, **extra):
 
 class SettingsPageTests(TestCase):
     def setUp(self):
+        # A page in Spanish leaves Spanish active for the next test.
+        self.addCleanup(translation.deactivate)
         self.owner = make_staff(superuser=True)
         self.client.force_login(self.owner)
         self.site = SiteSettings.get()
@@ -99,6 +101,8 @@ class SettingsPageTests(TestCase):
 
 class ConnectedPageTests(TestCase):
     def setUp(self):
+        # A page in Spanish leaves Spanish active for the next test.
+        self.addCleanup(translation.deactivate)
         self.client.force_login(make_staff(superuser=True))
         self.site = SiteSettings.get()
         self.site.set_view_password(OLD)
