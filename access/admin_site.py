@@ -57,6 +57,14 @@ DJANGO_TEXTS = (
         "protected related objects:"
     ),
     gettext_noop("Yes, I’m sure"),
+    # Django's say "usted" in Spanish, and give every name the same gender.
+    gettext_noop("Select %s to change"),
+    gettext_noop("The {name} “{obj}” was added successfully."),
+    gettext_noop("You may edit it again below."),
+    gettext_noop("The {name} “{obj}” was added successfully. You may add another {name} below."),
+    gettext_noop("The {name} “{obj}” was changed successfully."),
+    gettext_noop("The {name} “{obj}” was changed successfully. You may edit it again below."),
+    gettext_noop("The {name} “{obj}” was changed successfully. You may add another {name} below."),
     # The pages of a forgotten password: in Spanish Django mixes "tú" and "usted".
     gettext_noop(
         "Forgotten your password? Enter your email address below, and we’ll email "

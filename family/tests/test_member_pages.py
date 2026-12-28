@@ -120,7 +120,7 @@ class MemberPagesTests(DemoFamilyTestCase):
     def test_a_distant_relative_reads_well_in_the_sentence(self):
         alice = Person.objects.get(identifier="alice-loureiro-2016")
         client = self.connect(Client(), Member.objects.create(person=alice))
-        for language, sentence in (("pt-br", "É uma parente sua"), ("es", "Es una pariente tuya")):
+        for language, sentence in (("pt-br", "É uma parente sua"), ("es", "Es una familiar tuya")):
             with self.subTest(language=language):
                 html = self.person_page("sofia-ipe-2006", language, client)
                 self.assertEqual(self.sentence(html), sentence)

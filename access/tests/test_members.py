@@ -1,10 +1,12 @@
 """Accounts of relatives: one per person, managed by the owner only, and the
 devices on which the site recognises them."""
 import datetime
+from html import unescape
 from unittest import mock
 
 from django.contrib.auth import SESSION_KEY as AUTH_SESSION_KEY
 from django.contrib.auth.models import AnonymousUser, Group, Permission, User
+from django.contrib.messages import get_messages
 from django.core import mail
 from django.core.management.sql import emit_post_migrate_signal
 from django.db import IntegrityError, connection, transaction
@@ -14,6 +16,7 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import strip_tags
 
 from access.admin_site import site as admin_site
 from access.devices import connect
@@ -190,6 +193,56 @@ class MemberPanelTests(TestCase):
                 self.assertContains(response, words)
                 self.assertContains(response, f'value="{sure}"')
 
+    def test_a_person_who_already_has_an_account_is_said_plainly(self):
+        self.client.force_login(make_staff(superuser=True))
+        member = make_member()
+
+        for language, words in (
+            ("pt-br", "Esta pessoa já tem uma conta. Procure na lista de contas."),
+            ("es", "Esta persona ya tiene una cuenta. Búscala en la lista de cuentas."),
+        ):
+            with self.subTest(language=language):
+                response = self.client.post(
+                    reverse("admin:access_member_add"),
+                    {"person": member.person_id, "user": ""},
+                    HTTP_ACCEPT_LANGUAGE=language,
+                )
+                self.assertContains(response, words)
+        self.assertEqual(Member.objects.count(), 1)
+
+    def test_the_messages_of_the_panel_are_well_written(self):
+        # Django's own say "usted" in Spanish, and "o conta" in Portuguese.
+        self.client.force_login(make_staff(superuser=True))
+        cases = {
+            "pt-br": ("Escolha para modificar: conta", "Salvo: conta “%s”.", "Você pode editar de novo abaixo.", "Você pode adicionar outro registro (conta) abaixo."),
+            "es": ("Elige para modificar: cuenta", "Guardado: cuenta “%s”.", "Puedes volver a editarlo abajo.", "Puedes agregar otro registro (cuenta) abajo."),
+        }
+        for (language, (title, saved, again, more)), first in zip(cases.items(), ("Dalva", "Olga")):
+            self.assertContains(self.client.get(URL, HTTP_ACCEPT_LANGUAGE=language), title)
+            for number, (button, end) in enumerate(
+                (("_save", ""), ("_continue", f" {again}"), ("_addanother", f" {more}"))
+            ):
+                person = Person.objects.create(given_name=f"{first} {number}", surname="Oliveira")
+                name = saved % person.full_name
+                for action in ("add", "change"):
+                    with self.subTest(language=language, button=button, action=action):
+                        page = (
+                            reverse("admin:access_member_add")
+                            if action == "add"
+                            else reverse("admin:access_member_change", args=[person.member.pk])
+                        )
+                        response = self.client.post(
+                            page,
+                            {"person": person.pk, "user": "", button: "1"},
+                            HTTP_ACCEPT_LANGUAGE=language,
+                        )
+                        self.assertEqual(response.status_code, 302)
+                        (message,) = [
+                            unescape(strip_tags(str(message))) for message in get_messages(response.wsgi_request)
+                        ]
+                        self.assertEqual(message, f"{name}{end}")
+                        self.client.get(URL)  # shown: gone
+
     def test_no_bulk_delete_and_the_person_cannot_be_swapped(self):
         self.client.force_login(make_staff(superuser=True))
         member = make_member()
@@ -210,7 +263,7 @@ class MemberPanelTests(TestCase):
                 response = self.client.post(
                     URL, {"action": action, "_selected_action": [member.pk]}, follow=True
                 )
-                text = "ainda pode ver o site com a senha da família"
+                text = "Quem foi suspenso ainda pode ver o site com a senha da família."
                 self.assertEqual(text in response.content.decode(), warned)
 
     def test_the_owner_deletes_an_account_with_devices(self):

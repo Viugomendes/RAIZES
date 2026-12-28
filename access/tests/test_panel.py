@@ -71,9 +71,9 @@ class SettingsPageTests(TestCase):
              "Os parentes com conta continuam conectados até a conta ser suspensa ou o aparelho ser desconectado."),
             ("es",
              "Guardar una nueva contraseña desconecta los dispositivos que entraron con la contraseña de la familia. "
-             "Los parientes con cuenta siguen conectados hasta que se suspenda su cuenta o se desconecte su dispositivo.",
+             "Los familiares con cuenta siguen conectados hasta que se suspenda su cuenta o se desconecte su dispositivo.",
              "Los dispositivos que entraron con la contraseña de la familia fueron desconectados. "
-             "Los parientes con cuenta siguen conectados hasta que se suspenda su cuenta o se desconecte su dispositivo."),
+             "Los familiares con cuenta siguen conectados hasta que se suspenda su cuenta o se desconecte su dispositivo."),
         ):
             with self.subTest(language=language):
                 self.client.defaults["HTTP_ACCEPT_LANGUAGE"] = language

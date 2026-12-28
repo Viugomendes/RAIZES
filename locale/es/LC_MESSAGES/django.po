@@ -991,10 +991,10 @@ msgid "The password needs at least 8 characters."
 msgstr "La contraseña necesita al menos 8 caracteres."
 
 msgid "Saving a new password disconnects the devices that entered with the family password. Relatives with an account stay connected until their account is suspended or their device is disconnected. The site language is chosen in the installer (the .env file) and is not changed here."
-msgstr "Guardar una nueva contraseña desconecta los dispositivos que entraron con la contraseña de la familia. Los parientes con cuenta siguen conectados hasta que se suspenda su cuenta o se desconecte su dispositivo. El idioma del sitio se elige en el instalador (el archivo .env) y no cambia aquí."
+msgstr "Guardar una nueva contraseña desconecta los dispositivos que entraron con la contraseña de la familia. Los familiares con cuenta siguen conectados hasta que se suspenda su cuenta o se desconecte su dispositivo. El idioma del sitio se elige en el instalador (el archivo .env) y no cambia aquí."
 
 msgid "The new password was saved. The devices that entered with the family password were disconnected. Relatives with an account stay connected until their account is suspended or their device is disconnected."
-msgstr "La nueva contraseña se guardó. Los dispositivos que entraron con la contraseña de la familia fueron desconectados. Los parientes con cuenta siguen conectados hasta que se suspenda su cuenta o se desconecte su dispositivo."
+msgstr "La nueva contraseña se guardó. Los dispositivos que entraron con la contraseña de la familia fueron desconectados. Los familiares con cuenta siguen conectados hasta que se suspenda su cuenta o se desconecte su dispositivo."
 
 msgid "online now"
 msgstr "en línea ahora"
@@ -1303,8 +1303,32 @@ msgstr "Reactivar las cuentas seleccionadas"
 msgid "Accounts reactivated: %(count)d."
 msgstr "Cuentas reactivadas: %(count)d."
 
-msgid "This person can still look with the family password. Change it if they should not."
-msgstr "Esta persona todavía puede ver el sitio con la contraseña de la familia. Cambia la contraseña si no debe verlo."
+msgid "Whoever is suspended can still see the site with the family password. Change the password if they should not."
+msgstr "Quien está suspendido todavía puede ver el sitio con la contraseña de la familia. Cambia la contraseña si no debe verlo."
+
+msgid "This person already has an account. Look for it in the list of accounts."
+msgstr "Esta persona ya tiene una cuenta. Búscala en la lista de cuentas."
+
+msgid "Select %s to change"
+msgstr "Elige para modificar: %s"
+
+msgid "The {name} “{obj}” was added successfully."
+msgstr "Guardado: {name} “{obj}”."
+
+msgid "You may edit it again below."
+msgstr "Puedes volver a editarlo abajo."
+
+msgid "The {name} “{obj}” was added successfully. You may add another {name} below."
+msgstr "Guardado: {name} “{obj}”. Puedes agregar otro registro ({name}) abajo."
+
+msgid "The {name} “{obj}” was changed successfully."
+msgstr "Guardado: {name} “{obj}”."
+
+msgid "The {name} “{obj}” was changed successfully. You may edit it again below."
+msgstr "Guardado: {name} “{obj}”. Puedes volver a editarlo abajo."
+
+msgid "The {name} “{obj}” was changed successfully. You may add another {name} below."
+msgstr "Guardado: {name} “{obj}”. Puedes agregar otro registro ({name}) abajo."
 
 msgid "Do you want to leave?"
 msgstr "¿Quieres salir?"
@@ -1354,7 +1378,7 @@ msgid "token (hash)"
 msgstr "código (hash)"
 
 msgid "invited by"
-msgstr "invitado por"
+msgstr "invitación creada por"
 
 msgid "valid until"
 msgstr "válida hasta"
@@ -1375,7 +1399,7 @@ msgid "This invitation no longer works"
 msgstr "Esta invitación ya no funciona"
 
 msgid "Each invitation works only once and for 7 days. Ask the person who sent it to you for a new one."
-msgstr "Cada invitación funciona una sola vez y durante 7 días. Pide una nueva a quien te la envió."
+msgstr "Cada invitación vale durante 7 días y funciona una sola vez. Pide una nueva a quien te la envió."
 
 msgid "Invitation for %(name)s"
 msgstr "Invitación para %(name)s"
@@ -1456,7 +1480,7 @@ msgid "The invitations of the backup could not be cancelled (%(error)s). Nothing
 msgstr "No se pudieron anular las invitaciones de la copia de seguridad (%(error)s). No se reemplazó nada. Revisa que el disco no esté lleno e inténtalo de nuevo, o usa otra copia."
 
 msgid "Hi, %(name)s! This is your invitation to our family site. Open this link on your phone and tap the button:\n%(url)s\nIt works only once, for %(days)d days. It is only for you: please do not forward it."
-msgstr "¡Hola, %(name)s! Esta es tu invitación al sitio de nuestra familia. Abre este enlace en tu teléfono y toca el botón:\n%(url)s\nFunciona una sola vez, durante %(days)d días. Es solo para ti: por favor, no lo reenvíes."
+msgstr "¡Hola, %(name)s! Esta es tu invitación al sitio de nuestra familia. Abre este enlace en tu teléfono y toca el botón:\n%(url)s\nVale durante %(days)d días y funciona una sola vez. Es solo para ti: por favor, no lo reenvíes."
 
 msgid "Before you send it:"
 msgstr "Antes de enviarlo:"
@@ -1652,12 +1676,6 @@ msgstr "marido"
 msgid "spouse"
 msgstr "cónyuge"
 
-msgid "companion (woman)"
-msgstr "compañera"
-
-msgid "companion (man)"
-msgstr "compañero"
-
 msgid "girlfriend"
 msgstr "novia"
 
@@ -1678,12 +1696,6 @@ msgstr "exmarido"
 
 msgid "ex-spouse"
 msgstr "excónyuge"
-
-msgid "ex-companion (woman)"
-msgstr "excompañera"
-
-msgid "ex-companion (man)"
-msgstr "excompañero"
 
 msgid "ex-girlfriend"
 msgstr "exnovia"
@@ -1716,10 +1728,10 @@ msgid "son-in-law"
 msgstr "yerno"
 
 msgid "a relative of yours (woman)"
-msgstr "una pariente tuya"
+msgstr "una familiar tuya"
 
 msgid "a relative of yours (man)"
-msgstr "un pariente tuyo"
+msgstr "un familiar tuyo"
 
 msgid "someone in your family"
 msgstr "alguien de tu familia"

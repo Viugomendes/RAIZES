@@ -127,8 +127,8 @@ class NamesByBloodTests(SimpleTestCase):
         self.assertNames("a4", ("sua avó", "tu abuela"), ("seu avô", "tu abuelo"))
         self.assertNames("a3", ("sua bisavó", "tu bisabuela"), ("seu bisavô", "tu bisabuelo"))
         self.assertNames("a2", ("sua trisavó", "tu tatarabuela"), ("seu trisavô", "tu tatarabuelo"))
-        self.assertNames("a1", ("mãe de sua trisavó", "madre de tu tatarabuela"),
-                         ("pai de seu trisavô", "padre de tu tatarabuelo"))
+        self.assertNames("a1", ("mãe da sua trisavó", "madre de tu tatarabuela"),
+                         ("pai do seu trisavô", "padre de tu tatarabuelo"))
 
     def test_descendants(self):
         self.assertNames("a2", ("sua filha", "tu hija"), ("seu filho", "tu hijo"), start="a1")
@@ -136,8 +136,8 @@ class NamesByBloodTests(SimpleTestCase):
         self.assertNames("a4", ("sua bisneta", "tu bisnieta"), ("seu bisneto", "tu bisnieto"), start="a1")
         self.assertNames("a5", ("sua trineta", "tu tataranieta"),
                          ("seu trineto", "tu tataranieto"), start="a1")
-        self.assertNames("a6", ("filha de sua trineta", "hija de tu tataranieta"),
-                         ("filho de seu trineto", "hijo de tu tataranieto"), start="a1")
+        self.assertNames("a6", ("filha da sua trineta", "hija de tu tataranieta"),
+                         ("filho do seu trineto", "hijo de tu tataranieto"), start="a1")
 
     def test_siblings_and_their_descendants(self):
         self.assertNames("b1", ("sua irmã", "tu hermana"), ("seu irmão", "tu hermano"), start="a1")
@@ -182,22 +182,22 @@ class NamesByBloodTests(SimpleTestCase):
                          ("seu primo de terceiro grau", "tu primo tercero"), start="a4")
 
     def test_descendants_of_a_cousin(self):
-        self.assertNames("b3", ("filha de sua prima", "hija de tu prima"),
-                         ("filho de seu primo", "hijo de tu primo"), start="a2")
-        self.assertNames("b4", ("neta de sua prima", "nieta de tu prima"),
-                         ("neto de seu primo", "nieto de tu primo"), start="a2")
+        self.assertNames("b3", ("filha da sua prima", "hija de tu prima"),
+                         ("filho do seu primo", "hijo de tu primo"), start="a2")
+        self.assertNames("b4", ("neta da sua prima", "nieta de tu prima"),
+                         ("neto do seu primo", "nieto de tu primo"), start="a2")
 
     def test_cousins_of_an_ancestor(self):
-        self.assertNames("b2", ("prima de sua mãe", "prima de tu madre"),
-                         ("primo de seu pai", "primo de tu padre"), start="a3")
-        self.assertNames("b2", ("prima de sua avó", "prima de tu abuela"),
-                         ("primo de seu avô", "primo de tu abuelo"), start="a4")
-        self.assertNames("b3", ("prima de segundo grau de sua mãe", "prima segunda de tu madre"),
-                         ("primo de segundo grau de seu pai", "primo segundo de tu padre"), start="a4")
+        self.assertNames("b2", ("prima da sua mãe", "prima de tu madre"),
+                         ("primo do seu pai", "primo de tu padre"), start="a3")
+        self.assertNames("b2", ("prima da sua avó", "prima de tu abuela"),
+                         ("primo do seu avô", "primo de tu abuelo"), start="a4")
+        self.assertNames("b3", ("prima de segundo grau da sua mãe", "prima segunda de tu madre"),
+                         ("primo de segundo grau do seu pai", "primo segundo de tu padre"), start="a4")
 
     def test_two_names_are_not_enough(self):
-        self.assertNames("b6", ("uma parente sua", "una pariente tuya"),
-                         ("um parente seu", "un pariente tuyo"))
+        self.assertNames("b6", ("uma parente sua", "una familiar tuya"),
+                         ("um parente seu", "un familiar tuyo"))
 
     def test_the_steps_tell_the_rest(self):
         with translation.override("pt-br"):
@@ -226,9 +226,9 @@ class NamesWithoutSexTests(SimpleTestCase):
         graph = family(*THREE_GENERATIONS)
 
         self.assertEqual(names(graph, "me", "aunt_husband", {"aunt": ""}),
-                         ("esposa de seu tio ou de sua tia", "esposa de tu tío o tía"))
+                         ("esposa do seu tio ou da sua tia", "esposa de tu tío o tía"))
         self.assertEqual(names(graph, "me", "aunt_husband", {"aunt_husband": ""}),
-                         ("cônjuge de sua tia", "cónyuge de tu tía"))
+                         ("cônjuge da sua tia", "cónyuge de tu tía"))
 
     def test_the_shared_ending_is_said_once(self):
         graph = family(*TWO_BRANCHES)
@@ -264,14 +264,14 @@ class PartnerNamesTests(SimpleTestCase):
 
     def test_partnership(self):
         self.assertPartner("partnership", False, {
-            "f": ("sua companheira", "tu compañera"),
-            "m": ("seu companheiro", "tu compañero"),
-            "": ("seu parceiro ou sua parceira", "tu pareja"),
+            "f": ("sua companheira", "tu pareja"),
+            "m": ("seu companheiro", "tu pareja"),
+            "": ("seu companheiro ou sua companheira", "tu pareja"),
         })
         self.assertPartner("partnership", True, {
-            "f": ("sua ex-companheira", "tu excompañera"),
-            "m": ("seu ex-companheiro", "tu excompañero"),
-            "": ("seu ex-parceiro ou sua ex-parceira", "tu expareja"),
+            "f": ("sua ex-companheira", "tu expareja"),
+            "m": ("seu ex-companheiro", "tu expareja"),
+            "": ("seu ex-companheiro ou sua ex-companheira", "tu expareja"),
         })
 
     def test_dating(self):
@@ -287,12 +287,12 @@ class PartnerNamesTests(SimpleTestCase):
 
     def test_unknown_kind(self):
         self.assertPartner("", False, {
-            "f": ("sua parceira", "tu pareja"),
-            "m": ("seu parceiro", "tu pareja"),
+            "f": ("sua companheira", "tu pareja"),
+            "m": ("seu companheiro", "tu pareja"),
         })
         self.assertPartner("", True, {
-            "f": ("sua ex-parceira", "tu expareja"),
-            "m": ("seu ex-parceiro", "tu expareja"),
+            "f": ("sua ex-companheira", "tu expareja"),
+            "m": ("seu ex-companheiro", "tu expareja"),
         })
 
     def test_the_latest_union_of_the_two_decides(self):
@@ -343,11 +343,11 @@ class InLawTests(SimpleTestCase):
         sexes = {"me": "m", "brother": "m"}
 
         self.assertEqual(names(self.graph, "spouse", "mother", sexes, ended),
-                         ("mãe de seu ex-marido", "madre de tu exmarido"))
+                         ("mãe do seu ex-marido", "madre de tu exmarido"))
         self.assertEqual(names(self.graph, "me", "brothers_wife", sexes, ended),
-                         ("ex-esposa de seu irmão", "exesposa de tu hermano"))
+                         ("ex-esposa do seu irmão", "exesposa de tu hermano"))
         self.assertEqual(names(self.graph, "father", "spouse", sexes, ended),
-                         ("ex-esposa de seu filho", "exesposa de tu hijo"))
+                         ("ex-esposa do seu filho", "exesposa de tu hijo"))
 
     def test_foster_links_do_not_make_in_laws(self):
         graph = family(
@@ -355,15 +355,15 @@ class InLawTests(SimpleTestCase):
         )
 
         self.assertEqual(names(graph, "spouse", "raised"),
-                         ("mãe de criação de sua esposa", "madre de crianza de tu esposa"))
+                         ("mãe de criação da sua esposa", "madre de crianza de tu esposa"))
         self.assertEqual(names(graph, "spouse", "sister"),
-                         ("irmã de criação de sua esposa", "hermana de crianza de tu esposa"))
+                         ("irmã de criação da sua esposa", "hermana de crianza de tu esposa"))
         self.assertEqual(names(graph, "raised", "spouse"),
-                         ("esposa de sua filha de criação", "esposa de tu hija de crianza"))
+                         ("esposa da sua filha de criação", "esposa de tu hija de crianza"))
 
     def test_partner_of_a_parent_who_did_not_raise_me(self):
         self.assertEqual(names(self.graph, "half", "mother", {"father": "m"}),
-                         ("esposa de seu pai", "esposa de tu padre"))
+                         ("esposa do seu pai", "esposa de tu padre"))
 
 
 class MarriedCousinsTests(SimpleTestCase):
@@ -415,11 +415,11 @@ class RelativesOfAPartnerTests(SimpleTestCase):
 
     def test_named_from_the_partner(self):
         for end, expected in {
-            "gm1": ("avó de seu marido", "abuela de tu marido"),
-            "uncle": ("tio de seu marido", "tío de tu marido"),
-            "cousin": ("prima de seu marido", "prima de tu marido"),
-            "nephew": ("sobrinho de seu marido", "sobrino de tu marido"),
-            "brothers_wife": ("cunhada de seu marido", "cuñada de tu marido"),
+            "gm1": ("avó do seu marido", "abuela de tu marido"),
+            "uncle": ("tio do seu marido", "tío de tu marido"),
+            "cousin": ("prima do seu marido", "prima de tu marido"),
+            "nephew": ("sobrinho do seu marido", "sobrino de tu marido"),
+            "brothers_wife": ("cunhada do seu marido", "cuñada de tu marido"),
         }.items():
             with self.subTest(end=end):
                 self.assertEqual(names(self.graph, "partner", end, self.sexes), expected)
@@ -428,9 +428,9 @@ class RelativesOfAPartnerTests(SimpleTestCase):
         ended = {4: DIVORCED}
 
         self.assertEqual(names(self.graph, "partner", "aunt", self.sexes, ended),
-                         ("tia de seu ex-marido", "tía de tu exmarido"))
+                         ("tia do seu ex-marido", "tía de tu exmarido"))
         self.assertEqual(names(self.graph, "partner", "brother", self.sexes, ended),
-                         ("irmã de seu ex-marido", "hermana de tu exmarido"))
+                         ("irmã do seu ex-marido", "hermana de tu exmarido"))
 
     def test_short_in_law_names_still_win(self):
         self.assertEqual(names(self.graph, "partner", "mother", self.sexes), ("sua sogra", "tu suegra"))
@@ -438,7 +438,7 @@ class RelativesOfAPartnerTests(SimpleTestCase):
 
     def test_without_one_name_from_the_partner_the_usual_rule_decides(self):
         self.assertEqual(names(self.graph, "partner", "aunt_husband", self.sexes),
-                         ("cunhada de sua sogra", "cuñada de tu suegra"))
+                         ("cunhada da sua sogra", "cuñada de tu suegra"))
 
 
     def test_both_spouses_agree_about_who_raised_one_of_them(self):
@@ -451,15 +451,15 @@ class RelativesOfAPartnerTests(SimpleTestCase):
         )
         sexes = {"me": "m", "uncle": "m"}
         for end, own, seen_by_spouse in (
-            ("uncle", "seu tio", "tio de seu marido"),
-            ("cousin", "sua prima", "prima de seu marido"),
-            ("uncles_wife", "sua mãe de criação", "mãe de criação de seu marido"),
+            ("uncle", "seu tio", "tio do seu marido"),
+            ("cousin", "sua prima", "prima do seu marido"),
+            ("uncles_wife", "sua mãe de criação", "mãe de criação do seu marido"),
         ):
             with self.subTest(end=end):
                 self.assertEqual(names(graph, "me", end, sexes)[0], own)
                 self.assertEqual(names(graph, "spouse", end, sexes)[0], seen_by_spouse)
         self.assertEqual(names(graph, "uncle", "spouse", sexes),
-                         ("esposa de seu sobrinho", "esposa de tu sobrino"))
+                         ("esposa do seu sobrinho", "esposa de tu sobrino"))
 
 
 class SeveralUnionsTests(SimpleTestCase):
@@ -503,7 +503,7 @@ class SeveralUnionsTests(SimpleTestCase):
                         "me", "sister", ended=["brother sister"], men="me brother")
 
     def test_wife_of_an_uncle_and_former_wife_of_another(self):
-        self.assertName(("esposa de seu tio", "esposa de tu tío"),
+        self.assertName(("esposa do seu tio", "esposa de tu tío"),
                         [union("gf", "father u1 u2"), union("father", "me"),
                          union("u1 w"), union("u2 w")],
                         "me", "w", ended=["u1 w"], men="u1 u2")
@@ -553,9 +553,9 @@ class SharedChildTests(SimpleTestCase):
         graph = family(union("father mother", "girl"), union("mother stepfather", foster="girl"))
         men = "father stepfather"
 
-        self.assertName(("pai de criação de sua filha", "padre de crianza de tu hija"),
+        self.assertName(("pai de criação da sua filha", "padre de crianza de tu hija"),
                         graph, "father", "stepfather", ended=[0], men=men)
-        self.assertName(("pai de sua filha de criação", "padre de tu hija de crianza"),
+        self.assertName(("pai da sua filha de criação", "padre de tu hija de crianza"),
                         graph, "stepfather", "father", ended=[0], men=men)
 
     def test_adoptive_mother_of_my_child(self):
@@ -564,27 +564,27 @@ class SharedChildTests(SimpleTestCase):
             union("me", "girl"), union("adoptive", adoptive="girl"), union("me ex"), union("ex adoptive"),
         )
 
-        self.assertName(("mãe de sua filha", "madre de tu hija"), graph, "me", "adoptive", ended=[2, 3])
-        self.assertName(("mãe de sua filha", "madre de tu hija"), graph, "adoptive", "me", ended=[2, 3])
+        self.assertName(("mãe da sua filha", "madre de tu hija"), graph, "me", "adoptive", ended=[2, 3])
+        self.assertName(("mãe da sua filha", "madre de tu hija"), graph, "adoptive", "me", ended=[2, 3])
 
     def test_other_grandmother_of_my_granddaughter(self):
         graph = family(union("me", "son"), union("other", "wife"), union("son wife", "girl"))
 
-        self.assertName(("mãe de sua nora", "madre de tu nuera"), graph, "me", "other", men="son")
-        self.assertName(("avó de sua neta", "abuela de tu nieta"), graph, "me", "other", ended=[2], men="son")
+        self.assertName(("mãe da sua nora", "madre de tu nuera"), graph, "me", "other", men="son")
+        self.assertName(("avó da sua neta", "abuela de tu nieta"), graph, "me", "other", ended=[2], men="son")
 
     def test_other_grandmother_of_my_niece(self):
         graph = family(union("x", "me brother"), union("other", "wife"), union("brother wife", "girl"))
 
-        self.assertName(("mãe de sua cunhada", "madre de tu cuñada"),
+        self.assertName(("mãe da sua cunhada", "madre de tu cuñada"),
                         graph, "me", "other", men="brother")
-        self.assertName(("avó de sua sobrinha", "abuela de tu sobrina"),
+        self.assertName(("avó da sua sobrinha", "abuela de tu sobrina"),
                         graph, "me", "other", ended=[2], men="brother")
 
     def test_half_sister_of_my_granddaughter(self):
         graph = family(union("me", "son"), union("son wife", "girl"), union("wife other", "sister"))
 
-        self.assertName(("meia-irmã de sua neta", "media hermana de tu nieta"),
+        self.assertName(("meia-irmã da sua neta", "media hermana de tu nieta"),
                         graph, "me", "sister", ended=[1], men="son")
 
     def test_my_former_partner_is_not_named_through_our_child(self):
@@ -617,7 +617,7 @@ class DistantCousinsTests(SimpleTestCase):
 
         self.assertEqual(names(self.graph, "a6", "b6", unions=ended), ("sua ex-esposa", "tu exesposa"))
         self.assertEqual(names(self.graph, "a6", "b5", unions=ended),
-                         ("mãe de sua ex-esposa", "madre de tu exesposa"))
+                         ("mãe da sua ex-esposa", "madre de tu exesposa"))
 
 
 class SameSexParentsTests(SimpleTestCase):
@@ -659,9 +659,9 @@ class AdoptionAndFosterNamesTests(SimpleTestCase):
         graph = family(union("gm", "raised"), union("raised", foster="me"), union("me", "child"))
 
         self.assertEqual(names(graph, "me", "gm"),
-                         ("mãe de sua mãe de criação", "madre de tu madre de crianza"))
+                         ("mãe da sua mãe de criação", "madre de tu madre de crianza"))
         self.assertEqual(names(graph, "raised", "child"),
-                         ("filha de sua filha de criação", "hija de tu hija de crianza"))
+                         ("filha da sua filha de criação", "hija de tu hija de crianza"))
 
     def test_grandparents_who_raised_or_adopted_a_grandchild(self):
         sexes = {"gf": "m", "uncle": "m"}
@@ -720,18 +720,18 @@ FROM_LIA = {  # other: (pt-br, es)
     "teodoro-figueira-1885": ("seu trisavô", "tu tatarabuelo"),
     "jonas-nogueira-2001": ("seu primo", "tu primo"),
     "gabriel-carvalho-2000": ("seu tio", "tu tío"),
-    "paulo-nogueira-1963": ("marido de sua tia", "marido de tu tía"),
-    "alice-loureiro-2016": ("filha de seu primo", "hija de tu primo"),
-    "mauro-ipe-1976": ("ex-marido de sua tia", "exmarido de tu tía"),
-    "zelia-pinheiro-1942": ("mãe de seu pai de criação", "madre de tu padre de crianza"),
-    "sandra-macieira-1967": ("ex-esposa de seu pai de criação", "exesposa de tu padre de crianza"),
+    "paulo-nogueira-1963": ("marido da sua tia", "marido de tu tía"),
+    "alice-loureiro-2016": ("filha do seu primo", "hija de tu primo"),
+    "mauro-ipe-1976": ("ex-marido da sua tia", "exmarido de tu tía"),
+    "zelia-pinheiro-1942": ("mãe do seu pai de criação", "madre de tu padre de crianza"),
+    "sandra-macieira-1967": ("ex-esposa do seu pai de criação", "exesposa de tu padre de crianza"),
 }
 FROM_DAVI = {
     "helena-figueira-1970": ("sua sogra", "tu suegra"),
-    "rui-pinheiro-1965": ("pai de criação de sua namorada", "padre de crianza de tu novia"),
-    "anselmo-figueira-1940": ("avô de sua namorada", "abuelo de tu novia"),
-    "gabriel-carvalho-2000": ("tio de sua namorada", "tío de tu novia"),
-    "clara-nogueira-1995": ("prima de sua namorada", "prima de tu novia"),
+    "rui-pinheiro-1965": ("pai de criação da sua namorada", "padre de crianza de tu novia"),
+    "anselmo-figueira-1940": ("avô da sua namorada", "abuelo de tu novia"),
+    "gabriel-carvalho-2000": ("tio da sua namorada", "tío de tu novia"),
+    "clara-nogueira-1995": ("prima da sua namorada", "prima de tu novia"),
 }
 
 
@@ -771,7 +771,7 @@ class DemoFamilyRelationshipTests(DemoFamilyTestCase):
             with self.subTest(start=start), translation.override("es"):
                 relationship = self.describe(start, end)
 
-                self.assertEqual(relationship.phrase, "una pariente tuya")
+                self.assertEqual(relationship.phrase, "una familiar tuya")
                 self.assertEqual(relationship.steps[-1][0], end)
                 self.assertTrue(all(name for _person, name in relationship.steps))
 

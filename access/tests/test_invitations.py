@@ -183,7 +183,10 @@ class HandOverTests(TestCase):
         portuguese = invitations.message(member, self.URL, "pt-br")
         spanish = invitations.message(member, self.URL, "es")
 
-        for text, words in ((portuguese, "7 dias"), (spanish, "7 días")):
+        for text, words in (
+            (portuguese, "vale por 7 dias e só funciona uma vez"),
+            (spanish, "Vale durante 7 días y funciona una sola vez"),
+        ):
             self.assertIn("Lia", text)
             self.assertNotIn("Figueira", text)
             self.assertIn(words, text)
@@ -672,6 +675,17 @@ class InvitePanelTests(TestCase):
                 response = self.client.get(self.page)
                 self.assertEqual(response.status_code, 200)
                 self.assertNotContains(response, "/invite/")
+
+    def test_the_owner_sees_who_made_each_invitation(self):
+        invitations.create(Member.objects.create(person=self.person), None)
+        self.client.force_login(make_staff(superuser=True))
+
+        for language, words in (("pt-br", "Convite feito por"), ("es", "Invitación creada por")):
+            with self.subTest(language=language):
+                response = self.client.get(
+                    reverse("admin:access_invitation_changelist"), HTTP_ACCEPT_LANGUAGE=language
+                )
+                self.assertContains(response, words)
 
     def test_the_owner_sees_which_device_used_each_invitation(self):
         member = Member.objects.create(person=self.person)

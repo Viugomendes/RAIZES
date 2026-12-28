@@ -1302,8 +1302,32 @@ msgstr "Reativar as contas selecionadas"
 msgid "Accounts reactivated: %(count)d."
 msgstr "Contas reativadas: %(count)d."
 
-msgid "This person can still look with the family password. Change it if they should not."
-msgstr "Esta pessoa ainda pode ver o site com a senha da família. Troque a senha se ela não deve ver."
+msgid "Whoever is suspended can still see the site with the family password. Change the password if they should not."
+msgstr "Quem foi suspenso ainda pode ver o site com a senha da família. Troque a senha se não deve ver."
+
+msgid "This person already has an account. Look for it in the list of accounts."
+msgstr "Esta pessoa já tem uma conta. Procure na lista de contas."
+
+msgid "Select %s to change"
+msgstr "Escolha para modificar: %s"
+
+msgid "The {name} “{obj}” was added successfully."
+msgstr "Salvo: {name} “{obj}”."
+
+msgid "You may edit it again below."
+msgstr "Você pode editar de novo abaixo."
+
+msgid "The {name} “{obj}” was added successfully. You may add another {name} below."
+msgstr "Salvo: {name} “{obj}”. Você pode adicionar outro registro ({name}) abaixo."
+
+msgid "The {name} “{obj}” was changed successfully."
+msgstr "Salvo: {name} “{obj}”."
+
+msgid "The {name} “{obj}” was changed successfully. You may edit it again below."
+msgstr "Salvo: {name} “{obj}”. Você pode editar de novo abaixo."
+
+msgid "The {name} “{obj}” was changed successfully. You may add another {name} below."
+msgstr "Salvo: {name} “{obj}”. Você pode adicionar outro registro ({name}) abaixo."
 
 msgid "Do you want to leave?"
 msgstr "Você quer sair?"
@@ -1353,7 +1377,7 @@ msgid "token (hash)"
 msgstr "código (hash)"
 
 msgid "invited by"
-msgstr "convidado por"
+msgstr "convite feito por"
 
 msgid "valid until"
 msgstr "válido até"
@@ -1374,13 +1398,13 @@ msgid "This invitation no longer works"
 msgstr "Este convite não funciona mais"
 
 msgid "Each invitation works only once and for 7 days. Ask the person who sent it to you for a new one."
-msgstr "Cada convite funciona só uma vez e por 7 dias. Peça um novo a quem enviou este para você."
+msgstr "Cada convite vale por 7 dias e só funciona uma vez. Peça um novo a quem enviou este para você."
 
 msgid "Invitation for %(name)s"
 msgstr "Convite para %(name)s"
 
 msgid "The panel is open in this browser, so the invitation cannot be used here. It is still good: send the link to your relative, to open it on their phone."
-msgstr "O painel está aberto neste navegador, por isso o convite não pode ser usado aqui. Ele continua valendo: envie o link ao seu familiar, para abrir no celular dele."
+msgstr "O painel está aberto neste navegador, por isso o convite não pode ser usado aqui. Ele continua valendo: envie o link ao seu parente, para abrir no celular dele."
 
 msgid "On this device, you are %(current)s."
 msgstr "Neste aparelho, você é %(current)s."
@@ -1422,7 +1446,7 @@ msgid "The earlier links of this person that were not used no longer work."
 msgstr "Os links anteriores desta pessoa que não foram usados não funcionam mais."
 
 msgid "Do not open it in this browser: it is for the phone of your relative."
-msgstr "Não abra neste navegador: o link é para o celular do seu familiar."
+msgstr "Não abra neste navegador: o link é para o celular do seu parente."
 
 msgid "Back to the person"
 msgstr "Voltar para a pessoa"
@@ -1434,7 +1458,7 @@ msgid "This person has died: they cannot be invited."
 msgstr "Esta pessoa já faleceu: não dá para convidar."
 
 msgid "Also disconnect every device, of relatives and of visitors."
-msgstr "Desconecta também todos os aparelhos, de familiares e de visitas."
+msgstr "Desconecta também todos os aparelhos, de parentes e de visitas."
 
 msgid "Check the accounts in the panel: an account suspended after this backup is active again."
 msgstr "Confira as contas no painel: uma conta suspensa depois desta cópia está ativa de novo."
@@ -1455,7 +1479,7 @@ msgid "The invitations of the backup could not be cancelled (%(error)s). Nothing
 msgstr "Não foi possível anular os convites da cópia de segurança (%(error)s). Nada foi substituído. Confira se o disco não está cheio e tente de novo, ou use outra cópia."
 
 msgid "Hi, %(name)s! This is your invitation to our family site. Open this link on your phone and tap the button:\n%(url)s\nIt works only once, for %(days)d days. It is only for you: please do not forward it."
-msgstr "Oi, %(name)s! Este é o seu convite para o site da nossa família. Abra este link no seu celular e toque no botão:\n%(url)s\nEle funciona uma única vez, por %(days)d dias. É só para você: por favor, não repasse."
+msgstr "Oi, %(name)s! Este é o seu convite para o site da nossa família. Abra este link no seu celular e toque no botão:\n%(url)s\nEle vale por %(days)d dias e só funciona uma vez. É só para você: por favor, não repasse."
 
 msgid "Before you send it:"
 msgstr "Antes de enviar:"
@@ -1651,12 +1675,6 @@ msgstr "marido"
 msgid "spouse"
 msgstr "cônjuge"
 
-msgid "companion (woman)"
-msgstr "companheira"
-
-msgid "companion (man)"
-msgstr "companheiro"
-
 msgid "girlfriend"
 msgstr "namorada"
 
@@ -1664,10 +1682,10 @@ msgid "boyfriend"
 msgstr "namorado"
 
 msgid "partner (woman)"
-msgstr "parceira"
+msgstr "companheira"
 
 msgid "partner (man)"
-msgstr "parceiro"
+msgstr "companheiro"
 
 msgid "ex-wife"
 msgstr "ex-esposa"
@@ -1678,12 +1696,6 @@ msgstr "ex-marido"
 msgid "ex-spouse"
 msgstr "ex-cônjuge"
 
-msgid "ex-companion (woman)"
-msgstr "ex-companheira"
-
-msgid "ex-companion (man)"
-msgstr "ex-companheiro"
-
 msgid "ex-girlfriend"
 msgstr "ex-namorada"
 
@@ -1691,10 +1703,10 @@ msgid "ex-boyfriend"
 msgstr "ex-namorado"
 
 msgid "ex-partner (woman)"
-msgstr "ex-parceira"
+msgstr "ex-companheira"
 
 msgid "ex-partner (man)"
-msgstr "ex-parceiro"
+msgstr "ex-companheiro"
 
 msgid "mother-in-law"
 msgstr "sogra"
@@ -1736,13 +1748,13 @@ msgid "your %(m)s or %(f)s"
 msgstr "seu %(m)s ou sua %(f)s"
 
 msgid "%(name)s of your %(f)s"
-msgstr "%(name)s de sua %(f)s"
+msgstr "%(name)s da sua %(f)s"
 
 msgid "%(name)s of your %(m)s"
-msgstr "%(name)s de seu %(m)s"
+msgstr "%(name)s do seu %(m)s"
 
 msgid "%(name)s of your %(m)s or %(f)s"
-msgstr "%(name)s de seu %(m)s ou de sua %(f)s"
+msgstr "%(name)s do seu %(m)s ou da sua %(f)s"
 
 # --- Páginas do site (2026-12-28) ---
 msgid "More filters"

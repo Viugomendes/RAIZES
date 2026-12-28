@@ -20,7 +20,7 @@ from family.models import Person
 from . import invitations
 from .admin_site import site
 from .backends import is_suspended
-from .forms import SiteSettingsForm
+from .forms import MemberForm, SiteSettingsForm
 from .models import Invitation, Member, SiteSettings, ViewerDevice
 
 
@@ -165,6 +165,7 @@ class OwnerOnlyMixin:
 
 @admin.register(Member, site=site)
 class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
+    form = MemberForm
     list_display = ("person", "status", "created_at")
     list_select_related = ("person",)
     autocomplete_fields = ("person",)
@@ -294,7 +295,10 @@ class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
         )
         self.message_user(
             request,
-            _("This person can still look with the family password. Change it if they should not."),
+            _(
+                "Whoever is suspended can still see the site with the family password. "
+                "Change the password if they should not."
+            ),
             messages.WARNING,
         )
 

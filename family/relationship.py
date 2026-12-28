@@ -58,18 +58,15 @@ _SIBLINGS = {
 }
 _SPOUSE = Name(_("spouse"), _("spouse"))
 _FORMER_SPOUSE = Name(_("ex-spouse"), _("ex-spouse"))
-_UNKNOWN_KIND = Name(_("partner (woman)"), _("partner (man)"))
-_FORMER_UNKNOWN_KIND = Name(_("ex-partner (woman)"), _("ex-partner (man)"))
+# Living together, or a kind of union nobody wrote.
+_PARTNER = Name(_("partner (woman)"), _("partner (man)"))
+_FORMER_PARTNER = Name(_("ex-partner (woman)"), _("ex-partner (man)"))
 _PARTNERS = {
     "marriage": Name(_("wife"), _("husband"), _SPOUSE),
-    "partnership": Name(_("companion (woman)"), _("companion (man)"), _UNKNOWN_KIND),
     "dating": Name(_("girlfriend"), _("boyfriend")),
 }
 _FORMER_PARTNERS = {
     "marriage": Name(_("ex-wife"), _("ex-husband"), _FORMER_SPOUSE),
-    "partnership": Name(
-        _("ex-companion (woman)"), _("ex-companion (man)"), _FORMER_UNKNOWN_KIND
-    ),
     "dating": Name(_("ex-girlfriend"), _("ex-boyfriend")),
 }
 _SIBLING_IN_LAW = Name(_("sister-in-law"), _("brother-in-law"))
@@ -178,8 +175,8 @@ class _Path:
         if links == [PARTNER]:
             kind, ended = self.family.union(self.people[start], self.people[end])
             if ended:
-                return _FORMER_PARTNERS.get(kind, _FORMER_UNKNOWN_KIND)
-            return _PARTNERS.get(kind, _UNKNOWN_KIND)
+                return _FORMER_PARTNERS.get(kind, _FORMER_PARTNER)
+            return _PARTNERS.get(kind, _PARTNER)
         if links == [PARENT, CHILD]:
             group = self.family.graph.sibling_group(self.people[start], self.people[end])
             return _SIBLINGS.get(group)
