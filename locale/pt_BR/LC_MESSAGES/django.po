@@ -1484,3 +1484,239 @@ msgstr "Abrir o WhatsApp"
 
 msgid "Only the link, to send only to this person:"
 msgstr "Só o link, para mandar somente a esta pessoa:"
+
+# --- Parentescos entre duas pessoas ---
+
+msgid "mother"
+msgstr "mãe"
+
+msgid "father"
+msgstr "pai"
+
+msgid "grandmother"
+msgstr "avó"
+
+msgid "grandfather"
+msgstr "avô"
+
+msgid "great-grandmother"
+msgstr "bisavó"
+
+msgid "great-grandfather"
+msgstr "bisavô"
+
+msgid "great-great-grandmother"
+msgstr "trisavó"
+
+msgid "great-great-grandfather"
+msgstr "trisavô"
+
+msgid "daughter"
+msgstr "filha"
+
+msgid "son"
+msgstr "filho"
+
+msgid "granddaughter"
+msgstr "neta"
+
+msgid "grandson"
+msgstr "neto"
+
+msgid "great-granddaughter"
+msgstr "bisneta"
+
+msgid "great-grandson"
+msgstr "bisneto"
+
+msgid "great-great-granddaughter"
+msgstr "trineta"
+
+msgid "great-great-grandson"
+msgstr "trineto"
+
+msgid "sister"
+msgstr "irmã"
+
+msgid "brother"
+msgstr "irmão"
+
+msgid "half-sister"
+msgstr "meia-irmã"
+
+msgid "half-brother"
+msgstr "meio-irmão"
+
+msgid "aunt"
+msgstr "tia"
+
+msgid "uncle"
+msgstr "tio"
+
+msgid "great-aunt"
+msgstr "tia-avó"
+
+msgid "great-uncle"
+msgstr "tio-avô"
+
+msgid "great-great-aunt"
+msgstr "tia-bisavó"
+
+msgid "great-great-uncle"
+msgstr "tio-bisavô"
+
+msgid "niece"
+msgstr "sobrinha"
+
+msgid "nephew"
+msgstr "sobrinho"
+
+msgid "great-niece"
+msgstr "sobrinha-neta"
+
+msgid "great-nephew"
+msgstr "sobrinho-neto"
+
+msgid "great-great-niece"
+msgstr "sobrinha-bisneta"
+
+msgid "great-great-nephew"
+msgstr "sobrinho-bisneto"
+
+msgid "cousin (woman)"
+msgstr "prima"
+
+msgid "cousin (man)"
+msgstr "primo"
+
+msgid "second cousin (woman)"
+msgstr "prima de segundo grau"
+
+msgid "second cousin (man)"
+msgstr "primo de segundo grau"
+
+msgid "third cousin (woman)"
+msgstr "prima de terceiro grau"
+
+msgid "third cousin (man)"
+msgstr "primo de terceiro grau"
+
+msgid "foster mother"
+msgstr "mãe de criação"
+
+msgid "foster father"
+msgstr "pai de criação"
+
+msgid "foster daughter"
+msgstr "filha de criação"
+
+msgid "foster son"
+msgstr "filho de criação"
+
+msgid "foster sister"
+msgstr "irmã de criação"
+
+msgid "foster brother"
+msgstr "irmão de criação"
+
+msgid "wife"
+msgstr "esposa"
+
+msgid "husband"
+msgstr "marido"
+
+msgid "spouse"
+msgstr "cônjuge"
+
+msgid "companion (woman)"
+msgstr "companheira"
+
+msgid "companion (man)"
+msgstr "companheiro"
+
+msgid "girlfriend"
+msgstr "namorada"
+
+msgid "boyfriend"
+msgstr "namorado"
+
+msgid "partner (woman)"
+msgstr "parceira"
+
+msgid "partner (man)"
+msgstr "parceiro"
+
+msgid "ex-wife"
+msgstr "ex-esposa"
+
+msgid "ex-husband"
+msgstr "ex-marido"
+
+msgid "ex-spouse"
+msgstr "ex-cônjuge"
+
+msgid "ex-companion (woman)"
+msgstr "ex-companheira"
+
+msgid "ex-companion (man)"
+msgstr "ex-companheiro"
+
+msgid "ex-girlfriend"
+msgstr "ex-namorada"
+
+msgid "ex-boyfriend"
+msgstr "ex-namorado"
+
+msgid "ex-partner (woman)"
+msgstr "ex-parceira"
+
+msgid "ex-partner (man)"
+msgstr "ex-parceiro"
+
+msgid "mother-in-law"
+msgstr "sogra"
+
+msgid "father-in-law"
+msgstr "sogro"
+
+msgid "sister-in-law"
+msgstr "cunhada"
+
+msgid "brother-in-law"
+msgstr "cunhado"
+
+msgid "daughter-in-law"
+msgstr "nora"
+
+msgid "son-in-law"
+msgstr "genro"
+
+msgid "a relative of yours (woman)"
+msgstr "uma parente sua"
+
+msgid "a relative of yours (man)"
+msgstr "um parente seu"
+
+msgid "someone in your family"
+msgstr "alguém da sua família"
+
+msgid "%(m)s or %(f)s"
+msgstr "%(m)s ou %(f)s"
+
+msgid "your %(f)s"
+msgstr "sua %(f)s"
+
+msgid "your %(m)s"
+msgstr "seu %(m)s"
+
+msgid "your %(m)s or %(f)s"
+msgstr "seu %(m)s ou sua %(f)s"
+
+msgid "%(name)s of your %(f)s"
+msgstr "%(name)s de sua %(f)s"
+
+msgid "%(name)s of your %(m)s"
+msgstr "%(name)s de seu %(m)s"
+
+msgid "%(name)s of your %(m)s or %(f)s"
+msgstr "%(name)s de seu %(m)s ou de sua %(f)s"

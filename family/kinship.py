@@ -22,6 +22,12 @@ _STRENGTH = {BIOLOGICAL: 0, ADOPTIVE: 1, FOSTER: 2}
 # central person, their siblings, partners and descendants.
 CENTER = "center"
 
+# How each person of a path is linked to the one before.
+PARENT = "parent"
+CHILD = "child"
+PARTNER = "partner"
+_LINK_OF_CHANGE = {-1: PARENT, +1: CHILD, 0: PARTNER}
+
 
 @dataclass(frozen=True)
 class UnionRecord:
@@ -37,6 +43,13 @@ class Relative(NamedTuple):
 
     person: str
     kind: str
+
+
+class Step(NamedTuple):
+    """One person of a path, and what they are to the previous one."""
+
+    person: str
+    link: str  # PARENT, CHILD or PARTNER
 
 
 @dataclass(frozen=True)
@@ -197,6 +210,19 @@ class FamilyGraph:
         """True when one of them is an ancestor of the other."""
         return person in self._ancestors([other]) or other in self._ancestors([person])
 
+    def sibling_group(self, person: str, other: str) -> str | None:
+        """ "full", "half", "step", or None when they are not siblings.
+
+        See `siblings` for what each group means.
+        """
+        groups = {self._without_skipping_links._sibling_group(person, other)}
+        raised_together = self._with_only_skipping_links._sibling_group(person, other)
+        # A mother and her child may both have been raised by her grandparents.
+        if raised_together and not self._in_direct_line(person, other):
+            groups.add(raised_together)
+        # The strongest group comes first.
+        return next((group for group in ("full", "half", "step") if group in groups), None)
+
     def siblings(self, person: str) -> Siblings:
         """Full, half and step siblings. Each sibling is in exactly one group.
 
@@ -213,16 +239,86 @@ class FamilyGraph:
         for other in self.people:
             if other == person:
                 continue
-            groups = {self._without_skipping_links._sibling_group(person, other)}
-            raised_together = self._with_only_skipping_links._sibling_group(person, other)
-            # A mother and her child may both have been raised by her grandparents.
-            if raised_together and not self._in_direct_line(person, other):
-                groups.add(raised_together)
-            for group in found:  # the strongest group comes first
-                if group in groups:
-                    found[group].append(other)
-                    break
+            group = self.sibling_group(person, other)
+            if group:
+                found[group].append(other)
         return Siblings(**found)
+
+    # ----- The path between two people ----------------------------------------
+
+    def _climb(self, person: str, kinds: Iterable[str]) -> dict[str, list[str]]:
+        """Each ancestor through links of these kinds, with the people on the
+        way up to them (the ancestor included). The person has an empty way."""
+        ways: dict[str, list[str]] = {person: []}
+        queue = deque([person])
+        while queue:
+            current = queue.popleft()
+            for parent in self.parents(current):
+                if parent.kind in kinds and parent.person not in ways:
+                    ways[parent.person] = [*ways[current], parent.person]
+                    queue.append(parent.person)
+        return ways
+
+    def _up_and_down(self, start: str, end: str, kinds: Iterable[str]) -> list[Step] | None:
+        """The shortest path up to a shared ancestor and down again.
+
+        Of two equally short, the one with fewer steps up, then the one
+        through the ancestor listed first.
+        """
+        from_start, from_end = self._climb(start, kinds), self._climb(end, kinds)
+        shared = from_start.keys() & from_end.keys()
+        if not shared:
+            return None
+        top = min(
+            shared,
+            key=lambda ancestor: (
+                len(from_start[ancestor]) + len(from_end[ancestor]),
+                len(from_start[ancestor]),
+                self._order[ancestor],
+            ),
+        )
+        way_down = [end, *from_end[top]][-2::-1]  # without the shared ancestor
+        return [Step(person, PARENT) for person in from_start[top]] + [
+            Step(person, CHILD) for person in way_down
+        ]
+
+    def _any_path(self, start: str, end: str) -> list[Step] | None:
+        """The shortest path through links of any sort."""
+        paths: dict[str, list[Step]] = {start: []}
+        queue = deque([start])
+        while queue and end not in paths:
+            person = queue.popleft()
+            for neighbour, change in self._steps(person):
+                if neighbour not in paths:
+                    paths[neighbour] = [*paths[person], Step(neighbour, _LINK_OF_CHANGE[change])]
+                    queue.append(neighbour)
+        return paths.get(end)
+
+    def path(self, start: str, end: str) -> list[Step] | None:
+        """The people from `start` (left out) to `end`, by the closest kinship.
+
+        Blood and adoption come first, however long the way; then the links
+        with those who raised someone; then partners. Empty for the same
+        person, None when they are not linked.
+
+        A grandchild raised or adopted by the grandparents reaches them
+        through the mother or the father. The links that skip a generation
+        only count between siblings, or when there is no other way.
+        """
+        are_siblings = self.sibling_group(start, end) in ("full", "half")
+        graphs = [self._without_skipping_links]
+        if graphs[0] is not self:
+            graphs.append(self)
+        for kinds in ((BIOLOGICAL, ADOPTIVE), (BIOLOGICAL, ADOPTIVE, FOSTER)):
+            paths = [graph._up_and_down(start, end, kinds) for graph in graphs]
+            paths = [path for path in paths if path is not None]
+            if paths:
+                return min(paths, key=len) if are_siblings else paths[0]
+        for graph in graphs:
+            path = graph._any_path(start, end)
+            if path is not None:
+                return path
+        return None
 
     # ----- From a central person outwards ------------------------------------
 
