@@ -11,9 +11,11 @@
 //   with it;
 // - search engines are asked not to index anything.
 //
-// The attempt counter is kept in a KV namespace bound as RAIZES_KV when there
-// is one (see README); without it, it is kept in memory, which still slows
-// down guessing but resets more often.
+// Every instance of this function counts the attempts in its own memory, which
+// also stops many attempts sent at once. A KV namespace bound as RAIZES_KV (see
+// README) shares the count between instances, but up to a minute late: together
+// they slow guessing down, they are not an exact limit. The real protection is
+// a long password.
 
 const COOKIE = "raizes_session";
 const MAX_AGE = 365 * 24 * 60 * 60; // seconds
@@ -21,6 +23,7 @@ const LOGIN_PATH = "/__login";
 const LOGOUT_PATH = "/__logout";
 const MAX_FAILURES = 10;
 const FAILURE_WINDOW = 15 * 60; // seconds
+const MAX_REMEMBERED = 10000; // connections in memory, so it never fills up
 const PUBLIC_PATHS = new Set(["/robots.txt"]);
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -188,28 +191,40 @@ function page(texts, { status, message = "", next = "/", siteTitle = "Raízes" }
   return new Response(html, { status, headers: protectHeaders(new Headers({ "Content-Type": "text/html; charset=utf-8" })) });
 }
 
-async function failures(env, key, now) {
-  if (env.RAIZES_KV) {
-    const stored = await env.RAIZES_KV.get(`failures:${key}`, { type: "json" });
-    return stored && now - stored.first < FAILURE_WINDOW ? stored : { count: 0, first: now };
+// Counts the attempt in this instance. Nothing here waits, so attempts that
+// arrive together cannot all read the same old number.
+function countAttempt(key, now) {
+  let record = memoryFailures.get(key);
+  if (!record || now - record.first >= FAILURE_WINDOW) {
+    record = { count: 0, first: now };
+    memoryFailures.delete(key);
+    if (memoryFailures.size >= MAX_REMEMBERED) {
+      memoryFailures.delete(memoryFailures.keys().next().value); // the oldest
+    }
+    memoryFailures.set(key, record);
   }
-  const stored = memoryFailures.get(key);
+  record.count += 1;
+  return record;
+}
+
+// The wrong attempts that all the instances wrote down in KV.
+async function sharedFailures(env, key, now) {
+  const stored = env.RAIZES_KV && (await env.RAIZES_KV.get(`failures:${key}`, { type: "json" }));
   return stored && now - stored.first < FAILURE_WINDOW ? stored : { count: 0, first: now };
 }
 
-async function saveFailures(env, key, value) {
+async function saveFailure(env, key, record, shared) {
   if (env.RAIZES_KV) {
-    if (value) {
-      await env.RAIZES_KV.put(`failures:${key}`, JSON.stringify(value), { expirationTtl: FAILURE_WINDOW + 60 });
-    } else {
-      await env.RAIZES_KV.delete(`failures:${key}`);
-    }
-    return;
+    // KV may answer with an old number: this instance may know a higher one.
+    const value = { count: Math.max(shared.count + 1, record.count), first: Math.min(shared.first, record.first) };
+    await env.RAIZES_KV.put(`failures:${key}`, JSON.stringify(value), { expirationTtl: FAILURE_WINDOW + 60 });
   }
-  if (value) {
-    memoryFailures.set(key, value);
-  } else {
-    memoryFailures.delete(key);
+}
+
+async function forgetFailures(env, key) {
+  memoryFailures.delete(key);
+  if (env.RAIZES_KV) {
+    await env.RAIZES_KV.delete(`failures:${key}`);
   }
 }
 
@@ -252,17 +267,21 @@ export async function onRequest(context) {
     }
     const target = safeNext(form.get("next"));
     const who = request.headers.get("CF-Connecting-IP") || "unknown";
-    const record = await failures(env, who, now);
-    if (record.count >= MAX_FAILURES) {
+    // The attempt is counted before the password is checked. An instance that
+    // already blocks this connection does not spend the daily quota of KV.
+    const record = countAttempt(who, now);
+    const blockedHere = record.count > MAX_FAILURES;
+    const shared = blockedHere ? null : await sharedFailures(env, who, now);
+    if (blockedHere || shared.count >= MAX_FAILURES) {
       return page(texts, { status: 429, message: texts.tooMany, next: target, siteTitle });
     }
     if (await sameText(form.get("password") || "", password)) {
-      await saveFailures(env, who, null);
+      await forgetFailures(env, who);
       const headers = protectHeaders(new Headers({ Location: target }));
       headers.append("Set-Cookie", `${COOKIE}=${await makeSession(password, now)}; Max-Age=${MAX_AGE}; Path=/; HttpOnly; Secure; SameSite=Lax`);
       return new Response(null, { status: 303, headers });
     }
-    await saveFailures(env, who, { count: record.count + 1, first: record.first });
+    await saveFailure(env, who, record, shared);
     return page(texts, { status: 401, message: texts.wrong, next: target, siteTitle });
   }
 

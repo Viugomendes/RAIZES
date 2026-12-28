@@ -201,16 +201,63 @@ test("a correct password clears the wrong attempts", async () => {
   assert.equal((await login(PASSWORD)).response.status, 303);
 });
 
-test("the counter uses the KV store when there is one", async () => {
+// A KV store kept in memory, that takes a moment to answer like the real one.
+function fakeKV() {
   const store = new Map();
-  const kv = {
-    get: async (key) => (store.has(key) ? JSON.parse(store.get(key)) : null),
-    put: async (key, value) => store.set(key, value),
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 5));
+  return {
+    store,
+    get: async (key) => {
+      await wait();
+      return store.has(key) ? JSON.parse(store.get(key)) : null;
+    },
+    put: async (key, value) => {
+      await wait();
+      store.set(key, value);
+    },
     delete: async (key) => store.delete(key),
   };
+}
+
+test("the counter uses the KV store when there is one", async () => {
+  const kv = fakeKV();
   await login("errada", { env: { RAIZES_KV: kv } });
 
-  assert.equal(JSON.parse(store.get("failures:1.2.3.4")).count, 1);
+  assert.equal(JSON.parse(kv.store.get("failures:1.2.3.4")).count, 1);
+});
+
+test("attempts sent all at once are limited too", async () => {
+  for (const env of [{}, { RAIZES_KV: fakeKV() }]) {
+    resetMemory();
+    const answers = await Promise.all(Array.from({ length: 200 }, () => login("errada", { env })));
+    const checked = answers.filter(({ response }) => response.status === 401);
+    const refused = answers.filter(({ response }) => response.status === 429);
+
+    assert.equal(checked.length, 10);
+    assert.equal(refused.length, 190);
+    assert.equal((await login(PASSWORD, { env })).response.status, 429);
+  }
+});
+
+test("a new instance reads from KV that the connection is blocked", async () => {
+  const env = { RAIZES_KV: fakeKV() };
+  for (let i = 0; i < 10; i++) {
+    await login("errada", { env });
+  }
+  resetMemory(); // another instance: it remembers nothing
+
+  assert.equal((await login(PASSWORD, { env })).response.status, 429);
+});
+
+test("an instance blocks by itself while KV still answers with an old count", async () => {
+  const kv = fakeKV();
+  kv.get = async () => null; // KV can take a minute to show a change
+  for (let i = 0; i < 10; i++) {
+    await login("errada", { env: { RAIZES_KV: kv } });
+  }
+
+  assert.equal(JSON.parse(kv.store.get("failures:1.2.3.4")).count, 10);
+  assert.equal((await login(PASSWORD, { env: { RAIZES_KV: kv } })).response.status, 429);
 });
 
 test("without SITE_PASSWORD nothing is shown", async () => {
