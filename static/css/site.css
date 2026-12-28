@@ -1570,14 +1570,16 @@ button {
   }
 }
 
-/* It stops under the mouse (not after a tap: phones keep a "hover" there),
-   while a finger touches it (.is-held) and while the keyboard is on a card. */
+/* It stops with its button (.is-paused), under the mouse (not after a tap:
+   phones keep a "hover" there), while a finger touches it (.is-held) and while
+   the keyboard is on a card. */
 @media (hover: hover) and (pointer: fine) {
   .carousel:hover .carousel-track {
     animation-play-state: paused;
   }
 }
 
+.carousel.is-paused .carousel-track,
 .carousel.is-held .carousel-track,
 .carousel:has(:focus-visible) .carousel-track {
   animation-play-state: paused;
@@ -1589,7 +1591,43 @@ button {
   }
 }
 
-/* A card reached with the keyboard is put in the middle (carousel.js). */
+/* A finger moves the strip sideways (carousel.js); up and down, the page. */
+@media (prefers-reduced-motion: no-preference) {
+  .carousel:not(.is-still) .carousel-viewport {
+    touch-action: pan-y pinch-zoom;
+  }
+}
+
+.carousel-pause {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.carousel-pause:hover {
+  background: var(--accent-soft);
+}
+
+.carousel-pause[hidden],
+.carousel-pause .play-mark,
+.carousel-pause.is-paused .pause-mark {
+  display: none;
+}
+
+.carousel-pause.is-paused .play-mark {
+  display: inline;
+}
+
+/* A card reached with the keyboard is put in the middle, and a finger puts
+   the strip where it wants (carousel.js). */
 .carousel-track.is-steered {
   animation: none;
   transform: translateX(var(--steer, 0px));
@@ -1686,6 +1724,10 @@ button {
 
   .carousel-track.is-moving {
     animation: none;
+  }
+
+  .carousel-pause {
+    display: none;
   }
 
   .carousel-row[aria-hidden="true"],

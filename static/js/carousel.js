@@ -1,8 +1,8 @@
 // 1 · News: a strip with every photo of the family, in a new random order on
-// each visit, sliding sideways without end. It stops under the mouse, while a
-// card has the keyboard focus and while a finger touches it. With "reduce
-// motion", or fewer than 4 photos, it does not move: it is a strip to
-// scroll by hand.
+// each visit, sliding sideways without end. It stops with its button, under
+// the mouse, while a card has the keyboard focus and while a finger touches it
+// (the finger can also slide it). With "reduce motion", or fewer than 4 photos,
+// it does not move: it is a strip to scroll by hand.
 (function (root, factory) {
   "use strict";
   if (typeof module === "object" && module.exports) {
@@ -63,6 +63,29 @@
     return (((shift - round) % round) + round) % round;
   }
 
+  // Where the strip goes when a finger that started at `from` has moved it
+  // `moved` pixels (to the right: positive). Always inside the row in the
+  // middle, with a copy on each side, so it has no end.
+  function slid(from, moved, round) {
+    return round + phase(from - moved, round);
+  }
+
+  // The button that stops the strip until it is pressed again.
+  function pauseButton(button, section) {
+    function show(paused) {
+      var label = button.getAttribute(paused ? "data-play" : "data-pause");
+      section.classList.toggle("is-paused", paused);
+      button.classList.toggle("is-paused", paused);
+      button.setAttribute("aria-label", label);
+      button.setAttribute("title", label);
+    }
+    button.addEventListener("click", function () {
+      show(!section.classList.contains("is-paused"));
+    });
+    show(false);
+    button.hidden = false;
+  }
+
   // Seconds for one round: the speed stays the same with 5 or 500 photos.
   function duration(roundWidth) {
     return Math.max(1, roundWidth / SPEED);
@@ -119,8 +142,8 @@
     var track = section.querySelector(".carousel-track");
     var untitled = section.getAttribute("data-untitled") || "";
     var photos = shuffle(data.photos);
-    var reduce = win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var still = !moves(photos.length, reduce);
+    var reduce = win.matchMedia ? win.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
+    var still = !moves(photos.length, reduce.matches);
     var round = 0;
     var seconds = 0;
 
@@ -174,6 +197,9 @@
 
     section.hidden = false;
     build();
+    if (!still) {
+      pauseButton(doc.getElementById("carousel-pause"), section);
+    }
 
     // The page also changes width when its scroll bar appears (no "resize").
     var wide = viewport.clientWidth;
@@ -195,6 +221,15 @@
     // A card reached with the keyboard goes to the middle of the screen,
     // clear of the soft edges. A click with the mouse does not move it.
     var shift = null;
+    function steer(to) {
+      shift = to;
+      track.style.setProperty("--steer", -shift + "px");
+      track.classList.add("is-steered");
+    }
+    function moveOn() {
+      seek(phase(shift, round));
+      shift = null;
+    }
     function keyboard(link) {
       try {
         return link.matches(":focus-visible");
@@ -208,9 +243,7 @@
         return;
       }
       viewport.scrollLeft = 0;
-      shift = centred(link.parentNode.offsetLeft, link.offsetWidth, viewport.clientWidth);
-      track.style.setProperty("--steer", -shift + "px");
-      track.classList.add("is-steered");
+      steer(centred(link.parentNode.offsetLeft, link.offsetWidth, viewport.clientWidth));
       win.requestAnimationFrame(function () {
         viewport.scrollLeft = 0; // the browser may have scrolled it to the card
       });
@@ -220,8 +253,7 @@
       if (shift === null || section.contains(event.relatedTarget)) {
         return;
       }
-      seek(phase(shift, round));
-      shift = null;
+      moveOn();
     });
 
     // A finger on the strip stops it; it moves again a little after.
@@ -238,6 +270,38 @@
     }
     section.addEventListener("touchend", release);
     section.addEventListener("touchcancel", release);
+
+    // The finger slides the strip sideways. Up and down it scrolls the page:
+    // the browser does it (touch-action in site.css) and cancels the pointer.
+    var swipe = null;
+    viewport.addEventListener("pointerdown", function (event) {
+      if (event.pointerType === "touch" && event.isPrimary && !still && !reduce.matches) {
+        swipe = { x: event.clientX, from: null };
+      }
+    });
+    viewport.addEventListener("pointermove", function (event) {
+      if (!swipe || !event.isPrimary) {
+        return;
+      }
+      if (swipe.from === null) {
+        if (Math.abs(event.clientX - swipe.x) <= DRAG) {
+          return; // still a tap
+        }
+        // Where the animation has the strip now, so that it does not jump.
+        swipe = { x: event.clientX, from: -new win.DOMMatrix(win.getComputedStyle(track).transform).m41 };
+      }
+      steer(slid(swipe.from, event.clientX - swipe.x, round));
+    });
+    function endSwipe(event) {
+      if (swipe && event.isPrimary) {
+        if (swipe.from !== null) {
+          moveOn();
+        }
+        swipe = null;
+      }
+    }
+    viewport.addEventListener("pointerup", endSwipe);
+    viewport.addEventListener("pointercancel", endSwipe);
 
     // A drag or a swipe does not open the photo.
     var from = null;
@@ -270,6 +334,8 @@
     moves: moves,
     centred: centred,
     phase: phase,
+    slid: slid,
+    pauseButton: pauseButton,
     duration: duration,
     start: start,
   };

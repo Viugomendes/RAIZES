@@ -536,7 +536,26 @@ class CarouselTests(JavaScriptTestCase):
         self.assertEqual(result["phases"], [0, 470, 999, 600])
 
 
+    def test_the_finger_slides_the_strip_without_end(self):
+        # Always inside the row in the middle: a copy waits on each side.
+        slides = [[1200, -100, 1000], [1200, 300, 1000], [1900, -150, 1000], [1000, 2500, 1000]]
+
+        self.assertEqual(self.run_js("carousel-slid", slides=slides), [1300, 1900, 1050, 1500])
+
+    def test_the_button_stops_the_strip_and_starts_it_again(self):
+        self.assertEqual(
+            self.run_js("carousel-pause"),
+            [[False, "Pause", False], [False, "Play", True], [False, "Pause", False]],
+        )
+
+
 class CarouselPageTests(DemoFamilyTestCase):
+    def test_pause_button_comes_before_the_photos_hidden_until_they_move(self):
+        html = self.client.get("/pt-br/").content.decode()
+
+        self.assertRegex(html, r'<button type="button" class="carousel-pause" id="carousel-pause" data-pause="[^"]+" data-play="[^"]+" hidden>')
+        self.assertLess(html.index('id="carousel-pause"'), html.index('id="carousel"'))
+
     def test_news_page_has_the_strip_hidden_until_the_script_fills_it(self):
         html = self.client.get("/pt-br/").content.decode()
 

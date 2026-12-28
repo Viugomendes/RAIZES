@@ -90,6 +90,28 @@ process.stdin.on("end", () => {
       centred: (request.centred || []).map(([left, card, screen]) => Carousel.centred(left, card, screen)),
       phases: (request.phases || []).map(([shift, round]) => Carousel.phase(shift, round)),
     };
+  } else if (request.task === "carousel-slid") {
+    result = request.slides.map(([from, moved, round]) => Carousel.slid(from, moved, round));
+  } else if (request.task === "carousel-pause") {
+    const element = (attributes) => {
+      const classes = new Set();
+      return {
+        hidden: true,
+        classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: (name) => classes.has(name) },
+        getAttribute: (name) => attributes[name],
+        setAttribute: (name, value) => { attributes[name] = value; },
+        addEventListener(type, listener) { this[type] = listener; },
+      };
+    };
+    const button = element({ "data-pause": "Pause", "data-play": "Play" });
+    const section = element({});
+    const state = () => [button.hidden, button.getAttribute("aria-label"), section.classList.contains("is-paused")];
+    Carousel.pauseButton(button, section);
+    result = [state()];
+    button.click();
+    result.push(state());
+    button.click();
+    result.push(state());
   } else if (request.task === "tree-view") {
     result = request.calls.map(([name, ...args]) => TreeView[name](...args));
   } else if (request.task === "theme") {

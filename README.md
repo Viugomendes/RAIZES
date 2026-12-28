@@ -213,9 +213,10 @@ is in [Where to host it](#where-to-host-it).
 | Person page | Ten sections (basic data, eight story sections, and gallery and places), with photos, recordings, recipes and a personal map. |
 | Who is this? | Photos with someone who has not been identified yet. |
 
-The photo strip stops while the mouse is over it, while a card has the
-keyboard focus, or while a finger touches it. With fewer than 4 photos, or
-when the device asks for reduced motion, it stays still and scrolls by hand.
+The photo strip stops with the pause button beside the title, while the mouse
+is over it, while a card has the keyboard focus, or while a finger touches it;
+the finger can also slide it to either side. With fewer than 4 photos, or when
+the device asks for reduced motion, it stays still and scrolls by hand.
 
 "New on the site" shows people, photos and recipes for 30 days. From when
 depends on how the site is published:
