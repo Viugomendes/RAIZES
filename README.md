@@ -21,11 +21,10 @@ in Portuguese and Spanish; this README is in English.
 >   ignores. Never commit it, and never force it into the repository.
 > - Everything in this repository uses an invented family, in `demo/`.
 >   All its surnames are names of trees; nobody there exists.
-> - Original photos and recordings are never published. The family only
->   gets copies, without the data that the file keeps beside the picture or
->   the sound (GPS, phone model; see the limits in
->   [Photos and recordings](#photos-and-recordings)). The originals stay in the data folder of the place where the
->   site runs: your computer or, if you rent one, your server.
+> - The original photos and recordings are never published: they stay in the
+>   data folder. The family only sees copies, without the hidden data of the
+>   file, such as the GPS position (see
+>   [Photos and recordings](#photos-and-recordings)).
 > - Passwords are never in the code or in Git. The view password and the
 >   panel passwords are stored only as hashes.
 
@@ -180,27 +179,16 @@ A few details:
 
 - `servir` needs `RAIZES_DEBUG=false` (which `instalar` writes) and the view
   password turned on. It refuses to start otherwise.
-- `backup` can run while somebody uses the panel. It leaves out what is not
-  worth keeping: the smaller photo copies (`cache/`, made again when needed)
-  and the e-mails written as files (`emails/`). The `.zip` is not encrypted and
-  holds the whole family and the passwords of `.env`: keep it private. A file
-  ending in `.part` is a backup that was cut off: delete it.
-- `restaurar`: the copy wins. Stop `servir` first. The data folder and `.env`
-  become exactly the ones of the copy: a photo added after it was made does
-  not stay. Whatever was there before is first saved in
-  `backups/antes-de-restaurar-....zip` (without `cache/` and `emails/`), even
-  if its database is damaged. If something fails, everything goes back to how
-  it was.
-  - A copy from an older version is brought up to date by itself. One from a
-    newer version is refused: update the code first.
-  - If the power goes out in the middle, run the same command again: the copy
-    is put back whole. When the site is fine, delete any folder left in the
-    project whose name starts with `restaurar-`: it holds your family's
-    private data.
-  - If `media/` was a link to another disk, the restored photos go to a normal
-    `media/` folder, and the ones on the other disk are left there untouched.
-- `limpar` only lists. With `--apagar` it asks you to type a word and then
-  erases the files for good; backups made before still have them.
+- `backup` makes one `.zip` with the whole family and the passwords of `.env`,
+  and shows where it is. Anyone who has the file can read it: keep it in a
+  private place, on another disk if you can. The site may stay open meanwhile.
+- `restaurar` puts a copy back. Stop `servir` first (`Ctrl+C`). Everything
+  becomes as it was in the copy, so a photo added later is no longer there. What
+  you had before is saved first, in `backups/antes-de-restaurar-....zip`. If
+  something fails, everything goes back to how it was.
+- `limpar` only shows a list. `python manage.py limpar --apagar` asks you to
+  type a word and then erases those files for good; the backups you already
+  made still have them.
 - `load_demo` erases and recreates the invented family's data. It prints its
   view password: the one in `RAIZES_DEMO_PASSWORD` in `.env`, or a new one
   every time. It refuses to run with the real family.
@@ -215,9 +203,8 @@ Press `Ctrl+C` in the terminal to stop the server.
 
 After `export_site`, double-click `dist/index.html`: the site works straight
 from the disk. If some text links to a person who does not exist, the export
-stops and lists what needs fixing. The new site is written in a folder beside
-`dist/` (`dist.raizes-new/`) and takes its place only when it is complete: if
-an export fails, the previous site stays as it was.
+stops and lists what needs fixing. If an export fails, the previous site stays
+as it was.
 
 Opened from the disk, the map images may not show (OpenStreetMap refuses
 requests that do not come from a website address). With `servir` and on a
@@ -227,21 +214,37 @@ E-mail (for the panel password and "forgot my password") is explained in
 [E-mail with Gmail](#e-mail-with-gmail). Where to put the site for the family
 is in [Where to host it](#where-to-host-it).
 
+### Backups in unusual cases
+
+You only need this if something here happens to you:
+
+- **The power went out during `restaurar`:** run the same command again. When
+  the site is fine, delete any folder of the project whose name starts with
+  `restaurar-`: it holds your family's private data.
+- **A file in `backups/` ends in `.part`:** that backup was cut off. Delete it.
+- **The copy is from another version of Raízes:** an older one is brought up to
+  date by itself. A newer one is refused: update the code first.
+- **`media/` was a link to another disk:** the restored photos go to a normal
+  `media/` folder. The ones on the other disk are not touched.
+- **Something seems to be missing in the copy:** `cache/` (the smaller photos,
+  made again when needed) and `emails/` (e-mails written as files) are left out
+  on purpose.
+
 ## What the site has
 
 | Page | What it does |
 |---|---|
 | News | An automatic board: birthdays this week, "on this day", "in memory", a memory of the day and what is new on the site. The browser works it out each day, so there is no need to republish. At the top, an endless strip with all the family's photos, in a new random order on every visit. |
 | Tree | The whole family, with each person's photo in the circle. On a computer it opens on the whole family; on a phone (upright or on its side), on the central person, with names large enough to read ("Whole family" shows everybody). Zoom with Ctrl + mouse wheel, two fingers or the buttons; "Full screen" gives the tree the whole screen. On a person's page, "See in the tree" opens the tree at that person. |
-| Tree > Map | All the family's places, with a filter by generation. Zooms like the tree. Under the map, the same places in a list, with the people of each one (for the keyboard and for screen readers). |
-| Search | The magnifier in the header opens a search right there, with names appearing as you type (on phones, a sheet at the top of the screen, above the keyboard). There is also a full search page with filters (on phones, all but the name are folded under "More filters", so the results show right under the name): name, year, place, distance, generation, living or deceased, occupation, tag, and whether the person has photos, an interview or a recipe. The search runs in the browser and needs JavaScript. |
+| Tree > Map | All the family's places, with a filter by generation. Zooms like the tree. Under the map, a list of the same places with the people of each one. |
+| Search | The magnifier in the header opens a search right there, with names appearing as you type. There is also a full search page with filters: name, year, place, distance, generation, living or deceased, occupation, tag, and whether the person has photos, an interview or a recipe. On a phone, touch "More filters" to see them. The search runs in the browser and needs JavaScript. |
 | Person page | Ten sections (basic data, eight story sections, and gallery and places), with photos, recordings, recipes and a personal map. |
 | Who is this? | Photos with someone who has not been identified yet. |
 
-The photo strip stops with the pause button beside the title, while the mouse
-is over it, while a card has the keyboard focus, or while a finger touches it;
-the finger can also slide it to either side. With fewer than 4 photos, or when
-the device asks for reduced motion, it stays still and scrolls by hand.
+The button beside the title stops the strip of photos. It also stops while the
+mouse or a finger is on it, or while the keyboard is on one of its photos, and
+a finger can slide it to either side. With fewer than 4 photos, or when the
+device asks for reduced motion, it stays still and scrolls by hand.
 
 "New on the site" shows people, photos and recipes for 30 days. From when
 depends on how the site is published:
@@ -304,29 +307,26 @@ Safety, in short:
 
 ## Photos and recordings
 
-- The originals are kept whole in `media/`, inside `data/` or `demo/`, in
-  the place where the site runs. If that is a rented server, they are there
-  too, and `backup` and `restaurar` take them along. They are never
-  published: the family only gets copies, kept in `cache/`.
-- The copies of a photo are smaller (a thumbnail and a large version) and do
-  not have the hidden data of the file, such as GPS.
-- Short recordings go up to 25 MB: mp3, m4a, ogg, opus (the voice notes of
-  WhatsApp) and wav for sound, mp4 and webm for video. The copy sounds and
-  looks the same, without what the file keeps beside the sound and the
-  picture: GPS position, phone model, dates, titles and cover pictures.
-- The limit: the sound and the picture are copied as they are. What is said
-  or seen is still there, and so is anything a camera writes inside the
-  picture itself (some action and car cameras do). If you are not sure, pass
-  the video through a converter first.
-- A recording that cannot be cleaned (damaged, not really what its name says,
-  or of an unusual kind) is refused when you upload it: convert it to mp3 or
-  mp4. If an older one has this problem, the site does not show it, the list
-  of recordings in the panel points it out and the export stops.
-- Long interviews go on YouTube as "unlisted", and you paste the link.
-- Deleting or replacing a photo or recording takes it off the site, but its
-  file stays in `media/` and goes into every backup. `python manage.py limpar`
-  lists the files that nothing uses, and
-  `python manage.py limpar --apagar` erases them.
+- **Photos:** upload them as they are. The family sees smaller copies, without
+  the hidden data of the file, such as the GPS position.
+- **Short recordings,** up to 25 MB: mp3, m4a, ogg, opus (the voice notes of
+  WhatsApp) or wav for sound, mp4 or webm for video. The family gets a copy
+  that sounds and looks the same, without the hidden data of the file: GPS
+  position, phone model, dates, titles and cover pictures.
+- **Long interviews** go on YouTube as "unlisted", and you paste the link.
+- **If a recording is refused,** the file is damaged or of an unusual kind:
+  convert it to mp3 or mp4 and upload it again. An older recording with this
+  problem is not shown on the site: the list of recordings in the panel says
+  which one it is, and the export stops until you replace it.
+- **What is not removed:** what is said or seen in the recording, and what a
+  camera writes inside the picture itself (some action and car cameras do). If
+  you are not sure, pass the video through a converter first.
+- **The originals** are kept whole and are never published. They are in
+  `media/`, inside `data/` (or `demo/`), in the place where the site runs: your
+  computer or, if you rent one, your server.
+- **When you delete or replace** a photo or recording, it leaves the site but
+  its file stays in `media/` and goes into every backup. The command `limpar`
+  (see [Everyday commands](#everyday-commands)) shows and erases those files.
 
 ## Where to host it
 
@@ -539,13 +539,12 @@ family's data would be open to anyone. Use one of the options above.
 ## E-mail with Gmail
 
 E-mail sends the panel password (in `instalar`) and the "forgot my password"
-link. Without e-mail set up nothing leaves the computer: the messages are
-written as files in `data/emails/` (or `demo/emails/`), and `instalar` shows
-the panel password once on the screen (write it down right away).
+link. Without e-mail set up nothing leaves the computer:
 
-Without e-mail, the "forgot my password" link is also written to a file in
-`data/emails/`. That folder is never part of a backup. After using the link,
-delete the file.
+- `instalar` shows the panel password once on the screen: write it down right
+  away;
+- the "forgot my password" link is written to a file in `data/emails/` (or
+  `demo/emails/`). After using the link, delete the file.
 
 A Gmail account with an "app password" is free and enough for a family:
 
@@ -574,101 +573,112 @@ connection is always encrypted: port 465 uses TLS from the start; the others
 ## Publishing with a password (Cloudflare Pages)
 
 The free option without a server: the exported site (ready-made pages) lives
-on Cloudflare, and the panel stays on your computer only.
+on Cloudflare, and the panel stays on your computer only. Before showing
+anything, Cloudflare asks for the family password. Whoever gets it right stays
+logged in for a year on that device; after 10 wrong passwords, that connection
+waits 15 minutes.
 
-The function [functions/_middleware.js](functions/_middleware.js) asks for
-the family password on the server, before handing out any page, photo or
-data file. Whoever gets it right stays logged in for a year on that device.
-After 10 wrong passwords, that connection waits 15 minutes (see
-[what the limit guarantees](#what-the-limit-of-wrong-passwords-guarantees)).
+You need a free [Cloudflare account](https://dash.cloudflare.com/sign-up) and
+[Node.js](https://nodejs.org/) installed. Type the commands in a terminal, in
+the project folder.
 
-**Important:** the site on Cloudflare Pages has its own password, the
-`SITE_PASSWORD` secret. Changing the family password in the panel, or
-disconnecting a device under "connected devices", only applies to the site
-served by Django (`servir`). To change the one of the published site, see
-[Changing the password of the published site](#changing-the-password-of-the-published-site).
-The panel's device list does not show who came in through Cloudflare.
+**The first time:**
 
-You need Node.js installed. Once:
+1. Connect to your account (the browser opens and asks you to allow it) and
+   create the project:
 
-```
-npx wrangler login
-npx wrangler pages project create raizes
-npx wrangler pages secret put SITE_PASSWORD
-```
+   ```
+   npx wrangler login
+   npx wrangler pages project create raizes
+   ```
 
-The last command asks for the password; it is kept only on Cloudflare, never
-in the code. Choose a long one: four or more random words, not a name, a date
-or a saying of the family.
+2. Choose the password of the published site. The command asks for it, and it
+   is kept only on Cloudflare. Use a long one: four or more random words, not a
+   name, a date or a saying of the family.
 
-**Then, before publishing the real family, close the site for when the free
-quota runs out.** The free plan runs the password function 100,000 times a
-day. After that, in "Fail open", Cloudflare hands out the pages **without
-asking for the password**. In the
-[Cloudflare dashboard](https://dash.cloudflare.com/):
+   ```
+   npx wrangler pages secret put SITE_PASSWORD
+   ```
 
-1. Open **Workers & Pages** and choose the project (`raizes`).
-2. Go to **Settings > Runtime > Fail open / closed**.
-3. Choose **Fail closed**. When the quota runs out, visitors see an error page
-   until midnight UTC, and never the family.
+3. Close the site for when the free quota runs out. Each page, photo or file
+   that somebody opens counts, up to 100,000 a day. After that, unless you do
+   this, Cloudflare shows the site **without asking for the password**. In the
+   [Cloudflare dashboard](https://dash.cloudflare.com/), open **Workers &
+   Pages**, choose the project (`raizes`), go to **Settings > Runtime > Fail
+   open / closed** and choose **Fail closed**. If the quota runs out, visitors
+   then see an error page until midnight UTC, and never the family
+   ([Cloudflare's explanation](https://developers.cloudflare.com/pages/functions/routing/#fail-open--closed)).
 
-([Cloudflare's explanation](https://developers.cloudflare.com/pages/functions/routing/#fail-open--closed).)
-
-Optional but recommended: create the attempt counter with
-`npx wrangler kv namespace create RAIZES_KV` and copy the `id` into
-[wrangler.toml](wrangler.toml), as its comments explain.
-
-The password page speaks Portuguese or Spanish, like the browser. For
-browsers in any other language it uses `SITE_LANGUAGE` (`pt-br` or `es`), an
-optional line in [wrangler.toml](wrangler.toml), next to `SITE_TITLE` (the
-name shown on that page). Without it, those browsers get Portuguese.
-
-Every time you publish:
+**Every time you want to publish** (the first time too):
 
 ```
 python manage.py export_site
 npx wrangler pages deploy
 ```
 
-To test the password on your computer before publishing:
-
-```
-npx wrangler pages dev dist --binding SITE_PASSWORD=a-test-password
-```
-
-and open <http://127.0.0.1:8788/>.
+The last command shows the address of the site. Open it: you must see a page
+that asks for the password, and the family only after typing it.
 
 **Do not publish the real family before checking that the password works and
-that the project is in "Fail closed".**
+that the project is in "Fail closed".** You can check with the invented family
+first.
+
+**This password is not the one of the panel.** Changing the family password in
+the panel, or disconnecting a device there, only applies to the site served by
+`servir`. The panel's device list does not show who came in through Cloudflare
+either. To change the password of the published site, see
+[below](#changing-the-password-of-the-published-site).
+
+### Optional settings
+
+- **A stricter count of wrong passwords** (recommended): run
+  `npx wrangler kv namespace create RAIZES_KV` and copy the `id` it shows into
+  [wrangler.toml](wrangler.toml), as its comments explain. See
+  [what the limit guarantees](#what-the-limit-of-wrong-passwords-guarantees).
+- **The name and the language of the password page:** `SITE_TITLE` and
+  `SITE_LANGUAGE` (`pt-br` or `es`), also in [wrangler.toml](wrangler.toml). The
+  page speaks Portuguese or Spanish, like the browser; `SITE_LANGUAGE` is for
+  browsers in any other language, which otherwise get Portuguese.
+- **Trying the password on your computer,** without publishing: after
+  `export_site`, run the command below and open <http://127.0.0.1:8788/>.
+
+  ```
+  npx wrangler pages dev dist --binding SITE_PASSWORD=a-test-password
+  ```
+
+The password page is in [functions/_middleware.js](functions/_middleware.js).
 
 ### Changing the password of the published site
 
-A new password only works after publishing again: each publication
-("deployment") keeps the secret it was published with.
+1. Choose the new password and publish again. The new one only works after
+   publishing:
 
-```
-npx wrangler pages secret put SITE_PASSWORD
-python manage.py export_site
-npx wrangler pages deploy
-```
+   ```
+   npx wrangler pages secret put SITE_PASSWORD
+   python manage.py export_site
+   npx wrangler pages deploy
+   ```
 
-Everyone has to log in again. But every older deployment is still online at an
-address of its own (`https://<letters-and-numbers>.raizes.pages.dev`), with the
-**old password** and the old pages. Cloudflare keeps the 100 most recent ones,
-however old. So, if the old password got out, delete them:
+   Everyone has to type the new password.
 
-```
-npx wrangler pages deployment list --project-name raizes
-npx wrangler pages deployment delete <DEPLOYMENT_ID> --project-name raizes
-```
+2. If the old password got out, also delete the older publications. Cloudflare
+   calls each one a "deployment" and keeps the 100 most recent, each at an
+   address of its own (`https://<letters-and-numbers>.raizes.pages.dev`), with
+   the **old password** and the old pages.
 
-The first command shows the ID of each one. Repeat the second for every
-deployment except the newest, which is the site itself. The list may show only
-some of them: list and delete again until only the newest is left. If it
-refuses because the deployment has an alias, add `--force`. It cannot be
-undone, but nothing is lost: the site can always be exported again. Do not use
-"Rollback to this deployment" in the dashboard for a deployment from before the
-change: the old password would come back with it.
+   ```
+   npx wrangler pages deployment list --project-name raizes
+   npx wrangler pages deployment delete <DEPLOYMENT_ID> --project-name raizes
+   ```
+
+   The first command shows the ID of each one. Repeat the second for all except
+   the newest, which is the site itself. The list may show only some of them:
+   list and delete again until only the newest is left. If it refuses because
+   the deployment has an alias, add `--force`. It cannot be undone, but nothing
+   is lost: the site can always be exported again.
+
+Do not use "Rollback to this deployment" in the dashboard for a deployment from
+before the change: the old password would come back with it.
 
 Cloudflare's pages:
 [secrets](https://developers.cloudflare.com/pages/functions/bindings/#secrets),
@@ -676,7 +686,8 @@ Cloudflare's pages:
 
 ### What the limit of wrong passwords guarantees
 
-It slows guessing down a lot, but it is not an exact limit:
+You do not need this to publish: it is for whoever wants the details. The limit
+slows guessing down a lot, but it is not exact:
 
 - Cloudflare runs many copies of the function. Each one lets a connection try
   10 times every 15 minutes, even when the attempts arrive all at once.
@@ -693,9 +704,9 @@ That is why the password must be long: with four random words from a list of
 several thousand, even all the 100,000 requests of every day would need
 millions of years.
 
-If the site has your own domain and the domain is managed by Cloudflare, its
-free plan has one rate limiting rule that also stops bursts before they reach
-the function. It does not cover the `pages.dev` addresses, so first
+**Optional, only with your own domain managed by Cloudflare:** its free plan has
+one rate limiting rule that also stops bursts before they reach the password
+page. It does not cover the `pages.dev` addresses, so first
 [redirect them to your domain](https://developers.cloudflare.com/pages/how-to/redirect-to-custom-domain/)
 (with "Include subdomains" on). Then, in the dashboard, inside the domain:
 
@@ -750,14 +761,15 @@ To start the real family after trying the invented one:
 
 - **Person:** only the name is required. The identifier
   (`name-surname-year`, for example `lia-carvalho-1996`) is created by itself
-  and never changes. Dates take `14/03/1962` or just `1962`. A birth or
-  death in the future is refused; an unlikely date (a father younger than his
-  child, say) is saved, with a warning. If you tick "show only the
-  year of birth", visitors do not see the day, the month or the birth place of
-  that person, who also leaves the birthdays of the news board (texts and
-  captions are not changed). Publish the site again for it to take effect;
-  [the older deployments](#changing-the-password-of-the-published-site) still
-  have the date.
+  and never changes. Dates take `14/03/1962` or just `1962`. A birth or a death
+  in the future is refused; an unlikely date (a father younger than his child,
+  say) is saved, with a warning.
+- **A person who prefers not to show their birthday:** tick "show only the year
+  of birth". Visitors no longer see the day, the month or the birth place, and
+  the person leaves the birthdays of the news board. Texts and captions do not
+  change: check that they do not tell it. If the site is on Cloudflare, publish
+  it again; [the older publications](#changing-the-password-of-the-published-site)
+  still have the date until you delete them.
 - **Union:** choose the two people (or just one, when the other parent is
   unknown) and, in the table below, the children and the kind of bond
   (biological, adoptive or foster). Parents, siblings and grandchildren are
