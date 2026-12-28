@@ -10,6 +10,7 @@ exactly as a browser would and saves the answer in a file.
 import posixpath
 import re
 import shutil
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
@@ -57,6 +58,19 @@ class ExportReport:
     size: int  # in bytes
 
 
+@contextmanager
+def _disk_errors_explained():
+    """A full disk or a file in use: a clear message, not a page of code."""
+    try:
+        yield
+    except OSError as error:
+        raise ExportError(
+            _("The export did not finish (%(error)s). Solve that and export again.")
+            % {"error": error}
+        ) from error
+
+
+@_disk_errors_explained()
 def export_site(output_dir: Path | str | None = None) -> ExportReport:
     """Write the whole site into `output_dir` (by default, the dist/ folder).
 

@@ -302,11 +302,15 @@ class ExportSwapTests(ExportTestCase):
         before = self.snapshot()
 
         for step in ("_write_media", "_make_links_relative"):
-            for error in (ExportError("broken"), OSError("disk full"), KeyboardInterrupt()):
+            for error, raised in (
+                (ExportError("broken"), ExportError),
+                (OSError("disk full"), ExportError),
+                (KeyboardInterrupt(), KeyboardInterrupt),
+            ):
                 with (
                     self.subTest(step=step, error=error),
                     mock.patch(f"family.export.{step}", side_effect=error),
-                    self.assertRaises(type(error)),
+                    self.assertRaisesRegex(raised, str(error)),
                 ):
                     export_site(self.output)
                 self.assertEqual(self.snapshot(), before)
@@ -354,6 +358,34 @@ class ExportSwapTests(ExportTestCase):
         export_site(self.output)
         self.assertEqual([path.name for path in self.output.parent.iterdir()], ["dist"])
         self.assertFalse((self.output / "half.html").exists())
+
+    def test_a_dead_link_leaves_the_previous_export_untouched(self):
+        export_site(self.output)
+        before = self.snapshot()
+
+        def write_a_dead_link(folder):
+            (folder / "page.html").write_text('<a href="nowhere.html">x</a>')
+            return 1
+
+        with (
+            mock.patch("family.export._render_pages", side_effect=write_a_dead_link),
+            self.assertRaises(ExportError) as caught,
+        ):
+            export_site(self.output)
+
+        self.assertIn("page.html: nowhere.html", caught.exception.problems)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_a_leftover_half_erased_is_still_recognised(self):
+        # Something keeps a file of the old site open: it is erased the next time.
+        export_site(self.output)
+        with mock.patch("family.export.shutil.rmtree", side_effect=PermissionError("in use")):
+            export_site(self.output)
+        self.assertTrue((self.output.with_name("dist.raizes-old") / MARKER).is_file())
+
+        export_site(self.output)
+
+        self.assertEqual([path.name for path in self.output.parent.iterdir()], ["dist"])
 
     def test_a_folder_of_the_user_beside_the_export_is_never_erased(self):
         for name in ("dist.raizes-new", "dist.raizes-old"):
