@@ -98,25 +98,30 @@ class FamilyGraph:
         }
         return not self._ancestors(other_parents).isdisjoint(union.partners)
 
-    @cached_property
-    def _without_skipping_links(self) -> "FamilyGraph":
-        """The same family without the links that skip a generation.
-
-        Siblings and generations are read from here. Otherwise a child raised
-        by the grandparents would be a sibling of the mother.
-        """
+    def _only_links(self, skipping: bool) -> "FamilyGraph":
+        """The same family with only one sort of child link: those that skip
+        a generation, or all the others."""
         unions = [
             replace(
                 union,
                 children=tuple(
                     (child, kind)
                     for child, kind in union.children
-                    if not self._skips_a_generation(union, child, kind)
+                    if self._skips_a_generation(union, child, kind) == skipping
                 ),
             )
             for union in self.unions
         ]
         return self if unions == self.unions else FamilyGraph(self.people, unions)
+
+    # Kept after the first use: working them out for every person would be slow.
+    @cached_property
+    def _without_skipping_links(self) -> "FamilyGraph":
+        return self._only_links(skipping=False)
+
+    @cached_property
+    def _with_only_skipping_links(self) -> "FamilyGraph":
+        return self._only_links(skipping=True)
 
     # ----- Direct relatives --------------------------------------------------
 
@@ -173,6 +178,25 @@ class FamilyGraph:
         }
         return sorted(found, key=self._order.__getitem__)
 
+    def _sibling_group(self, person: str, other: str) -> str | None:
+        """ "full", "half", "step", or None when they share no parent."""
+        own_parents = {parent.person: parent.kind for parent in self.parents(person)}
+        other_parents = {parent.person: parent.kind for parent in self.parents(other)}
+        shared = own_parents.keys() & other_parents.keys()
+        if not shared:
+            return None
+        own_unions = {union.id for union, kind in self._unions_as_child[person] if kind != FOSTER}
+        other_unions = {union.id for union, kind in self._unions_as_child[other] if kind != FOSTER}
+        if own_unions & other_unions:
+            return "full"
+        if any(own_parents[p] != FOSTER and other_parents[p] != FOSTER for p in shared):
+            return "half"
+        return "step"
+
+    def _in_direct_line(self, person: str, other: str) -> bool:
+        """True when one of them is an ancestor of the other."""
+        return person in self._ancestors([other]) or other in self._ancestors([person])
+
     def siblings(self, person: str) -> Siblings:
         """Full, half and step siblings. Each sibling is in exactly one group.
 
@@ -181,31 +205,24 @@ class FamilyGraph:
         - step: the only parent they share raised one of them (a stepfather's
           own child, for example).
 
-        A child raised by the grandparents is not a sibling of their children.
+        A child raised by the grandparents is not a sibling of their children
+        (the mother, the uncles). Two cousins both raised by them are siblings.
+        So links that skip a generation are only compared with each other.
         """
-        graph = self._without_skipping_links
-        own_unions = graph._unions_as_child[person]
-        own_family_unions = {union.id for union, kind in own_unions if kind != FOSTER}
-        own_parents = {parent.person: parent.kind for parent in graph.parents(person)}
-
-        full, half, step = [], [], []
+        found: dict[str, list[str]] = {"full": [], "half": [], "step": []}
         for other in self.people:
             if other == person:
                 continue
-            other_parents = {parent.person: parent.kind for parent in graph.parents(other)}
-            shared = own_parents.keys() & other_parents.keys()
-            if not shared:
-                continue
-            other_family_unions = {
-                union.id for union, kind in graph._unions_as_child[other] if kind != FOSTER
-            }
-            if own_family_unions & other_family_unions:
-                full.append(other)
-            elif any(own_parents[p] != FOSTER and other_parents[p] != FOSTER for p in shared):
-                half.append(other)
-            else:
-                step.append(other)
-        return Siblings(full, half, step)
+            groups = {self._without_skipping_links._sibling_group(person, other)}
+            raised_together = self._with_only_skipping_links._sibling_group(person, other)
+            # A mother and her child may both have been raised by her grandparents.
+            if raised_together and not self._in_direct_line(person, other):
+                groups.add(raised_together)
+            for group in found:  # the strongest group comes first
+                if group in groups:
+                    found[group].append(other)
+                    break
+        return Siblings(**found)
 
     # ----- From a central person outwards ------------------------------------
 

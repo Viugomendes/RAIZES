@@ -453,6 +453,42 @@ class RaisedByGrandparentsTests(SimpleTestCase):
         self.assertEqual(graph.siblings("me").full, ["brother"])
         self.assertEqual(graph.siblings("me").all, ["brother"])
 
+    def test_cousins_raised_together_by_the_grandparents_are_siblings(self):
+        for kind, group in (("foster", "step"), ("adoptive", "full")):
+            graph = family(
+                union("gf gm", "mother uncle", **{kind: "me cousin"}),
+                union("mother", "me"),
+                union("uncle", "cousin"),
+            )
+            for person, sibling in (
+                ("me", "cousin"), ("cousin", "me"), ("mother", "uncle"), ("uncle", "mother")
+            ):
+                expected = "full" if person in ("mother", "uncle") else group
+                with self.subTest(kind=kind, person=person):
+                    siblings = graph.siblings(person)
+                    self.assertEqual(getattr(siblings, expected), [sibling])
+                    self.assertEqual(siblings.all, [sibling])
+
+    def test_half_siblings_adopted_together_are_full_siblings_once(self):
+        graph = family(
+            union("gf gm", "mother", adoptive="me brother"),
+            union("mother father", "me"),
+            union("mother stepfather", "brother"),
+        )
+
+        self.assertEqual(graph.siblings("me").full, ["brother"])
+        self.assertEqual(graph.siblings("me").all, ["brother"])
+
+    def test_mother_and_child_raised_by_the_same_people_are_not_siblings(self):
+        graph = family(
+            union("ggf ggm", "gm", foster="mother me"),
+            union("gm", "mother"),
+            union("mother", "me"),
+        )
+
+        self.assertEqual(graph.siblings("me").all, [])
+        self.assertEqual(graph.siblings("mother").all, [])
+
     def test_raised_by_great_grandparents(self):
         graph = family(
             union("ggf ggm", "gm great_uncle", foster="me"),
