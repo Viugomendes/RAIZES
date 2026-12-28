@@ -330,6 +330,21 @@ test("the password page speaks Spanish to Spanish browsers", async () => {
   assert.ok((await response.text()).includes("Contraseña"));
 });
 
+test("other browsers get the language of the site", async () => {
+  const cases = [
+    ["de-DE,de;q=0.9", "es", "Contraseña"],
+    ["", "ES", "Contraseña"],
+    ["pt-BR", "es", "Senha"],
+    ["es-MX", "pt-br", "Contraseña"],
+    ["de-DE", "pt-br", "Senha"],
+    ["de-DE", undefined, "Senha"],
+  ];
+  for (const [lang, SITE_LANGUAGE, expected] of cases) {
+    const { response } = await call("/", { lang, env: { SITE_LANGUAGE } });
+    assert.ok((await response.text()).includes(`>${expected}</label>`), `${lang} / ${SITE_LANGUAGE}`);
+  }
+});
+
 test("logging out removes the cookie", async () => {
   const { response } = await call("/__logout");
 

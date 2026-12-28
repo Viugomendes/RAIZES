@@ -121,10 +121,15 @@ function readCookie(request, name) {
   return "";
 }
 
-function language(request) {
+// The browser's language; one in neither Spanish nor Portuguese gets the site's
+// own (SITE_LANGUAGE in wrangler.toml), or Portuguese when it is not set.
+function language(request, env) {
   const header = (request.headers.get("Accept-Language") || "").toLowerCase();
   const es = header.indexOf("es");
   const pt = header.indexOf("pt");
+  if (es === -1 && pt === -1) {
+    return String(env.SITE_LANGUAGE || "").toLowerCase().startsWith("es") ? "es" : "pt";
+  }
   return es !== -1 && (pt === -1 || es < pt) ? "es" : "pt";
 }
 
@@ -268,7 +273,7 @@ export function resetMemory() {
 export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
-  const texts = TEXTS[language(request)];
+  const texts = TEXTS[language(request, env)];
   const siteTitle = env.SITE_TITLE || "Raízes";
   const now = Math.floor(Date.now() / 1000);
   const password = env.SITE_PASSWORD;

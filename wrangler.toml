@@ -9,6 +9,13 @@ name = "raizes"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
 
+# Optional: the name on the password page, and its language ("pt-br" or "es")
+# for browsers in neither Portuguese nor Spanish. Without them: "Raízes" and
+# Portuguese. Remove the "#" of the three lines and publish again.
+# [vars]
+# SITE_TITLE = "Raízes"
+# SITE_LANGUAGE = "es"
+
 # Optional, but better: a KV namespace keeps the count of wrong passwords
 # between servers. Create it with
 #   npx wrangler kv namespace create RAIZES_KV

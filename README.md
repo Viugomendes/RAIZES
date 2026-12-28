@@ -559,6 +559,11 @@ in the code. Optional but recommended: create the attempt counter with
 `npx wrangler kv namespace create RAIZES_KV` and copy the `id` into
 [wrangler.toml](wrangler.toml), as its comments explain.
 
+The password page speaks Portuguese or Spanish, like the browser. For
+browsers in any other language it uses `SITE_LANGUAGE` (`pt-br` or `es`), an
+optional line in [wrangler.toml](wrangler.toml), next to `SITE_TITLE` (the
+name shown on that page). Without it, those browsers get Portuguese.
+
 Every time you publish:
 
 ```
