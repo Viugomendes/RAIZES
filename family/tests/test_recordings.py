@@ -1,5 +1,6 @@
 """Recordings: what the family receives has no hidden data (GPS, phone model)."""
 import struct
+import time
 
 from django.test import SimpleTestCase
 
@@ -119,7 +120,35 @@ class SoundTests(SimpleTestCase):
             clean_recording(bytes(damaged), "ogg")
 
 
+    def test_two_kinds_of_sound_joined_in_one_mp3_are_refused(self):
+        # A player would stop, or change speed, in the second: it is not lost in silence.
+        for labels in (b"", samples.id3v1_label(), samples.mp3()[: -len(samples.mp3_sound())]):
+            for first, second in ((samples.mp3_sound(), samples.mp3_sound_48()), (samples.mp3_sound_48(), samples.mp3_sound())):
+                with self.subTest(labels=len(labels)), self.assertRaises(RecordingError):
+                    clean_recording(first + labels[:200] + second, "mp3")
+
+    def test_two_ogg_recordings_in_one_file_are_refused(self):
+        with self.assertRaises(RecordingError):
+            clean_recording(samples.ogg_opus() + samples.ogg_opus(), "ogg")
+        other = samples.ogg_page(9, [b"sound"], serial=8)
+        with self.assertRaises(RecordingError):
+            clean_recording(samples.ogg_opus() + other, "ogg")
+
+
 class Mp4Tests(SimpleTestCase):
+    def sound(self, entry=None, samples_=(b"sound 1", b"sound 2")):
+        return [(b"soun", entry or samples.sound_entry(), list(samples_), 300, 1000)]
+
+    def padded(self, data, wanted):
+        """The boxes again, with a text at the end of those called `wanted`."""
+        result = b""
+        for name, _first, content, stop in _boxes(data, 0, len(data)):
+            inside = data[content:stop]
+            if name in (b"moov", b"trak", b"mdia", b"minf", b"stbl"):
+                inside = self.padded(inside, wanted)
+            result += samples.box(name, inside + (b"hidden!!" if name == wanted else b""))
+        return result
+
     def test_sound_and_picture_stay_where_they_were(self):
         original = samples.mp4()
 

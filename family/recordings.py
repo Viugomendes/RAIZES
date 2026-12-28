@@ -502,8 +502,9 @@ def _clean_ogg(data):
         stop = content + sum(data[position + 27 : content])
         if stop > len(data) or _ogg_checksum(data[position:stop]) != data[position + 22 : position + 26]:
             raise RecordingError("damaged file")
-        if data[position + 14 : position + 18] != data[14:18]:
-            raise RecordingError("more than one track")
+        # Byte 5 says if a recording starts here: only one can be in the file.
+        if data[position + 14 : position + 18] != data[14:18] or (pages and data[position + 5] & 2):
+            raise RecordingError("more than one recording")
         pages.append((position, content, stop))
         position = stop
     if len(pages) < 3 or not data[pages[0][1] :].startswith((b"\x01vorbis", b"OpusHead")):
@@ -585,6 +586,8 @@ def _clean_mp3(data):
     sound, kind = bytearray(), None
     while (position := data.find(b"\xff", position)) >= 0:
         if not _mp3_run(data, position, kind):
+            if _mp3_run(data, position, None):
+                raise RecordingError("two recordings of different kinds joined")
             position += 1
             continue
         while (frame := _mp3_frame(data, position)) and kind in (None, frame[1]):

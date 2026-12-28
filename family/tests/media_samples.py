@@ -15,6 +15,11 @@ def mp3_sound(frames=10) -> bytes:
     return (b"\xff\xfb\x90\x00" + bytes(413)) * frames
 
 
+def mp3_sound_48(frames=10) -> bytes:
+    """The same at 48000 Hz."""
+    return (b"\xff\xfb\x94\x00" + bytes(380)) * frames
+
+
 def mp3() -> bytes:
     text = b"TXXX" + struct.pack(">I", len(SECRET)) + b"\0\0" + SECRET
     # The size is written with 7 bits in each byte.
@@ -51,13 +56,13 @@ def wav() -> bytes:
     return b"RIFF" + struct.pack("<I", len(content)) + content
 
 
-def ogg_page(number, packets, flags=0, granule=0, open_end=False) -> bytes:
+def ogg_page(number, packets, flags=0, granule=0, open_end=False, serial=7) -> bytes:
     sizes = b""
     for index, packet in enumerate(packets):
         sizes += b"\xff" * (len(packet) // 255)
         if not (open_end and index == len(packets) - 1):
             sizes += bytes([len(packet) % 255])
-    page = struct.pack("<4sBBqIIIB", b"OggS", 0, flags, granule, 7, number, 0, len(sizes))
+    page = struct.pack("<4sBBqIIIB", b"OggS", 0, flags, granule, serial, number, 0, len(sizes))
     page += sizes + b"".join(packets)
     return page[:22] + _ogg_checksum(page) + page[26:]
 
@@ -103,6 +108,18 @@ def visual_entry(codec=b"avc1", settings=b"", size=(64, 48)) -> bytes:
         numbers(0x480000, 0x480000, 0), struct.pack(">H", 1), name.ljust(32, b"\0"),
         struct.pack(">Hh", 24, -1), settings, box(b"udta", SECRET),
     )
+
+
+def quicktime_sound_entry(version) -> bytes:
+    """The sound of old QuickTime files, with more numbers before the settings."""
+    more = {1: 16, 2: 36}[version]
+    start = struct.pack(">6xHHH4sHHhHI", 1, version, 0, b"Fone", 2, 16, -2, 0, 44100 << 16)
+    return box(b"mp4a", start, b"n" * more, box(b"esds", b"settings"), box(b"udta", SECRET), bytes(4))
+
+
+def long_box(name, content) -> bytes:
+    """A box whose size is written with 64 bits."""
+    return struct.pack(">I4sQ", 1, name, len(content) + 16) + content
 
 
 def sound_entry(codec=b"mp4a", settings=b"", channels=2, rate=44100) -> bytes:
