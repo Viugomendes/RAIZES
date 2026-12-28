@@ -235,16 +235,19 @@ test("a correct password clears the wrong attempts", async () => {
 // A KV store kept in memory, that takes a moment to answer like the real one.
 function fakeKV() {
   const store = new Map();
+  const ttl = new Map();
   const wait = () => new Promise((resolve) => setTimeout(resolve, 5));
   return {
     store,
+    ttl,
     get: async (key) => {
       await wait();
       return store.has(key) ? JSON.parse(store.get(key)) : null;
     },
-    put: async (key, value) => {
+    put: async (key, value, options) => {
       await wait();
       store.set(key, value);
+      ttl.set(key, options?.expirationTtl);
     },
     delete: async (key) => store.delete(key),
   };
@@ -351,6 +354,70 @@ test("a failed KV read never lowers the count the instances share", async () => 
   resetMemory();
 
   assert.equal((await login(PASSWORD, { env })).response.status, 429);
+});
+
+test("the block ends after 15 minutes, in memory and in KV", async (t) => {
+  const start = 1_800_000_000_000;
+  t.mock.timers.enable({ apis: ["Date"], now: start });
+  const env = { RAIZES_KV: fakeKV() };
+  const inMemory = () => login(PASSWORD);
+  const inKV = () => {
+    resetMemory();
+    return login(PASSWORD, { env });
+  };
+  for (const [tryAgain, extra] of [[inMemory, {}], [inKV, { env }]]) {
+    resetMemory();
+    t.mock.timers.setTime(start);
+    for (let i = 0; i < 10; i++) {
+      await login("errada", extra);
+    }
+    t.mock.timers.setTime(start + 899_000);
+    assert.equal((await tryAgain()).response.status, 429);
+    t.mock.timers.setTime(start + 900_000);
+    assert.equal((await tryAgain()).response.status, 303);
+  }
+});
+
+test("KV erases the count by itself, after the block ends", async () => {
+  const kv = fakeKV();
+  await login("errada", { env: { RAIZES_KV: kv } });
+
+  assert.ok(kv.ttl.get("failures:1.2.3.4") >= 15 * 60);
+});
+
+test("a correct password clears the count in KV", async () => {
+  const kv = fakeKV();
+  await login("errada", { env: { RAIZES_KV: kv } });
+  await login(PASSWORD, { env: { RAIZES_KV: kv } });
+
+  assert.equal(kv.store.size, 0);
+});
+
+test("an instance that already blocks a connection leaves KV alone", async () => {
+  for (let i = 0; i < 10; i++) {
+    await login("errada");
+  }
+  const used = [];
+  const note = (name) => async () => {
+    used.push(name);
+    return null;
+  };
+  await login("errada", { env: { RAIZES_KV: { get: note("get"), put: note("put"), delete: note("delete") } } });
+
+  assert.deepEqual(used, []);
+});
+
+test("the memory keeps 10,000 connections and forgets only the oldest", async () => {
+  for (const ip of ["7.7.7.7", "8.8.8.8"]) {
+    for (let i = 0; i < 10; i++) {
+      await login("errada", { ip });
+    }
+  }
+  const others = Array.from({ length: 9999 }, (_, i) => `10.0.${i >> 8}.${i & 255}`);
+  await Promise.all(others.map((ip) => login("errada", { ip })));
+
+  assert.equal((await login(PASSWORD, { ip: "8.8.8.8" })).response.status, 429);
+  assert.equal((await login(PASSWORD, { ip: "7.7.7.7" })).response.status, 303);
 });
 
 test("without SITE_PASSWORD nothing is shown", async () => {
