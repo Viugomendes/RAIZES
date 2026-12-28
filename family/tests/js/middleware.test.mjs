@@ -308,6 +308,35 @@ test("when KV fails the password still works and wrong ones are still limited", 
   }
 });
 
+test("a KV that never answers does not hold the login", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const never = () => new Promise(() => {});
+  const working = { get: async () => null, put: async () => {}, delete: async () => {} };
+  for (const broken of ["get", "put", "delete"]) {
+    resetMemory();
+    const env = { RAIZES_KV: { ...working, [broken]: never } };
+    for (const [password, status] of [["errada", 401], [PASSWORD, 303]]) {
+      let answer = null;
+      login(password, { env }).then(({ response }) => (answer = response.status));
+      for (let i = 0; i < 100 && answer === null; i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+        t.mock.timers.tick(100);
+      }
+      assert.equal(answer, status, `${broken} / ${password}`);
+    }
+  }
+});
+
+test("no timer is left behind when KV answers", async (t) => {
+  const started = t.mock.method(globalThis, "setTimeout");
+  const cleared = t.mock.method(globalThis, "clearTimeout");
+  await login("errada", { env: { RAIZES_KV: { get: async () => null, put: async () => {} } } });
+
+  const timers = started.mock.calls.map((call) => call.result);
+  assert.equal(timers.length, 2);
+  assert.deepEqual(cleared.mock.calls.map((call) => call.arguments[0]), timers);
+});
+
 test("without SITE_PASSWORD nothing is shown", async () => {
   const request = new Request("https://familia.example/pt-br/");
   let reached = false;

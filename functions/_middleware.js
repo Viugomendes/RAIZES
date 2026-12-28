@@ -23,6 +23,7 @@ const LOGIN_PATH = "/__login";
 const LOGOUT_PATH = "/__logout";
 const MAX_FAILURES = 10;
 const FAILURE_WINDOW = 15 * 60; // seconds
+const KV_PATIENCE = 2000; // milliseconds
 const MAX_REMEMBERED = 10000; // connections in memory, so it never fills up
 const PUBLIC_PATHS = new Set(["/robots.txt"]);
 export const CONTENT_SECURITY_POLICY = [
@@ -235,13 +236,20 @@ function countAttempt(key, now) {
   return record;
 }
 
-// KV can fail (its free daily quota runs out, or it is down). The family must
-// still get in, and this instance's own count still limits the wrong attempts.
+// KV can fail (its free daily quota runs out, or it is down) or never answer.
+// The family must still get in, and this instance's own count still limits the
+// wrong attempts.
 async function askKV(operation) {
+  let timer;
+  const tooLate = new Promise((resolve) => {
+    timer = setTimeout(resolve, KV_PATIENCE, null);
+  });
   try {
-    return await operation();
+    return await Promise.race([operation(), tooLate]);
   } catch (error) {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
