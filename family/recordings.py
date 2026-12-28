@@ -6,6 +6,9 @@ always the same: keep only the parts that are needed to play, by name, and empty
 or drop everything else, known or not. A file that is damaged, or is not what
 its extension says, is refused: nothing doubtful is ever published.
 
+The limit: data that a camera writes inside the picture itself (the SEI messages
+of H.264 and HEVC) or inside the sound stays there.
+
 - mp4, m4a and webm: the hidden parts are filled with zeros where they are, so
   every address inside the file stays right;
 - ogg, oga, opus (Vorbis and Opus): the same, for the comments;

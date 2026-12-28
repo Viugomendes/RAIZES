@@ -22,8 +22,9 @@ in Portuguese and Spanish; this README is in English.
 > - Everything in this repository uses an invented family, in `demo/`.
 >   All its surnames are names of trees; nobody there exists.
 > - Original photos and recordings are never published. The family only
->   gets copies, with the hidden data of the file (GPS, phone model)
->   removed. The originals stay in the data folder of the place where the
+>   gets copies, without the data that the file keeps beside the picture or
+>   the sound (GPS, phone model; see the limits in
+>   [Photos and recordings](#photos-and-recordings)). The originals stay in the data folder of the place where the
 >   site runs: your computer or, if you rent one, your server.
 > - Passwords are never in the code or in Git. The view password and the
 >   panel passwords are stored only as hashes.
@@ -310,9 +311,13 @@ Safety, in short:
 - The copies of a photo are smaller (a thumbnail and a large version) and do
   not have the hidden data of the file, such as GPS.
 - Short recordings go up to 25 MB: mp3, m4a, ogg, opus (the voice notes of
-  WhatsApp) and wav for sound, mp4 and webm for video. The copy sounds and looks the same, without the hidden data
-  of the file: GPS position, phone model, dates, titles and cover pictures.
-  What is said or seen in the recording is of course still there.
+  WhatsApp) and wav for sound, mp4 and webm for video. The copy sounds and
+  looks the same, without what the file keeps beside the sound and the
+  picture: GPS position, phone model, dates, titles and cover pictures.
+- The limit: the sound and the picture are copied as they are. What is said
+  or seen is still there, and so is anything a camera writes inside the
+  picture itself (some action and car cameras do). If you are not sure, pass
+  the video through a converter first.
 - A recording that cannot be cleaned (damaged, not really what its name says,
   or of an unusual kind) is refused when you upload it: convert it to mp3 or
   mp4. If an older one has this problem, the site does not show it, the list

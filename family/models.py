@@ -679,8 +679,9 @@ class Clip(models.Model):
         ],
         help_text=_(
             "Audio (mp3, m4a, ogg, opus, wav) or short video (mp4, webm), up to 25 MB. "
-            "Long interviews go on YouTube. The site receives a copy without the "
-            "hidden data of the file (GPS, phone model); the original is kept whole."
+            "Long interviews go on YouTube. The site receives a copy without the GPS "
+            "position and the phone model that the file keeps beside the sound and the "
+            "picture; the original is kept whole."
         ),
     )
     caption = models.CharField(_("caption"), max_length=300, blank=True)

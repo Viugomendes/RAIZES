@@ -15,7 +15,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='clip',
             name='file',
-            field=models.FileField(help_text='Audio (mp3, m4a, ogg, opus, wav) or short video (mp4, webm), up to 25 MB. Long interviews go on YouTube. The site receives a copy without the hidden data of the file (GPS, phone model); the original is kept whole.', upload_to='clips/', validators=[django.core.validators.FileExtensionValidator(('mp3', 'm4a', 'ogg', 'oga', 'opus', 'wav', 'mp4', 'webm')), family.models.validate_clip_size, family.models.validate_clip_is_clean], verbose_name='file'),
+            field=models.FileField(help_text='Audio (mp3, m4a, ogg, opus, wav) or short video (mp4, webm), up to 25 MB. Long interviews go on YouTube. The site receives a copy without the GPS position and the phone model that the file keeps beside the sound and the picture; the original is kept whole.', upload_to='clips/', validators=[django.core.validators.FileExtensionValidator(('mp3', 'm4a', 'ogg', 'oga', 'opus', 'wav', 'mp4', 'webm')), family.models.validate_clip_size, family.models.validate_clip_is_clean], verbose_name='file'),
         ),
         migrations.AlterField(
             model_name='photo',
