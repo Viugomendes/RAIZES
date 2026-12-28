@@ -226,6 +226,24 @@ class DeleteMentionedPersonTests(AdminTestCase):
 
         self.assertEqual([mention.url for mention in response.context["mentions"]], self.links)
 
+    def test_the_pages_are_whole_in_each_language(self):
+        # Django leaves some of these texts out of its Spanish.
+        alone, partner = self.leo, self.ana
+        for language, run, sure, protected in (
+            ("pt-br", "Executar", "quer remover “Leo Macieira” (pessoa)?", "Para remover “Ana Macieira” (pessoa)"),
+            ("es", "Ejecutar", "quieres eliminar “Leo Macieira” (persona)?", "Para eliminar “Ana Macieira” (persona)"),
+        ):
+            with self.subTest(language=language):
+                headers = {"HTTP_ACCEPT_LANGUAGE": language}
+                people = self.client.get("/painel/family/person/", **headers)
+                self.assertContains(people, f">{run}</button>")
+                self.assertContains(
+                    self.client.get(f"/painel/family/person/{alone.pk}/delete/", **headers), sure
+                )
+                self.assertContains(
+                    self.client.get(f"/painel/family/person/{partner.pk}/delete/", **headers), protected
+                )
+
     def test_both_ways_still_delete(self):
         self.client.post(f"/painel/family/person/{self.marta.pk}/delete/", {"post": "yes"})
         self.delete_selected(self.leo, post="yes")

@@ -1488,3 +1488,28 @@ msgstr "O endereço pode ter algum erro, ou a página pode não existir mais."
 
 msgid "Go to the first page"
 msgstr "Ir para a página inicial"
+
+msgid "Email address:"
+msgstr "E-mail:"
+
+msgid "Reset my password"
+msgstr "Enviar o link"
+
+# --- Textos do Django que faltam em espanhol (2026-12-28) ---
+msgid "Run"
+msgstr "Executar"
+
+msgid "Search %(name)s"
+msgstr "Buscar em %(name)s"
+
+msgid "Pagination %(name)s"
+msgstr "Páginas da lista: %(name)s"
+
+msgid "Pagination %(name)s entries"
+msgstr "Páginas do histórico: %(name)s"
+
+msgid "Are you sure you want to delete the %(object_name)s “%(escaped_object)s”? All of the following related items will be deleted:"
+msgstr "Tem certeza de que quer remover “%(escaped_object)s” (%(object_name)s)? Tudo isto será removido junto:"
+
+msgid "Deleting the %(object_name)s “%(escaped_object)s” would require deleting the following protected related objects:"
+msgstr "Para remover “%(escaped_object)s” (%(object_name)s), é preciso antes remover ou mudar o que está ligado a esta ficha:"

@@ -28,13 +28,27 @@ from . import ratelimit
 
 # Django's own texts said in another way in locale/, which wins over Django's catalogs.
 DJANGO_TEXTS = (
-    # Not translated by Django yet.
+    # Missing in Django's Spanish (the panel would mix in the other language) or in both.
     gettext_noop("- Select an option -"),
+    gettext_noop("Run"),
+    gettext_noop("Search %(name)s"),
+    gettext_noop("Pagination %(name)s"),
+    gettext_noop("Pagination %(name)s entries"),
+    gettext_noop(
+        "Are you sure you want to delete the %(object_name)s “%(escaped_object)s”? All of the "
+        "following related items will be deleted:"
+    ),
+    gettext_noop(
+        "Deleting the %(object_name)s “%(escaped_object)s” would require deleting the following "
+        "protected related objects:"
+    ),
     # The pages of a forgotten password: in Spanish Django mixes "tú" and "usted".
     gettext_noop(
         "Forgotten your password? Enter your email address below, and we’ll email "
         "instructions for setting a new one."
     ),
+    gettext_noop("Email address:"),
+    gettext_noop("Reset my password"),
     gettext_noop("Enter a valid email address."),
     gettext_noop(
         "We’ve emailed you instructions for setting your password, if an account exists with "
