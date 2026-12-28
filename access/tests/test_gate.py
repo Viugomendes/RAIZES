@@ -265,6 +265,11 @@ class GateTests(TestCase):
         self.client.force_login(staff)
         self.assertEqual(self.client.get("/data/family.js")["Cache-Control"], "private, no-store")
 
+    def test_a_part_of_a_recording_needs_the_password_too(self):
+        response = self.client.get("/media/clips/conversa.mp3", headers={"range": "bytes=0-1"})
+
+        self.assertEqual(response.status_code, 302)
+
     def test_the_gate_answers_are_never_kept_by_a_cache(self):
         # A kept redirect would send the family back to /entrar/ for minutes.
         redirect = self.client.get("/data/family.js")

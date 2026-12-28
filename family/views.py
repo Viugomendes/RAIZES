@@ -12,6 +12,7 @@ from .images import VariantError, is_known_image, make_clean_copy, make_variant,
 from .markup import LinkTargets, render_text
 from .models import CLIP_TYPES, Clip, Person, Photo, Recipe
 from .person_page import build_person_page
+from .ranges import file_response
 from .site_data import site_data_script
 from .strings import map_strings, mural_strings, search_strings, tree_strings
 from .tree_page import build_tree_page
@@ -113,4 +114,4 @@ def media_clip(request, path):
         # The visitor sees nothing; the owner sees it here and in the panel.
         logger.error("Recording not served: %s", error)
         raise Http404 from None
-    return FileResponse(open(copy, "rb"), content_type=CLIP_TYPES.get(copy.suffix[1:]))
+    return file_response(request, copy, CLIP_TYPES[copy.suffix[1:]])

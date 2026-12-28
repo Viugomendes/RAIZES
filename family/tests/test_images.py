@@ -316,3 +316,84 @@ class ClipViewTests(VariantTestCase, TestCase):
         (self.media / "clips" / "esquecido.mp3").write_bytes(b"x")
 
         self.assertEqual(self.client.get("/media/clips/esquecido.mp3").status_code, 404)
+
+
+class ClipRangeTests(VariantTestCase, TestCase):
+    """The iPhone asks for a video in parts, and plays nothing without them."""
+
+    def setUp(self):
+        super().setUp()
+        clip = self.media / "clips" / "conversa.wav"
+        clip.parent.mkdir(parents=True)
+        self.content = media_samples.wav_sound(seconds=10)
+        clip.write_bytes(self.content)
+        Clip.objects.create(file="clips/conversa.wav")
+
+    def ask(self, wanted, method="get", **headers):
+        headers = {"range": wanted, **headers} if wanted else headers
+        response = getattr(self.client, method)("/media/clips/conversa.wav", headers=headers)
+        return response, b"".join(response)
+
+    def test_a_part_is_sent_with_its_place(self):
+        size = len(self.content)
+        self.assertGreater(size, 150_000)  # more than one read of the disk
+        for wanted, start, end in (
+            ("bytes=0-1", 0, 1),
+            ("bytes=100-199", 100, 199),
+            ("bytes=5-150000", 5, 150_000),
+            ("bytes=100-", 100, size - 1),
+            ("bytes=100-99999999", 100, size - 1),
+            ("bytes=-50", size - 50, size - 1),
+            ("bytes=-99999999", 0, size - 1),
+            (f"bytes={size - 1}-", size - 1, size - 1),
+        ):
+            with self.subTest(wanted=wanted):
+                response, body = self.ask(wanted)
+
+                self.assertEqual(response.status_code, 206)
+                self.assertEqual(response["Content-Range"], f"bytes {start}-{end}/{size}")
+                self.assertEqual(response["Content-Length"], str(end - start + 1))
+                self.assertEqual(response["Content-Type"], "audio/wav")
+                self.assertEqual(body, self.content[start : end + 1])
+
+    def test_a_part_after_the_end_is_a_416(self):
+        for wanted in (f"bytes={len(self.content)}-", "bytes=99999999-", "bytes=-0"):
+            with self.subTest(wanted=wanted):
+                response, body = self.ask(wanted)
+
+                self.assertEqual(response.status_code, 416)
+                self.assertEqual(response["Content-Range"], f"bytes */{len(self.content)}")
+                self.assertEqual(body, b"")
+
+    def test_everything_is_sent_when_no_part_is_understood(self):
+        # Several parts, another unit and nonsense may be ignored (RFC 9110).
+        for wanted in (None, "bytes=0-1,5-9", "lines=0-1", "bytes=-", "bytes=9-5", "bytes=a-b", "bytes=\u0661-", "bytes=" + "9" * 5000 + "-"):
+            with self.subTest(wanted=wanted):
+                response, body = self.ask(wanted)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response["Accept-Ranges"], "bytes")
+                self.assertEqual(response["Content-Length"], str(len(self.content)))
+                self.assertNotIn("Content-Range", response)
+                self.assertEqual(body, self.content)
+
+    def test_a_part_of_an_older_version_is_not_mixed_with_this_one(self):
+        response, body = self.ask("bytes=0-1", **{"if-range": '"other"'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(body, self.content)
+
+    def test_head_says_the_size_without_sending_anything(self):
+        for wanted in (None, "bytes=0-1"):
+            with self.subTest(wanted=wanted):
+                response, body = self.ask(wanted, method="head")
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response["Accept-Ranges"], "bytes")
+                self.assertEqual(response["Content-Length"], str(len(self.content)))
+                self.assertEqual(body, b"")
+
+    def test_a_part_of_an_unknown_file_is_still_a_404(self):
+        Clip.objects.all().delete()
+
+        self.assertEqual(self.ask("bytes=0-1")[0].status_code, 404)
