@@ -2063,3 +2063,27 @@ msgstr "Tú"
 
 msgid "You are not linked in the tree yet"
 msgstr "Todavía no hay conexión entre tú y esta persona en el árbol"
+
+msgid "Our family tree"
+msgstr "Nuestro árbol genealógico"
+
+msgid "See the tree"
+msgstr "Ver el árbol"
+
+msgid "See the map"
+msgstr "Ver el mapa"
+
+msgid "<strong>%(counter)s</strong> person"
+msgid_plural "<strong>%(counter)s</strong> people"
+msgstr[0] "<strong>%(counter)s</strong> persona"
+msgstr[1] "<strong>%(counter)s</strong> personas"
+
+msgid "<strong>%(counter)s</strong> photo"
+msgid_plural "<strong>%(counter)s</strong> photos"
+msgstr[0] "<strong>%(counter)s</strong> foto"
+msgstr[1] "<strong>%(counter)s</strong> fotos"
+
+msgid "<strong>%(counter)s</strong> place"
+msgid_plural "<strong>%(counter)s</strong> places"
+msgstr[0] "<strong>%(counter)s</strong> lugar"
+msgstr[1] "<strong>%(counter)s</strong> lugares"

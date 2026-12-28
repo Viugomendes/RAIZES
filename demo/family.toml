@@ -117,6 +117,7 @@ sex = "f"
 birth_date = "1994"
 lives_in = "sao-paulo"
 occupation = "professora"
+portrait = true
 
 [[people]]
 identifier = "theo-carvalho-2021"
@@ -136,6 +137,7 @@ sex = "f"
 birth_date = "2007-09-30"
 birth_place = "curitiba"
 lives_in = "curitiba"
+portrait = true
 
 [[people]]
 identifier = "otavio-pinheiro-1990"
@@ -144,6 +146,7 @@ surname = "Macieira Pinheiro"
 sex = "m"
 birth_date = "1990"
 lives_in = "recife"
+portrait = true
 
 [[people]]
 identifier = "davi-amoreira-1995"
@@ -154,6 +157,7 @@ birth_date = "1995-11-23"
 lives_in = "curitiba"
 occupation = "músico"
 tags = "músico"
+portrait = true
 
 # ---------------------------------------------------------------------------
 # People: the three parental figures and their other partners
@@ -194,6 +198,7 @@ birth_date = "1968-04-19"
 birth_place = "santos"
 lives_in = "santos"
 occupation = "engenheiro naval"
+portrait = true
 
 [[people]]
 identifier = "rui-pinheiro-1965"
@@ -217,6 +222,7 @@ surname = "Macieira"
 sex = "f"
 birth_date = "1967"
 lives_in = "recife"
+portrait = true
 
 [[people]]
 identifier = "zelia-pinheiro-1942"
@@ -227,6 +233,7 @@ birth_date = "1942"
 birth_place = "recife"
 lives_in = "recife"
 occupation = "costureira"
+portrait = true
 
 # ---------------------------------------------------------------------------
 # People: the mother's side (a family of eight siblings)
@@ -283,6 +290,7 @@ sex = "f"
 birth_date = "1943"
 birth_place = "ouro-preto"
 lives_in = "ouro-preto"
+portrait = true
 
 [[people]]
 identifier = "alvaro-figueira-1962"
@@ -293,6 +301,7 @@ birth_date = "1962-01-15"
 birth_place = "ouro-preto"
 lives_in = "ouro-preto"
 occupation = "comerciante"
+portrait = true
 
 [[people]]
 identifier = "rita-palmeira-1965"
@@ -301,6 +310,7 @@ surname = "Palmeira"
 sex = "f"
 birth_date = "1965"
 lives_in = "ouro-preto"
+portrait = true
 
 [[people]]
 identifier = "pedro-figueira-1990"
@@ -309,6 +319,7 @@ surname = "Palmeira Figueira"
 sex = "m"
 birth_date = "1990"
 lives_in = "ouro-preto"
+portrait = true
 
 [[people]]
 identifier = "luisa-figueira-1992"
@@ -317,6 +328,7 @@ surname = "Palmeira Figueira"
 sex = "f"
 birth_date = "1992"
 lives_in = "sao-paulo"
+portrait = true
 
 [[people]]
 identifier = "cecilia-figueira-1964"
@@ -327,6 +339,7 @@ birth_date = "1964-08-09"
 birth_place = "ouro-preto"
 lives_in = "ouro-preto"
 occupation = "professora aposentada"
+portrait = true
 
 [[people]]
 identifier = "marta-figueira-1966"
@@ -336,6 +349,7 @@ sex = "f"
 birth_date = "1966"
 birth_place = "ouro-preto"
 lives_in = "santos"
+portrait = true
 
 [[people]]
 identifier = "paulo-nogueira-1963"
@@ -344,6 +358,7 @@ surname = "Nogueira"
 sex = "m"
 birth_date = "1963"
 lives_in = "santos"
+portrait = true
 
 [[people]]
 identifier = "clara-nogueira-1995"
@@ -352,6 +367,7 @@ surname = "Figueira Nogueira"
 sex = "f"
 birth_date = "1995"
 lives_in = "santos"
+portrait = true
 
 [[people]]
 identifier = "jonas-nogueira-2001"
@@ -360,6 +376,7 @@ surname = "Figueira Nogueira"
 sex = "m"
 birth_date = "2001"
 lives_in = "santos"
+portrait = true
 
 [[people]]
 identifier = "edgar-figueira-1968"
@@ -381,6 +398,7 @@ birth_place = "ouro-preto"
 lives_in = "valencia"
 lived_in = ["ouro-preto", "valencia"]
 tags = "emigrante"
+portrait = true
 
 [[people]]
 identifier = "joana-cedro-1974"
@@ -389,6 +407,7 @@ surname = "Cedro"
 sex = "f"
 birth_date = "1974"
 lives_in = "valencia"
+portrait = true
 
 [[people]]
 identifier = "vitor-figueira-1975"
@@ -398,6 +417,7 @@ sex = "m"
 birth_date = "1975"
 birth_place = "ouro-preto"
 lives_in = "sao-paulo"
+portrait = true
 
 [[people]]
 identifier = "lara-figueira-1978"
@@ -407,6 +427,7 @@ sex = "f"
 birth_date = "1978-10-27"
 birth_place = "ouro-preto"
 lives_in = "sao-paulo"
+portrait = true
 
 [[people]]
 identifier = "mauro-ipe-1976"
@@ -422,6 +443,7 @@ surname = "Figueira Ipê"
 sex = "f"
 birth_date = "2006"
 lives_in = "sao-paulo"
+portrait = true
 
 # Great-grandparents and great-great-grandparents on the mother's side.
 
@@ -435,6 +457,7 @@ birth_place = "ouro-preto"
 death_date = "1988"
 resting_place = "ouro-preto"
 occupation = "ferreiro"
+portrait = true
 
 [[people]]
 identifier = "benedita-aroeira-1915"
@@ -444,6 +467,7 @@ sex = "f"
 birth_date = "1915"
 death_date = "1999"
 resting_place = "ouro-preto"
+portrait = true
 
 [[people]]
 identifier = "teodoro-figueira-1885"
@@ -526,6 +550,7 @@ surname = "Laranjeira"
 sex = "f"
 birth_date = "1950"
 lives_in = "sao-paulo"
+portrait = true
 
 [[people]]
 identifier = "sonia-cerejeira-1966"
@@ -543,6 +568,7 @@ sex = "f"
 birth_date = "1964"
 birth_place = "santos"
 lives_in = "santos"
+portrait = true
 
 [[people]]
 identifier = "heitor-loureiro-1961"
@@ -551,6 +577,7 @@ surname = "Loureiro"
 sex = "m"
 birth_date = "1961"
 lives_in = "santos"
+portrait = true
 
 [[people]]
 identifier = "rafael-loureiro-1988"
@@ -559,6 +586,7 @@ surname = "Carvalho Loureiro"
 sex = "m"
 birth_date = "1988"
 lives_in = "santos"
+portrait = true
 
 [[people]]
 identifier = "camila-videira-1989"
@@ -575,6 +603,7 @@ surname = "Videira Loureiro"
 sex = "f"
 birth_date = "2016-04-04"
 lives_in = "santos"
+portrait = true
 
 [[people]]
 identifier = "beatriz-loureiro-1991"
@@ -583,6 +612,7 @@ surname = "Carvalho Loureiro"
 sex = "f"
 birth_date = "1991"
 lives_in = "sao-paulo"
+portrait = true
 
 [[people]]
 identifier = "marcos-carvalho-1984"
@@ -601,6 +631,7 @@ birth_date = "2000-02-29"
 birth_place = "santos"
 lives_in = "santos"
 occupation = "estudante"
+portrait = true
 
 # Great-grandparents and a great-great-grandfather on the father's side.
 
@@ -614,6 +645,7 @@ birth_place = "santos"
 death_date = "1975"
 resting_place = "santos"
 occupation = "estivador"
+portrait = true
 
 [[people]]
 identifier = "rosa-pereira-1914"

@@ -1,4 +1,21 @@
-/* Raízes: styles shared by every page. No external fonts or libraries. */
+/* Raízes: styles shared by every page. Nothing comes from other servers: the
+   font of the titles is in static/vendor/. */
+
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../vendor/fraunces/fraunces-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Fraunces";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../vendor/fraunces/fraunces-latin-wght-italic.woff2") format("woff2");
+}
 
 :root {
   --paper: #faf7f1;
@@ -37,9 +54,13 @@
   --tree-line: #8f867c;
   --tree-union: #4d463f;
   --swatch: #3a3531;
-  --radius: 10px;
+  --radius: 14px;
+  --lift: 0 1px 2px rgba(60, 45, 20, 0.05), 0 6px 20px rgba(60, 45, 20, 0.05);
+  --crown: #dfe8d5;
+  --crown-deep: #7d966c;
+  --wood: #8a6a4a;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-serif: Georgia, "Times New Roman", serif;
+  --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
   color-scheme: light;
 }
 
@@ -81,6 +102,10 @@
     --tree-line: #8d8377;
     --tree-union: #d3c8b9;
     --swatch: #d3c8b9;
+    --lift: none;
+    --crown: #2f3b29;
+    --crown-deep: #6d8a5c;
+    --wood: #a98a68;
     color-scheme: dark;
   }
 }
@@ -119,6 +144,10 @@
   --tree-line: #8d8377;
   --tree-union: #d3c8b9;
   --swatch: #d3c8b9;
+  --lift: none;
+  --crown: #2f3b29;
+  --crown-deep: #6d8a5c;
+  --wood: #a98a68;
   color-scheme: dark;
 }
 
@@ -162,13 +191,15 @@ h1,
 h2,
 h3 {
   font-family: var(--font-serif);
-  line-height: 1.25;
+  font-weight: 620;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   margin: 0 0 0.5em;
   overflow-wrap: break-word;
 }
 
 h1 {
-  font-size: 1.9rem;
+  font-size: min(2.1rem, 12vw);
 }
 
 h2 {
@@ -926,8 +957,11 @@ html[data-theme="dark"] .theme-label-dark {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1.5rem;
-  margin-bottom: 2rem;
+  gap: 1.5rem 2rem;
+  margin-bottom: 1.5rem;
+  padding: 1.75rem;
+  border-radius: calc(var(--radius) * 1.5);
+  background: linear-gradient(120deg, var(--crown), var(--accent-soft) 60%, var(--paper));
 }
 
 .avatar {
@@ -1076,6 +1110,7 @@ html[data-theme="dark"] .theme-label-dark {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--lift);
 }
 
 .page-section > h2 {
@@ -1107,13 +1142,39 @@ html[data-theme="dark"] .theme-label-dark {
   list-style: none;
 }
 
-.relatives li {
-  display: inline;
+.relatives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }
 
-.relatives li + li::before {
-  content: " · ";
-  color: var(--ink-soft);
+.relatives li {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.45rem;
+  max-width: 100%;
+  padding: 0.2rem 0.8rem 0.2rem 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 1.4rem;
+  background: var(--paper);
+}
+
+.chip-avatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.chip-initials {
+  display: inline-grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-serif);
+  font-size: 0.8rem;
 }
 
 .union + .union {
@@ -1249,6 +1310,7 @@ body.wide .site-main {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
+  box-shadow: var(--lift);
 }
 
 #family-tree {
@@ -1257,7 +1319,7 @@ body.wide .site-main {
   /* The height follows the proportions of the tree (set on the element),
      but never takes more than most of the screen. */
   height: auto;
-  max-height: min(70vh, 820px);
+  max-height: min(78vh, 900px);
   min-height: 260px;
   cursor: grab;
   /* One finger scrolls the page; two fingers move and zoom the tree. */
@@ -1351,6 +1413,15 @@ body.wide .site-main {
   fill: var(--tree-bg);
 }
 
+.person:not(.deceased) circle.dot {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.person.central text {
+  font-weight: 700;
+}
+
 .legend .swatch {
   fill: var(--swatch);
 }
@@ -1379,7 +1450,7 @@ a.person {
 .person:hover circle:not(.ring),
 .person:focus-visible circle:not(.ring) {
   stroke: var(--focus);
-  stroke-width: 3.5;
+  stroke-width: 4.5;
 }
 
 .person:focus-visible {
@@ -1392,6 +1463,7 @@ a.person {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--lift);
 }
 
 .legend summary {
@@ -1455,6 +1527,8 @@ a.person {
 
 .view-tabs {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -1537,6 +1611,7 @@ body.tree-is-full {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--lift);
 }
 
 .filters[hidden] {
@@ -1671,6 +1746,7 @@ button {
   background: var(--surface);
   color: var(--ink);
   text-decoration: none;
+  box-shadow: var(--lift);
 }
 
 .result:hover {
@@ -1714,12 +1790,157 @@ button {
   font-size: 1.1rem;
 }
 
+/* ---------- Buttons that lead to a page ---------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.3rem 1.2rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: var(--accent-soft-hover);
+}
+
+.button-main {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button-main:hover {
+  background: var(--accent-hover);
+}
+
+/* ---------- The family at the top of News (home_hero.py) ---------- */
+
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem 2rem;
+  margin-bottom: 2.25rem;
+}
+
+.hero-eyebrow {
+  margin: 0 0 0.4rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.hero-name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(2.2rem, 5.6vw, 3.6rem);
+  font-weight: 620;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.hero-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.4rem;
+  margin: 1.1rem 0 1.4rem;
+  padding: 0;
+  color: var(--ink-soft);
+  list-style: none;
+}
+
+.hero-facts strong {
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.hero-tree {
+  display: block;
+  width: 100%;
+  max-width: 27rem;
+  height: auto;
+  margin: 0 auto;
+}
+
+.hero-crown {
+  fill: var(--crown);
+}
+
+.hero-wood path,
+.hero-roots path,
+.hero-ground {
+  fill: none;
+  stroke: var(--wood);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.hero-wood .trunk {
+  fill: var(--wood);
+  stroke: none;
+}
+
+.hero-roots path {
+  stroke-width: 4;
+}
+
+.hero-ground {
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.hero-leaf {
+  fill: var(--surface);
+  stroke: var(--surface);
+  stroke-width: 8;
+}
+
+.hero-leaf.is-empty {
+  fill: var(--crown-deep);
+  stroke: none;
+}
+
+@media (max-width: 45rem) {
+  .home-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero-tree {
+    order: -1;
+    max-width: 17rem;
+  }
+
+  .hero-text {
+    text-align: center;
+  }
+
+  .hero-facts,
+  .hero-actions {
+    justify-content: center;
+  }
+}
+
 /* ---------- Strip of photos (News) ---------- */
 
 /* Full width of the window: --page-width is the width without the scroll
    bar, set by carousel.js (the strip is hidden without JavaScript). */
 .carousel {
-  --card-h: 150px;
+  --card-h: 190px;
   margin: 0.25rem calc(50% - var(--page-width, 100%) / 2) 1.75rem;
 }
 
@@ -1870,7 +2091,7 @@ button {
 
 @media (max-width: 45rem) {
   .carousel {
-    --card-h: 120px;
+    --card-h: 140px;
   }
 
   .carousel-row li {
@@ -1927,6 +2148,7 @@ button {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--lift);
 }
 
 .mural-week h2 {
@@ -1979,6 +2201,7 @@ button {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--lift);
 }
 
 .mural-list {

@@ -1,0 +1,16 @@
+{% load l10n raizes %}{# Only decoration: the same people are in the tree. #}
+{% localize off %}<svg class="hero-tree" viewBox="0 0 420 380" aria-hidden="true" focusable="false">
+  <defs><clipPath id="leaf" clipPathUnits="objectBoundingBox"><circle cx="0.5" cy="0.5" r="0.5"/></clipPath></defs>
+  <g class="hero-crown">
+    <circle cx="210" cy="120" r="104"/><circle cx="118" cy="146" r="82"/><circle cx="302" cy="146" r="82"/>
+    <circle cx="66" cy="204" r="52"/><circle cx="354" cy="204" r="52"/>
+  </g>
+  <g class="hero-wood">
+    <path class="trunk" d="M196 306c4-40 4-74 2-108h24c-2 34-2 68 2 108z"/>
+    <path d="M210 236c-6-50-60-48-86-78M210 236c6-50 60-48 86-78M206 262c-18-34-86-24-130-48M214 262c18-34 86-24 130-48M210 200v-60M204 206c-8-44-34-72-48-118M216 206c8-44 34-72 48-120"/>
+  </g>
+  <path class="hero-ground" d="M40 306h340"/>
+  <g class="hero-roots"><path d="M200 306c-8 28-46 22-78 44M206 306c-4 28-22 34-34 60M214 306c4 28 22 34 34 60M220 306c8 28 46 22 78 44M210 306v62M160 328c-22 4-46 2-70 12M260 328c22 4 46 2 70 12"/></g>
+  {% for leaf in hero.leaves %}<circle class="hero-leaf{% if not leaf.photo %} is-empty{% endif %}" cx="{{ leaf.x }}" cy="{{ leaf.y }}" r="{{ leaf.r }}"/>{% if leaf.photo %}<image href="{{ leaf.photo|photo_url:'avatar' }}" x="{{ leaf.left }}" y="{{ leaf.top }}" width="{{ leaf.size }}" height="{{ leaf.size }}" preserveAspectRatio="xMidYMid slice" clip-path="url(#leaf)"/>{% endif %}
+  {% endfor %}
+</svg>{% endlocalize %}

@@ -3,8 +3,6 @@
 The invented family is used for tests, examples and screenshots, so that the
 real family's data is never needed to work on the site.
 """
-import colorsys
-import hashlib
 import io
 import math
 import struct
@@ -16,13 +14,16 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
-from PIL import Image, ImageDraw, ImageFont
 
 from access.models import Member
 
+from . import demo_art
 from .models import ChildLink, Clip, Person, Photo, Place, Recipe, Union
 
 DEMO_FILE = Path(settings.BASE_DIR) / "demo" / "family.toml"
+
+DEMO_YEAR = 2026  # the age of the living in their portraits
+OLD_PHOTO_YEAR = 1970  # photos from before are drawn in sepia
 
 # Fields of a person that point to a place (written as the place's slug).
 PLACE_FIELDS = ("birth_place", "death_place", "resting_place", "lives_in")
@@ -69,43 +70,23 @@ def _delete_family_data() -> None:
     Place.objects.all().delete()
 
 
-def _png(image: Image.Image) -> bytes:
-    buffer = io.BytesIO()
-    image.save(buffer, format="PNG")
-    return buffer.getvalue()
-
-
-def _colour(seed: str, lightness: float = 0.72, saturation: float = 0.45) -> tuple[int, int, int]:
-    digest = hashlib.sha256(seed.encode()).digest()
-    red, green, blue = colorsys.hls_to_rgb(digest[0] / 255, lightness, saturation)
-    return (int(red * 255), int(green * 255), int(blue * 255))
+def _look(person: Person, year: int | None = None) -> demo_art.Look:
+    """How a person looks in a given year (without one: today, or at the end of their life)."""
+    if year is None:
+        year = int(person.death_date[:4]) if person.death_date else DEMO_YEAR
+    born = int(person.birth_date[:4]) if person.birth_date else year - 40
+    return demo_art.look_of(person.identifier, person.sex, year - born)
 
 
 def draw_portrait(person: Person) -> bytes:
-    """A placeholder picture: the person's initials on a coloured background."""
-    image = Image.new("RGB", (400, 400), _colour(person.identifier))
-    draw = ImageDraw.Draw(image)
-    draw.text((200, 200), person.initials, fill=(255, 255, 255), font=ImageFont.load_default(size=170), anchor="mm")
-    return _png(image)
+    return demo_art.portrait(_look(person))
 
 
-def draw_scene(seed: str, caption: str) -> bytes:
-    """A placeholder "photo": sky, hills, some round figures and the caption."""
-    width, height = 1200, 800
-    image = Image.new("RGB", (width, height), _colour(seed + "sky", 0.82, 0.5))
-    draw = ImageDraw.Draw(image)
-    draw.ellipse((-200, 480, 900, 1100), fill=_colour(seed + "hill", 0.45, 0.35))
-    draw.ellipse((500, 520, 1500, 1200), fill=_colour(seed + "hill2", 0.38, 0.3))
-    digest = hashlib.sha256(seed.encode()).digest()
-    for index in range(2 + digest[1] % 4):
-        x = 260 + index * 180
-        figure = _colour(f"{seed}{index}", 0.35, 0.4)
-        draw.ellipse((x - 40, 330, x + 40, 410), fill=figure)
-        draw.rounded_rectangle((x - 55, 415, x + 55, 620), radius=40, fill=figure)
-    draw.rectangle((0, height - 110, width, height), fill=(255, 255, 255))
-    draw.text((40, height - 55), caption, fill=(40, 40, 40), font=ImageFont.load_default(size=40), anchor="lm")
-    draw.text((width - 40, 40), "Foto inventada", fill=(255, 255, 255), font=ImageFont.load_default(size=34), anchor="ra")
-    return _png(image)
+def draw_scene(name: str, people: list[Person] = (), date: str = "") -> bytes:
+    """An invented "photo" with those people, as they were on that date."""
+    year = int(date[:4]) if date else None
+    looks = tuple(_look(person, year) for person in people)
+    return demo_art.scene(name, looks, old=year is not None and year < OLD_PHOTO_YEAR)
 
 
 def make_tone(seconds: float = 2.0) -> bytes:
@@ -181,7 +162,8 @@ def load_demo_family(path: Path = DEMO_FILE) -> dict[str, int]:
         if "place" in entry:
             entry["place"] = places[entry["place"]]
         photo = Photo(**entry)
-        photo.image.save(f"{name}.png", ContentFile(draw_scene(name, entry.get("caption", ""))), save=False)
+        picture = draw_scene(name, [people[identifier] for identifier in tagged], entry.get("date", ""))
+        photo.image.save(f"{name}.png", ContentFile(picture), save=False)
         _save_valid(photo, f"photo {name}")
         photo.people.set([people[identifier] for identifier in tagged])
         photos += 1
@@ -202,7 +184,7 @@ def load_demo_family(path: Path = DEMO_FILE) -> dict[str, int]:
         entry = dict(entry)
         author = entry.pop("author", None)
         recipe = Recipe(author=people[author] if author else None, **entry)
-        recipe.photo.save(f"{entry['slug']}.png", ContentFile(draw_scene(entry["slug"], entry["title"])), save=False)
+        recipe.photo.save(f"{entry['slug']}.png", ContentFile(draw_scene(entry["slug"])), save=False)
         _save_valid(recipe, f"recipe {entry['slug']}")
         recipes += 1
 
