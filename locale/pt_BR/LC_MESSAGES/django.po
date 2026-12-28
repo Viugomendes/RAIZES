@@ -8,7 +8,6 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
 # --- Site ---
-
 msgid "Family"
 msgstr "Família"
 
@@ -34,7 +33,6 @@ msgid "Invented family, for demonstration only. None of these people exist."
 msgstr "Família inventada, só para demonstração. Nenhuma destas pessoas existe."
 
 # --- Datas ---
-
 msgid "%(day)d %(month)s %(year)d"
 msgstr "%(day)d de %(month)s de %(year)d"
 
@@ -42,7 +40,6 @@ msgid "Write the date as DD/MM/YYYY or just the year (YYYY)."
 msgstr "Escreva a data como DD/MM/AAAA ou só o ano (AAAA)."
 
 # --- Seções da ficha ---
-
 msgid "Tastes and quirks"
 msgstr "Gostos e manias"
 
@@ -68,7 +65,6 @@ msgid "In the memory of others"
 msgstr "Na memória dos outros"
 
 # --- Modelos: nomes ---
-
 msgid "person"
 msgstr "pessoa"
 
@@ -106,7 +102,6 @@ msgid "recipes"
 msgstr "receitas"
 
 # --- Modelos: campos ---
-
 msgid "identifier"
 msgstr "identificador"
 
@@ -264,7 +259,6 @@ msgid "ingredients and preparation"
 msgstr "ingredientes e modo de preparo"
 
 # --- Modelos: textos de ajuda ---
-
 msgid ""
 "Format name-surname-year, for example: ramon-garcia-1962. Leave it empty to "
 "have it created for you. It never changes afterwards."
@@ -347,7 +341,6 @@ msgid "Written in Markdown."
 msgstr "Escrito em Markdown."
 
 # --- Modelos: mensagens de erro ---
-
 msgid ""
 "Paste the link of the video on YouTube, in one of these formats: "
 "https://www.youtube.com/watch?v=CODE or https://youtu.be/CODE."
@@ -398,7 +391,6 @@ msgstr ""
 "filha dele."
 
 # --- Página da pessoa ---
-
 msgid "The details about this person have not been confirmed yet."
 msgstr "As informações sobre esta pessoa ainda não foram confirmadas."
 
@@ -490,15 +482,14 @@ msgid "until %(year)s"
 msgstr "até %(year)s"
 
 # --- Árvore ---
-
-msgid "The central person was not found:"
-msgstr "A pessoa central não foi encontrada:"
+msgid "The central person was not found, so everybody is drawn at the same size."
+msgstr "A pessoa central não foi encontrada, por isso todos aparecem do mesmo tamanho."
 
 msgid "No central person has been chosen, so everybody is drawn at the same size."
 msgstr "Nenhuma pessoa central foi escolhida, por isso todos aparecem do mesmo tamanho."
 
-msgid "Write the identifier of a person in RAIZES_CENTRAL_PERSON, in the .env file."
-msgstr "Escreva o identificador de uma pessoa em RAIZES_CENTRAL_PERSON, no arquivo .env."
+msgid "The person who takes care of the site can choose one in the panel, under site settings."
+msgstr "Quem cuida do site pode escolher uma no painel, em configurações do site."
 
 msgid "Zoom"
 msgstr "Zoom"
@@ -543,7 +534,6 @@ msgid "Foster child"
 msgstr "Filho de criação"
 
 # --- Links nos textos ---
-
 msgid "%(link)s: there is no person with this identifier."
 msgstr "%(link)s: não existe nenhuma pessoa com este identificador."
 
@@ -560,7 +550,6 @@ msgid "%(link)s: only links to web pages (https://...) are allowed."
 msgstr "%(link)s: só são permitidos links para páginas da web (https://...)."
 
 # --- Comandos ---
-
 msgid ""
 "This command erases the database before loading the invented family, so it "
 "only runs with RAIZES_DATASET=demo. The real family was not touched."
@@ -569,7 +558,6 @@ msgstr ""
 "por isso só roda com RAIZES_DATASET=demo. A família real não foi tocada."
 
 # --- Exportação ---
-
 msgid "The site was not exported: some texts have links that point nowhere."
 msgstr "O site não foi exportado: alguns textos têm links que não levam a lugar nenhum."
 
@@ -593,7 +581,6 @@ msgid "Open this file in the browser: %(path)s"
 msgstr "Abra este arquivo no navegador: %(path)s"
 
 # --- Painel de administração ---
-
 msgid "Raízes · invented family (demo)"
 msgstr "Raízes · família inventada (demonstração)"
 
@@ -625,7 +612,6 @@ msgid "Texts of the page (all optional)"
 msgstr "Textos da ficha (todos opcionais)"
 
 # --- Novidades, busca, mapa, fotos (2026-11-17) ---
-
 msgid "News"
 msgstr "Novidades"
 
@@ -821,8 +807,8 @@ msgstr "data"
 msgid "When it was taken: complete (14/03/1962) or just the year. Empty if unknown."
 msgstr "Quando foi tirada: completa (14/03/1962) ou só o ano. Em branco se for desconhecida."
 
-msgid "The original stays on this computer. The site only receives smaller copies, without the hidden data of the file (camera, GPS)."
-msgstr "O original fica neste computador. O site recebe só cópias menores, sem os dados escondidos do arquivo (câmera, GPS)."
+msgid "The family only sees smaller copies, without the hidden data of the file (camera, GPS). The original is kept whole and is never published."
+msgstr "A família só vê cópias menores, sem os dados escondidos do arquivo (câmera, GPS). O original é guardado inteiro e nunca é publicado."
 
 msgid "audio or video clip"
 msgstr "áudio ou vídeo curto"
@@ -833,8 +819,8 @@ msgstr "áudios e vídeos curtos"
 msgid "people in the recording"
 msgstr "pessoas na gravação"
 
-msgid "Audio (mp3, m4a, ogg, wav) or short video (mp4, webm), up to 25 MB. Long interviews go on YouTube. The file goes to the site as it is: phone videos may carry hidden data (GPS, phone model), so prefer audio or a video already cleaned."
-msgstr "Áudio (mp3, m4a, ogg, wav) ou vídeo curto (mp4, webm), até 25 MB. Entrevistas longas vão para o YouTube. O arquivo vai para o site como está: vídeos de celular podem guardar dados escondidos (GPS, modelo do celular), então prefira áudio ou um vídeo já limpo."
+msgid "Audio (mp3, m4a, ogg, opus, wav) or short video (mp4, webm), up to 25 MB. Long interviews go on YouTube. The site receives a copy without the GPS position and the phone model that the file keeps beside the sound and the picture; the original is kept whole."
+msgstr "Áudio (mp3, m4a, ogg, opus, wav) ou vídeo curto (mp4, webm), até 25 MB. Entrevistas longas vão para o YouTube. O site recebe uma cópia sem a posição GPS e o modelo do celular que o arquivo guarda ao lado do som e da imagem; o original é guardado inteiro."
 
 msgid "The file is too big for the site (maximum 25 MB). Long interviews go on YouTube as unlisted videos."
 msgstr "O arquivo é grande demais para o site (máximo 25 MB). Entrevistas longas vão para o YouTube como vídeos não listados."
@@ -907,7 +893,6 @@ msgstr[0] "faz %(years)s ano"
 msgstr[1] "faz %(years)s anos"
 
 # --- Árvore com fotos (2026-11-17) ---
-
 msgid "Further from the central person: smaller"
 msgstr "Mais longe da pessoa central: menor"
 
@@ -915,7 +900,6 @@ msgid "See in the tree"
 msgstr "Ver na árvore"
 
 # --- Acceso (2026-11-17) ---
-
 msgid "Access"
 msgstr "Acesso"
 
@@ -1202,9 +1186,8 @@ msgid "The backup failed (%(error)s). Nothing was saved."
 msgstr "A cópia falhou (%(error)s). Nada foi salvo."
 
 # --- Painel e acesso, correções (2026-11-17) ---
-
-msgid "The site published on Cloudflare Pages has its own password: changing it here only affects the site served by this program. To change that one, run npx wrangler pages secret put SITE_PASSWORD (its devices are not listed here)."
-msgstr "O site publicado na Cloudflare Pages tem a sua própria senha: trocar aqui só vale para o site servido por este programa. Para trocar aquela, rode npx wrangler pages secret put SITE_PASSWORD (os aparelhos de lá não aparecem aqui)."
+msgid "The site published on Cloudflare Pages has its own password: changing it here only affects the site served by this program. To change that one, run npx wrangler pages secret put SITE_PASSWORD, then publish the site again (see the README). Its devices are not listed here."
+msgstr "O site publicado na Cloudflare Pages tem a sua própria senha: trocar aqui só vale para o site servido por este programa. Para trocar aquela, rode npx wrangler pages secret put SITE_PASSWORD e depois publique o site de novo (veja o README). Os aparelhos de lá não aparecem aqui."
 
 msgid "Tree view"
 msgstr "Visualização"
@@ -1240,7 +1223,6 @@ msgid "device code"
 msgstr "código do aparelho"
 
 # --- Cabeçalho novo, tema claro e escuro (2026-11-18) ---
-
 msgid "Change language to %(language)s"
 msgstr "Mudar idioma para %(language)s"
 
@@ -1285,3 +1267,146 @@ msgstr "Fotos da família"
 
 msgid "Photo without caption"
 msgstr "Foto sem legenda"
+
+# --- Páginas do site (2026-12-28) ---
+msgid "More filters"
+msgstr "Mais filtros"
+
+msgid "%(count)s active filter"
+msgid_plural "%(count)s active filters"
+msgstr[0] "%(count)s filtro ativo"
+msgstr[1] "%(count)s filtros ativos"
+
+msgid "Enlarged photo"
+msgstr "Foto ampliada"
+
+msgid "Pause the photos"
+msgstr "Pausar as fotos"
+
+msgid "Move the photos"
+msgstr "Mover as fotos"
+
+# --- Painel: datas, vínculos e gravações (2026-12-28) ---
+msgid "show only the year of birth"
+msgstr "mostrar só o ano de nascimento"
+
+msgid "Visitors then see neither the day and month of birth nor the birth place, and this person no longer appears in the birthdays of the news. Texts, captions, photos and other places (lives in, lived in) do not change: check that they do not tell it. If the site is already published, publish it again."
+msgstr "Os visitantes deixam de ver o dia e o mês do nascimento e o lugar onde a pessoa nasceu, e ela não aparece mais nos aniversários das novidades. Os textos, as legendas, as fotos e os outros lugares (mora em, viveu em) não mudam: confira se eles não contam isso. Se o site já está publicado, publique-o de novo."
+
+msgid "This date is in the future. Check the year."
+msgstr "Esta data está no futuro. Confira o ano."
+
+msgid "This date is too far in the future. Check the year."
+msgstr "Esta data está longe demais no futuro. Confira o ano."
+
+msgid "This person is %(child)s, or descends from %(child)s, who is a child of this union. If the child is wrong, remove it and save before changing the partner."
+msgstr "Esta pessoa é %(child)s, ou descende de %(child)s, que está entre os filhos desta união. Se isso estiver errado, tire esse nome da lista de filhos e salve antes de trocar as pessoas do casal."
+
+msgid "Check the dates: %(parent)s was born after %(child)s, their child."
+msgstr "Confira as datas: %(parent)s nasceu depois de %(child)s, seu filho ou filha."
+
+msgid "Check the dates: %(parent)s was less than 12 years old when %(child)s was born."
+msgstr "Confira as datas: %(parent)s tinha menos de 12 anos quando %(child)s nasceu."
+
+msgid "Check the dates: %(parent)s was more than 60 years old when %(child)s was born."
+msgstr "Confira as datas: %(parent)s tinha mais de 60 anos quando %(child)s nasceu."
+
+msgid "Check the dates: %(parent)s died before %(child)s was born."
+msgstr "Confira as datas: %(parent)s faleceu antes de %(child)s nascer."
+
+msgid "Check the dates: %(parent)s died more than a year before %(child)s was born."
+msgstr "Confira as datas: %(parent)s faleceu mais de um ano antes de %(child)s nascer."
+
+msgid "Check the dates: %(name)s lived more than 120 years."
+msgstr "Confira as datas: %(name)s viveu mais de 120 anos."
+
+msgid "Check the dates: %(name)s would be more than 120 years old. If they have died, tick \"deceased\"."
+msgstr "Confira as datas: %(name)s teria mais de 120 anos. Se já faleceu, marque \"falecido(a)\"."
+
+msgid "These texts mention who you are deleting. Their links will stop working, and the site cannot be exported until you correct them:"
+msgstr "Estes textos mencionam quem você vai apagar. Os links deles vão deixar de funcionar, e o site não poderá ser exportado até você corrigi-los:"
+
+msgid "The hidden data of this recording (GPS, phone model) cannot be removed: the file is damaged, is not really a .%(extension)s file or is of an unknown kind. Convert it to mp3 or mp4 and try again."
+msgstr "Não foi possível tirar os dados escondidos desta gravação (GPS, modelo do celular): o arquivo está danificado, não é de verdade um arquivo .%(extension)s ou é de um tipo desconhecido. Converta para mp3 ou mp4 e tente de novo."
+
+msgid "The recording “%(clip)s” is not shown on the site: the file is missing, or its hidden data (GPS, phone model) cannot be removed. Convert it to mp3 or mp4 and upload it again."
+msgstr "A gravação “%(clip)s” não aparece no site: o arquivo não existe ou não foi possível tirar os dados escondidos (GPS, modelo do celular). Converta para mp3 ou mp4 e envie de novo."
+
+msgid "The old file is no longer on the site, but it is still in the media folder and goes into the backups. To see and erase the files that nothing uses: python manage.py limpar"
+msgstr "O arquivo antigo não está mais no site, mas continua na pasta media e entra nas cópias de segurança. Para ver e apagar os arquivos que o site não usa mais: python manage.py limpar"
+
+# --- Comandos: cópias, limpeza e exportação (2026-12-28) ---
+msgid "Recording whose hidden data cannot be removed: %(file)s"
+msgstr "Gravação com dados escondidos que não podem ser tirados: %(file)s"
+
+msgid "Lists the photos and recordings that the site no longer uses, and can erase them."
+msgstr "Lista as fotos e gravações que o site não usa mais, e pode apagá-las."
+
+msgid "Erase the files listed, after asking."
+msgstr "Apaga os arquivos da lista, depois de perguntar."
+
+msgid "Every photo and recording is in use."
+msgstr "Todas as fotos e gravações estão em uso."
+
+msgid "Files in %(folder)s that nothing on the site uses:"
+msgstr "Arquivos em %(folder)s que o site não usa mais:"
+
+msgid "Total: %(count)d files, %(size)s."
+msgstr "Total: %(count)d arquivos, %(size)s."
+
+msgid "Nothing was erased. To erase them: python manage.py limpar --apagar"
+msgstr "Nada foi apagado. Para apagar: python manage.py limpar --apagar"
+
+msgid "Nothing was erased."
+msgstr "Nada foi apagado."
+
+msgid "Files erased: %(count)d."
+msgstr "Arquivos apagados: %(count)d."
+
+msgid "They will be erased for good. Only the backups you already made will still have them."
+msgstr "Eles serão apagados para sempre. Só as cópias de segurança que você já fez ainda vão tê-los."
+
+msgid "Type %(word)s to erase them: "
+msgstr "Digite %(word)s para apagá-los: "
+
+msgid "A file disappeared during the copy (%(file)s). Nothing was saved. Try again."
+msgstr "Um arquivo desapareceu durante a cópia (%(file)s). Nada foi salvo. Tente de novo."
+
+msgid "Another program is using the database. Nothing was saved. Close it, or wait a moment, and try again."
+msgstr "Outro programa está usando o banco de dados. Nada foi salvo. Feche-o, ou espere um momento, e tente de novo."
+
+msgid "There is no family to save yet: the database %(file)s does not exist or is empty."
+msgstr "Ainda não há família para salvar: o banco de dados %(file)s não existe ou está vazio."
+
+msgid "The backup could not be read (%(error)s). Nothing was replaced."
+msgstr "Não foi possível ler a cópia de segurança (%(error)s). Nada foi substituído."
+
+msgid "The backup has no database (%(file)s). Nothing was replaced."
+msgstr "A cópia de segurança não tem banco de dados (%(file)s). Nada foi substituído."
+
+msgid "The backup is from a newer version of Raízes (it has %(names)s). Update the code first and try again. Nothing was replaced."
+msgstr "A cópia de segurança é de uma versão mais nova do Raízes (ela tem %(names)s). Atualize o código primeiro e tente de novo. Nada foi substituído."
+
+msgid "The backup is from an older version: its database was updated."
+msgstr "A cópia de segurança é de uma versão mais antiga: o banco de dados dela foi atualizado."
+
+msgid "The database of the backup cannot be used (%(error)s). Nothing was replaced."
+msgstr "Não é possível usar o banco de dados da cópia de segurança (%(error)s). Nada foi substituído."
+
+msgid "The backup could not be put in place (%(error)s). Nothing was replaced. Stop the site, close what is using the data folder and try again."
+msgstr "Não foi possível colocar a cópia de segurança no lugar (%(error)s). Nada foi substituído. Pare o site, feche o que estiver usando a pasta de dados e tente de novo."
+
+msgid "The backup could not be put in place (%(error)s). What was there before is in %(folder)s: move it back by hand."
+msgstr "Não foi possível colocar a cópia de segurança no lugar (%(error)s). O que havia antes está em %(folder)s: mova de volta à mão."
+
+msgid "The database that was here is damaged. It was saved as it is, and the restore goes on."
+msgstr "O banco de dados que estava aqui está danificado. Ele foi salvo como está, e a restauração continua."
+
+msgid "The new site could not be put in place (%(error)s). The previous one was left as it was. Close what is using the folder %(folder)s and export again."
+msgstr "Não foi possível colocar o site novo no lugar (%(error)s). O anterior ficou como estava. Feche o que estiver usando a pasta %(folder)s e exporte de novo."
+
+msgid "The new site could not be put in place (%(error)s). The previous one is in %(folder)s: export again and it comes back."
+msgstr "Não foi possível colocar o site novo no lugar (%(error)s). O anterior está em %(folder)s: exporte de novo e ele volta."
+
+msgid "The export did not finish (%(error)s). Solve that and export again."
+msgstr "A exportação não terminou (%(error)s). Resolva isso e exporte de novo."
