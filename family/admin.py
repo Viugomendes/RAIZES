@@ -186,8 +186,14 @@ class ClipAdmin(admin.ModelAdmin):
     fields = ("file", "caption", "date", "people")
 
     def changelist_view(self, request, extra_context=None):
-        # Recordings from before the check at upload, or damaged on the disk.
-        for clip in Clip.objects.all() if request.method == "GET" else ():
+        if request.method == "GET" and self.has_view_or_change_permission(request):
+            self.warn_about_recordings(request)
+        return super().changelist_view(request, extra_context)
+
+    def warn_about_recordings(self, request):
+        """Point out the recordings from before the check at upload, or damaged on
+        the disk. A copy already made is only looked up, so this is quick."""
+        for clip in self.get_queryset(request):
             try:
                 make_clean_copy(clip.file.name)
             except VariantError:
@@ -200,7 +206,6 @@ class ClipAdmin(admin.ModelAdmin):
                     )
                     % {"clip": clip},
                 )
-        return super().changelist_view(request, extra_context)
 
 
 @admin.register(Recipe, site=site)

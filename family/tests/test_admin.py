@@ -1,5 +1,6 @@
 """The admin panel: where the owner fills in the family, on their own computer."""
 from pathlib import Path
+from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -440,3 +441,21 @@ class ClipAdminTests(IsolatedFilesMixin, AdminTestCase):
 
         (message,) = self.client.get(address).context["messages"]
         self.assertIn("Conversa", str(message))
+
+    def test_somebody_who_cannot_see_the_recordings_is_told_nothing_about_them(self):
+        Clip.objects.create(file="clips/none.mp3", caption="Conversa")
+        staff = get_user_model().objects.create_user("other", password="x", is_staff=True)
+        self.client.force_login(staff)
+
+        self.assertEqual(self.client.get(reverse("admin:family_clip_changelist")).status_code, 403)
+
+        # Nor on the next page of the panel, where waiting messages are shown.
+        self.assertEqual(list(self.client.get(reverse("admin:index")).context["messages"]), [])
+
+    def test_the_list_does_not_clean_again_what_is_already_clean(self):
+        self.upload("a.mp3", media_samples.mp3())
+        address = reverse("admin:family_clip_changelist")
+        self.client.get(address)
+
+        with mock.patch("family.images.clean_recording", side_effect=AssertionError):
+            self.assertEqual(self.client.get(address).status_code, 200)
