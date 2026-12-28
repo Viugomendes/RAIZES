@@ -16,6 +16,7 @@ from django.core import mail
 from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 
+from access.management.commands.backup import snapshot
 from access.models import SiteSettings
 from access.passwords import generate_admin_password
 from access.tests.test_settings import BASE_DIR, ENV_NAMES
@@ -464,6 +465,61 @@ class BackupTests(TempProject, TestCase):
         with zipfile.ZipFile(archive) as zipped:
             self.assertEqual(zipped.read("data/media/photos/Thumbs.db"), b"not sqlite at all")
 
+    def snapshot_and_then(self, action):
+        """Somebody works in the panel right after the database was copied."""
+
+        def patched(source, destination):
+            snapshot(source, destination)
+            action()
+
+        return mock.patch("access.management.commands.backup.snapshot", side_effect=patched)
+
+    def test_every_photo_of_the_copied_database_is_in_the_backup(self):
+        # The names are chosen to come before and after the database's.
+        self.fill()
+
+        def add_photos():
+            for name in ("a.jpg", "z.jpg"):
+                (self.data / name).write_bytes(b"new")
+            with sqlite3.connect(self.data / "raizes.sqlite3") as database:
+                database.execute("insert into person values ('Zoe')")
+            database.close()
+
+        with self.snapshot_and_then(add_photos):
+            archive = self.make_backup()
+
+        # The person added later is not in the copy; the later files may be.
+        with zipfile.ZipFile(archive) as zipped:
+            self.assertLessEqual({"data/a.jpg", "data/z.jpg"}, set(zipped.namelist()))
+        self.empty_data()
+        run("restaurar", str(archive))
+        self.assertEqual(self.rows(), [("Ana",), ("Rui",)])
+
+    def test_a_photo_deleted_during_the_copy_stops_the_backup_and_is_named(self):
+        self.fill()
+
+        with self.snapshot_and_then((self.data / "media" / "foto.jpg").unlink):
+            with self.assertRaisesRegex(CommandError, "foto.jpg"):
+                run("backup")
+
+        self.assertEqual(list(self.backups.glob("*")), [])
+
+    def test_a_backup_stopped_half_way_never_looks_like_a_good_one(self):
+        self.fill()
+        seen = []
+
+        def stop():
+            seen.extend(path.name for path in self.backups.iterdir())
+            raise KeyboardInterrupt
+
+        with self.snapshot_and_then(stop):
+            with self.assertRaises(KeyboardInterrupt):
+                run("backup")
+
+        # Not even while it is being written (the power may go out).
+        self.assertFalse([name for name in seen if name.endswith(".zip")])
+        self.assertEqual(list(self.backups.glob("*")), [])
+
     def test_failed_backup_leaves_no_half_written_zip(self):
         self.fill()
         with mock.patch(
@@ -496,7 +552,8 @@ class BackupTests(TempProject, TestCase):
             set_env_values(self.env, {"RAIZES_LANGUAGE": "es"})
         calls = chmod.call_args_list
         self.assertOwnerOnly(calls, self.backups, 0o700)
-        self.assertOwnerOnly(calls, archive, 0o600)
+        # Before the first byte: the file has another name until it is complete.
+        self.assertOwnerOnly(calls, archive.with_name(f"{archive.name}.part"), 0o600)
         self.assertEqual(calls.count(mock.call(self.env, 0o600)), 2)
 
     def test_a_new_secret_key_is_written_for_the_owner_only(self):

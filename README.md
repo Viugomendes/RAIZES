@@ -176,6 +176,11 @@ A few details:
 
 - `servir` needs `RAIZES_DEBUG=false` (which `instalar` writes) and the view
   password turned on. It refuses to start otherwise.
+- `backup` can run while somebody uses the panel. It leaves out what is not
+  worth keeping: the smaller photo copies (`cache/`, made again when needed)
+  and the e-mails written as files (`emails/`). The `.zip` is not encrypted and
+  holds the whole family and the passwords of `.env`: keep it private. A file
+  ending in `.part` is a backup that was cut off: delete it.
 - `restaurar`: the copy wins. Whatever was there before is first saved in
   `backups/`.
 - `load_demo` erases and recreates the invented family's data. It prints its
