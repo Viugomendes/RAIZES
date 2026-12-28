@@ -5,6 +5,9 @@ separate from the view password): more than 10 from one address in 15 minutes
 and the form refuses, even the right password, until the time is over. A good
 login does not reset the count, so no other account can reset it for a guesser.
 
+A login lasts 12 hours (access/middleware.py ends it). On the device of a
+relative only the login ends, then or by logging out: the device stays theirs.
+
 The password reset sends at most 10 e-mails per address of the sender and one
 per e-mail address every 15 minutes.
 """
@@ -21,19 +24,19 @@ from django.contrib.auth.forms import AdminUserCreationForm, PasswordResetForm, 
 from django.contrib.auth.models import Group, User
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.http import HttpResponseRedirect
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 
 from . import ratelimit
 from .backends import is_suspended
+from .middleware import PANEL_LOGIN_KEY, STAFF_SESSION_AGE, keeping_member_device
 
 # Django's own texts that its pt-br and es catalogs do not translate yet (locale/ does).
 DJANGO_TEXTS = (gettext_noop("- Select an option -"),)
 
 SCOPE = "admin-login"
 RESET_SCOPE = "password-reset"
-# Shorter than the year of a viewer: the panel can change everything.
-STAFF_SESSION_AGE = 12 * 60 * 60
 
 
 class EmailLoginForm(AdminAuthenticationForm):
@@ -60,17 +63,24 @@ class RaizesAdminSite(admin.AdminSite):
     login_template = "access/admin_login.html"
 
     def login(self, request, extra_context=None):
-        response = super().login(request, extra_context)
-        if request.method != "POST":
-            return response
-        if response.status_code == 302 and request.user.is_authenticated:
-            # The session may come from the view password, which lasts a year.
-            request.session.set_expiry(STAFF_SESSION_AGE)
-        else:
+        with keeping_member_device(request):
+            response = super().login(request, extra_context)
+            if request.method != "POST":
+                return response
+            logged_in = response.status_code == 302 and request.user.is_authenticated
+            if logged_in:
+                request.session[PANEL_LOGIN_KEY] = timezone.now().timestamp()
+                # The session may come from the view password, which lasts a year.
+                request.session.set_expiry(STAFF_SESSION_AGE)
+        if not logged_in:
             form = getattr(response, "context_data", {}).get("form")
             if form is not None and form.has_error(NON_FIELD_ERRORS, "blocked"):
                 response.status_code = 429
         return response
+
+    def logout(self, request, extra_context=None):
+        with keeping_member_device(request):
+            return super().logout(request, extra_context)
 
 
 site = RaizesAdminSite(name="admin")

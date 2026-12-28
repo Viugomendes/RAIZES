@@ -1006,11 +1006,11 @@ msgstr "As duas senhas são diferentes."
 msgid "The password needs at least 8 characters."
 msgstr "A senha precisa de pelo menos 8 caracteres."
 
-msgid "Saving a new password disconnects every device. The site language is chosen in the installer (the .env file) and is not changed here."
-msgstr "Salvar uma nova senha desconecta todos os aparelhos. O idioma do site é escolhido no instalador (o arquivo .env) e não muda aqui."
+msgid "Saving a new password disconnects the devices that entered with the family password. Relatives with an account stay connected until their account is suspended or their device is disconnected. The site language is chosen in the installer (the .env file) and is not changed here."
+msgstr "Salvar uma nova senha desconecta os aparelhos que entraram com a senha da família. Os parentes com conta continuam conectados até a conta ser suspensa ou o aparelho ser desconectado. O idioma do site é escolhido no instalador (o arquivo .env) e não muda aqui."
 
-msgid "The new password was saved. All devices were disconnected."
-msgstr "A nova senha foi salva. Todos os aparelhos foram desconectados."
+msgid "The new password was saved. The devices that entered with the family password were disconnected. Relatives with an account stay connected until their account is suspended or their device is disconnected."
+msgstr "A nova senha foi salva. Os aparelhos que entraram com a senha da família foram desconectados. Os parentes com conta continuam conectados até a conta ser suspensa ou o aparelho ser desconectado."
 
 msgid "online now"
 msgstr "online agora"
@@ -1338,3 +1338,6 @@ msgstr "Continuar conectado"
 
 msgid "Yes, leave"
 msgstr "Sim, sair"
+
+msgid "The panel login of this person was closed too."
+msgstr "O acesso desta pessoa ao painel também foi fechado."

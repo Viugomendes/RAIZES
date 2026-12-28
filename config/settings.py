@@ -224,7 +224,7 @@ AUTHENTICATION_BACKENDS = ["access.backends.EmailBackend"]
 LOGIN_URL = "admin:login"
 
 # Sessions keep Django's default life (2 weeks). A device that typed the view
-# password is given a year in access/views.py.
+# password is given a year in access/devices.py.
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 

@@ -1,6 +1,7 @@
 """Panel pages: site settings (one row), connected devices and accounts."""
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import OuterRef, Subquery
 from django.http import HttpResponseRedirect
 from django.urls import reverse
@@ -10,6 +11,7 @@ from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext_lazy as _
 
 from .admin_site import site
+from .backends import is_suspended
 from .forms import SiteSettingsForm
 from .models import Member, SiteSettings, ViewerDevice
 
@@ -27,7 +29,9 @@ class SiteSettingsAdmin(admin.ModelAdmin):
                 "description": format_lazy(
                     "{} {}",
                     _(
-                        "Saving a new password disconnects every device. "
+                        "Saving a new password disconnects the devices that entered with the family password. "
+                        "Relatives with an account stay connected until their account is suspended "
+                        "or their device is disconnected. "
                         "The site language is chosen in the installer (the .env file) and is not changed here."
                     ),
                     _(
@@ -59,7 +63,12 @@ class SiteSettingsAdmin(admin.ModelAdmin):
         if new:
             obj.set_view_password(new)
             messages.success(
-                request, _("The new password was saved. All devices were disconnected.")
+                request,
+                _(
+                    "The new password was saved. The devices that entered with the family password "
+                    "were disconnected. Relatives with an account stay connected until their account "
+                    "is suspended or their device is disconnected."
+                ),
             )
 
 
@@ -153,8 +162,14 @@ class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
     actions = ["suspend", "reactivate"]
 
     def get_readonly_fields(self, request, obj=None):
+        # Only the actions change the status: they say what suspending leaves open.
+        if obj is None:
+            return ("status",)
         # An account never changes hands: delete it and create another.
-        return ("person",) if obj else ()
+        if obj.is_active:
+            return ("status", "person")
+        # Without its user, a suspended account would give the panel back.
+        return ("status", "person", "user")
 
     def get_actions(self, request):
         # Accounts are deleted one at a time, never in bulk by mistake.
@@ -168,6 +183,23 @@ class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
         to_delete, model_count, perms_needed, protected = super().get_deleted_objects(objs, request)
         perms_needed.discard(ViewerDevice._meta.verbose_name)
         return to_delete, model_count, perms_needed, protected
+
+    def delete_model(self, request, obj):
+        # The suspension goes with the account: what it closed must stay closed.
+        closed = obj.user if obj.user is not None and is_suspended(obj.user) else None
+        with transaction.atomic():
+            if closed is not None:
+                closed.is_active = False
+                closed.save(update_fields=["is_active"])
+            super().delete_model(request, obj)
+        if closed is not None:
+            self.message_user(
+                request, _("The panel login of this person was closed too."), messages.WARNING
+            )
+
+    def delete_queryset(self, request, queryset):
+        for member in queryset:
+            self.delete_model(request, member)
 
     @admin.action(description=_("Suspend the selected accounts"))
     def suspend(self, request, queryset):

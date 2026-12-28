@@ -1,9 +1,10 @@
 """Accounts of relatives: one per person, managed by the owner only, and the
 devices on which the site recognises them."""
 import datetime
+from unittest import mock
 
 from django.contrib.auth import SESSION_KEY as AUTH_SESSION_KEY
-from django.contrib.auth.models import AnonymousUser, Group, Permission
+from django.contrib.auth.models import AnonymousUser, Group, Permission, User
 from django.core import mail
 from django.core.management.sql import emit_post_migrate_signal
 from django.db import IntegrityError, connection, transaction
@@ -14,6 +15,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from access.admin_site import site as admin_site
 from access.devices import connect
 from access.middleware import SESSION_KEY, ViewPasswordMiddleware, exporting
 from access.models import Member, SiteSettings, ViewerDevice
@@ -144,6 +146,34 @@ class MemberPanelTests(TestCase):
 
         self.assertFalse(Member.objects.exists())
         self.assertFalse(ViewerDevice.objects.exists())
+
+    def test_the_form_never_changes_the_status(self):
+        self.client.force_login(make_staff(superuser=True))
+        member = make_member()
+        form = reverse("admin:access_member_change", args=[member.pk])
+
+        self.assertNotContains(self.client.get(form), 'name="status"')
+        self.assertNotContains(self.client.get(reverse("admin:access_member_add")), 'name="status"')
+        response = self.client.post(form, {"status": "suspended", "user": ""})
+
+        self.assertEqual(response.status_code, 302)
+        member.refresh_from_db()
+        self.assertTrue(member.is_active)
+
+    def test_a_forged_form_changes_nothing_on_a_suspended_account(self):
+        self.client.force_login(make_staff(superuser=True))
+        user = make_staff("tia@example.com", "tia")
+        member = make_member(user=user)
+        form = reverse("admin:access_member_change", args=[member.pk])
+        self.assertContains(self.client.get(form), 'name="user"')
+        member.suspend()
+
+        self.assertNotContains(self.client.get(form), 'name="user"')
+        self.client.post(form, {"status": "active", "user": ""})
+
+        member.refresh_from_db()
+        self.assertFalse(member.is_active)
+        self.assertEqual(member.user, user)
 
     def test_devices_page_shows_the_account(self):
         self.client.force_login(make_staff(superuser=True))
@@ -446,6 +476,64 @@ class SuspendedPanelTests(TestCase):
 
         self.assertEqual(self.client.get("/painel/").status_code, 302)
 
+    def delete_in_the_panel(self, member):
+        owner = self.client_class()
+        owner.force_login(make_staff("vo@example.com", "vo", superuser=True))
+        response = owner.post(
+            reverse("admin:access_member_delete", args=[member.pk]), {"post": "yes"}, follow=True
+        )
+        self.assertFalse(Member.objects.filter(pk=member.pk).exists())
+        return response
+
+    def test_deleting_a_suspended_account_keeps_the_panel_closed(self):
+        user = make_staff()
+        member = make_member(user=user)
+        self.log_in(self.client)
+        member.suspend()
+
+        response = self.delete_in_the_panel(member)
+
+        self.assertContains(response, "O acesso desta pessoa ao painel também foi fechado.")
+        user.refresh_from_db()
+        self.assertFalse(user.is_active)
+        self.assertEqual(self.client.get("/painel/").status_code, 302)
+        self.assertContains(self.log_in(), "E-mail ou senha errados")
+
+    def test_deleting_suspended_accounts_in_bulk_closes_the_panel_too(self):
+        # The list offers no bulk delete; if it ever does, the rule holds.
+        user = make_staff()
+        make_member(user=user).suspend()
+        request = RequestFactory().post(URL)
+
+        with mock.patch("django.contrib.admin.options.messages"):
+            admin_site._registry[Member].delete_queryset(request, Member.objects.all())
+
+        user.refresh_from_db()
+        self.assertFalse(user.is_active)
+        self.assertFalse(Member.objects.exists())
+
+    def test_deleting_an_active_account_keeps_the_panel_login(self):
+        member = make_member(user=make_staff())
+        self.log_in(self.client)
+
+        response = self.delete_in_the_panel(member)
+
+        self.assertNotContains(response, "ao painel também foi fechado")
+        self.assertEqual(self.client.get("/painel/").status_code, 200)
+        self.assertEqual(self.log_in().status_code, 302)
+
+    def test_deleting_the_suspended_account_of_an_owner_keeps_the_login(self):
+        user = make_staff(superuser=True)
+        member = make_member(user=user)
+        member.suspend()
+
+        response = self.delete_in_the_panel(member)
+
+        self.assertNotContains(response, "ao painel também foi fechado")
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+        self.assertEqual(self.log_in().status_code, 302)
+
     def test_suspending_never_locks_the_owner_out(self):
         make_member(user=make_staff(superuser=True)).suspend()
 
@@ -461,3 +549,151 @@ class SuspendedPanelTests(TestCase):
         self.assertEqual(self.client.get("/painel/").status_code, 200)
         self.client_class().post("/painel/senha/", {"email": EMAIL})
         self.assertEqual(len(mail.outbox), 1)
+
+    def test_a_demoted_user_gets_no_longer_panel_session_either(self):
+        SiteSettings.get().set_view_password(FAMILY_PASSWORD)
+        make_staff()
+        self.log_in(self.client)
+        User.objects.update(is_staff=False)
+
+        self.client.post("/entrar/", {"password": FAMILY_PASSWORD, "next": "/"})
+        self.assertEqual(self.client.get("/pt-br/").status_code, 200)
+        self.assertNotIn(AUTH_SESSION_KEY, self.client.session)
+        User.objects.update(is_staff=True)
+
+        self.assertEqual(self.client.get("/painel/").status_code, 302)
+
+
+@override_settings(RAIZES_VIEW_GATE=True)
+class PanelLoginOnAMemberDeviceTests(TestCase):
+    """One browser, two stays: the device's year and the panel login's 12 hours."""
+
+    YEAR = 365 * 24 * 60 * 60
+
+    def setUp(self):
+        clear_caches()
+        self.addCleanup(clear_caches)
+        SiteSettings.get().set_view_password(FAMILY_PASSWORD)
+        self.user = make_staff()
+        self.member = make_member()
+
+    def connect_device(self):
+        """The member's device, as an invitation leaves it."""
+        request = RequestFactory().get("/")
+        request.session = self.client.session
+        request.user = AnonymousUser()
+        self.device = connect(request, member=self.member)
+        request.session.save()
+        self.client.cookies["sessionid"] = request.session.session_key
+
+    def log_in(self, email=EMAIL):
+        response = self.client.post(
+            "/painel/login/", {"username": email, "password": PASSWORD, "next": "/painel/"}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.get("/painel/").status_code, 200)
+
+    def later(self, **delta):
+        moment = timezone.now() + datetime.timedelta(**delta)
+        return mock.patch("django.utils.timezone.now", return_value=moment)
+
+    def assert_member_only(self):
+        """The device opens the site as its member, and nothing of the login is left."""
+        response = self.client.get("/pt-br/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.wsgi_request.member, self.member)
+        self.assertEqual(self.client.get("/painel/").status_code, 302)
+        self.assertEqual(
+            set(self.client.session.keys()), {SESSION_KEY, "_session_expiry"}
+        )
+        self.assertEqual(self.client.session[SESSION_KEY], str(self.device.pk))
+        self.assertEqual(self.client.session.get_expiry_age(), self.YEAR)
+
+    def test_the_login_ends_after_12_hours_and_the_device_stays(self):
+        self.connect_device()
+        for path, status in (("/painel/", 302), ("/pt-br/", 200)):
+            with self.subTest(first_path=path):
+                self.log_in()
+                self.assertEqual(self.client.session.get_expiry_age(), self.YEAR)
+                with self.later(hours=11, minutes=59):
+                    self.assertEqual(self.client.get("/painel/").status_code, 200)
+                with self.later(hours=12, minutes=1):
+                    self.assertEqual(self.client.get(path).status_code, status)
+                    self.assert_member_only()
+
+    def test_the_12_hours_count_from_the_login_on_every_browser(self):
+        self.log_in()
+        self.assertEqual(self.client.session.get_expiry_age(), STAFF_SESSION_AGE)
+
+        # Django counts from the last change of the session: the login does not.
+        with self.later(hours=11):
+            session = self.client.session
+            session["touched"] = True
+            session.save()
+            self.assertEqual(self.client.get("/painel/").status_code, 200)
+        with self.later(hours=12, minutes=1):
+            self.assertEqual(self.client.get("/pt-br/").status_code, 302)
+            self.assertEqual(self.client.get("/painel/").status_code, 302)
+
+    def test_logging_out_keeps_the_device(self):
+        self.connect_device()
+        self.log_in()
+        session = self.client.session
+        session["of-the-staff"] = "secret"
+        session.save()
+        old_key = session.session_key
+
+        self.assertEqual(self.client.post("/painel/logout/").status_code, 200)
+
+        self.assertNotEqual(self.client.session.session_key, old_key)
+        self.assertFalse(self.client.session.exists(old_key))
+        self.assert_member_only()
+
+    def test_logging_out_never_revives_a_closed_device(self):
+        self.connect_device()
+        self.log_in()
+        ViewerDevice.objects.update(revoked=True)
+
+        self.client.post("/painel/logout/")
+
+        self.assertEqual(dict(self.client.session), {})
+
+    def test_logging_out_without_a_member_device_leaves_nothing(self):
+        self.client.post("/entrar/", {"password": FAMILY_PASSWORD, "next": "/"})
+        self.log_in()
+        self.assertEqual(self.client.session.get_expiry_age(), STAFF_SESSION_AGE)
+
+        self.client.post("/painel/logout/")
+
+        self.assertEqual(dict(self.client.session), {})
+        self.assertEqual(self.client.get("/pt-br/").status_code, 302)
+
+    def test_another_person_logs_in_on_the_device(self):
+        own = make_member("Bento", user=self.user)
+        make_staff("tia@example.com", "tia")
+        self.connect_device()
+
+        self.log_in()
+        self.assertEqual(self.client.get("/pt-br/").wsgi_request.member, own)
+        # A second login over the first one: Django empties the session.
+        self.log_in("tia@example.com")
+        self.assertIsNone(self.client.get("/pt-br/").wsgi_request.member)
+
+        self.client.post("/painel/logout/")
+        self.assert_member_only()
+
+    def test_a_login_from_before_this_rule_never_gets_longer(self):
+        # Its session has no start time, only the 12 hours it was given.
+        self.connect_device()
+        self.client.force_login(self.user)
+        session = self.client.session
+        session.set_expiry(STAFF_SESSION_AGE)
+        session.save()
+
+        self.client.get("/painel/login/")
+        self.client.get("/painel/logout/")
+        self.client.post("/painel/login/", {"username": EMAIL, "password": "errada"})
+
+        self.assertEqual(self.client.session.get_expiry_age(), STAFF_SESSION_AGE)
+        with self.later(hours=12, minutes=1):
+            self.assertEqual(self.client.get("/painel/").status_code, 302)

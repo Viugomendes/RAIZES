@@ -13,6 +13,7 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import SESSION_KEY as AUTH_SESSION_KEY
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -22,6 +23,11 @@ from .models import Member, SiteSettings, ViewerDevice
 
 # The session key holding the id of this browser's ViewerDevice.
 SESSION_KEY = "raizes_device"
+VIEWER_SESSION_AGE = 365 * 24 * 60 * 60
+# When the panel login of this session started, in seconds.
+PANEL_LOGIN_KEY = "raizes_panel_login"
+# Shorter than the year of a viewer: the panel can change everything.
+STAFF_SESSION_AGE = 12 * 60 * 60
 TOUCH_EVERY = datetime.timedelta(seconds=60)
 LANGUAGE_COOKIE_AGE = 365 * 24 * 60 * 60
 
@@ -71,6 +77,22 @@ def current_device(request, site: SiteSettings | None = None) -> ViewerDevice | 
     return None
 
 
+@contextmanager
+def keeping_member_device(request):
+    """A panel login that starts or ends inside this block does not touch the
+    stay of a relative's device: it keeps its place in the session and its year.
+    """
+    device = current_device(request)
+    yield
+    session = request.session
+    # The year must never reach a login that PANEL_LOGIN_KEY does not limit
+    # (one from before that key existed).
+    limited = AUTH_SESSION_KEY not in session or PANEL_LOGIN_KEY in session
+    if device is not None and device.member is not None and limited:
+        session[SESSION_KEY] = str(device.pk)
+        session.set_expiry(VIEWER_SESSION_AGE)
+
+
 def staff_member(user) -> Member | None:
     """The relative a logged-in panel user is, unless that account is suspended."""
     member = getattr(user, "member", None)
@@ -106,6 +128,11 @@ class ViewPasswordMiddleware:
         request.member = None
         if is_exporting():
             return self.get_response(request)
+        # Before anything reads request.user, which is only loaded when asked for.
+        login = request.session.get(PANEL_LOGIN_KEY)
+        if login is not None and timezone.now().timestamp() - login >= STAFF_SESSION_AGE:
+            with keeping_member_device(request):
+                request.session.flush()
         user = request.user
         is_staff = user.is_active and user.is_staff
         device = None if is_staff else current_device(request)

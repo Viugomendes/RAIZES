@@ -57,6 +57,24 @@ class SettingsPageTests(TestCase):
         self.assertContains(response, "desconectados")
         self.assertEqual(site.family_name, "Família Teste")
 
+    def test_the_texts_say_that_relatives_stay_connected(self):
+        for language, help_text, saved in (
+            ("pt-br",
+             "Salvar uma nova senha desconecta os aparelhos que entraram com a senha da família. "
+             "Os parentes com conta continuam conectados até a conta ser suspensa ou o aparelho ser desconectado.",
+             "Os aparelhos que entraram com a senha da família foram desconectados. "
+             "Os parentes com conta continuam conectados até a conta ser suspensa ou o aparelho ser desconectado."),
+            ("es",
+             "Guardar una nueva contraseña desconecta los dispositivos que entraron con la contraseña de la familia. "
+             "Los parientes con cuenta siguen conectados hasta que se suspenda su cuenta o se desconecte su dispositivo.",
+             "Los dispositivos que entraron con la contraseña de la familia fueron desconectados. "
+             "Los parientes con cuenta siguen conectados hasta que se suspenda su cuenta o se desconecte su dispositivo."),
+        ):
+            with self.subTest(language=language):
+                self.client.defaults["HTTP_ACCEPT_LANGUAGE"] = language
+                self.assertContains(self.client.get(self.url), help_text)
+                self.assertContains(self.post(), saved)
+
     def test_blank_password_keeps_the_old_one(self):
         self.post(new="", repeat="")
         site = SiteSettings.get()

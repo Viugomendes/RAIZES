@@ -29,7 +29,8 @@ class SiteSettings(models.Model):
     )
     # Only the hash is stored, never the password itself.
     view_password_hash = models.CharField(_("view password (hash)"), max_length=200, blank=True)
-    # Raised on every password change: devices with an older number are locked out.
+    # Raised on every password change: visitors' devices with an older number are
+    # locked out (not the devices of relatives, see ViewerDevice.is_valid_for).
     password_version = models.PositiveIntegerField(_("password number"), default=1)
 
     class Meta:

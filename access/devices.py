@@ -3,10 +3,8 @@ from django.contrib.auth import SESSION_KEY as AUTH_SESSION_KEY
 from django.middleware.csrf import rotate_token
 
 from . import ratelimit
-from .middleware import SESSION_KEY
+from .middleware import SESSION_KEY, VIEWER_SESSION_AGE
 from .models import SiteSettings, ViewerDevice
-
-VIEWER_SESSION_AGE = 365 * 24 * 60 * 60
 
 # Order matters: Edge and Samsung also say "Chrome", Chrome also says "Safari".
 BROWSERS = (("Edg", "Edge"), ("SamsungBrowser", "Samsung"), ("Firefox", "Firefox"),
@@ -46,15 +44,16 @@ def connect(request, *, member=None, name="", site=None) -> ViewerDevice:
         ip_prefix=ip_prefix(ratelimit.client_ip(request)),
         password_version=site.password_version,
     )
-    if not request.user.is_authenticated and AUTH_SESSION_KEY in request.session:
-        # A panel login that is refused now (suspended account) must not come
-        # back later with the year of a viewer.
+    is_staff = request.user.is_active and request.user.is_staff
+    if not is_staff and AUTH_SESSION_KEY in request.session:
+        # A panel login that is refused now (suspended account, no longer
+        # staff) must not come back later with the year of a viewer.
         request.session.flush()
     # A new session key, so a key known before connecting is useless.
     request.session.cycle_key()
     rotate_token(request)
     request.session[SESSION_KEY] = str(device.pk)
     # A viewer stays in for a year; a staff session keeps its own, shorter life.
-    if not request.user.is_staff:
+    if not is_staff:
         request.session.set_expiry(VIEWER_SESSION_AGE)
     return device
