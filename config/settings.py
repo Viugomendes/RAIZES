@@ -2,7 +2,7 @@
 
 The admin panel is used to fill in the data. The site is served by
 `python manage.py servir` (on this computer, the home network, a tunnel or a
-server: see "Where to host it" in the README) or exported as static pages.
+server: see manual/hosting.md) or exported as static pages.
 Everything that changes between places is read from `.env`.
 """
 import os
@@ -23,7 +23,7 @@ load_env_file(ENV_FILE)
 SECRET_KEY = get_or_create_secret_key(ENV_FILE)
 
 # ---------------------------------------------------------------------------
-# Where the site is served (see "Where to host it" in the README)
+# Where the site is served (see manual/hosting.md)
 # ---------------------------------------------------------------------------
 # The address the family opens, for example https://familia.example.org
 # Empty: the site is only used on this computer or on the home network.
@@ -275,7 +275,7 @@ RAIZES_HISTORY_FILE = DATA_DIR / "export-history.json"
 RAIZES_BACKUP_DIR = BASE_DIR / "backups"
 
 # ---------------------------------------------------------------------------
-# E-mail (the password of the panel is sent by e-mail; see the README)
+# E-mail (the password of the panel is sent by e-mail; see manual/email.md)
 # ---------------------------------------------------------------------------
 # Without RAIZES_EMAIL_HOST nothing is sent: each e-mail is written as a file in
 # DATA_DIR/emails, and `instalar` shows the panel password on the screen instead.
