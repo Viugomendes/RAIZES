@@ -64,10 +64,10 @@ class Place(models.Model):
     slug = models.SlugField(
         _("identifier"),
         unique=True,
-        help_text=_("Short name used in links, for example: valencia."),
+        help_text=_("Short name used in links, for example: ouro-preto."),
     )
     name = models.CharField(
-        _("name"), max_length=200, help_text=_("For example: Valência, Espanha.")
+        _("name"), max_length=200, help_text=_("For example: Ouro Preto, Brasil.")
     )
     latitude = models.FloatField(
         _("latitude"),
@@ -110,7 +110,7 @@ class Person(models.Model):
         unique=True,
         blank=True,
         help_text=_(
-            "Format name-surname-year, for example: ramon-garcia-1962. Leave it "
+            "Format name-surname-year, for example: alvaro-figueira-1962. Leave it "
             "empty to have it created for you. It never changes afterwards."
         ),
     )
@@ -252,7 +252,7 @@ class Person(models.Model):
 
     @property
     def initials(self) -> str:
-        """First letters of the given name and of the last surname: "RO"."""
+        """First letters of the given name and of the last surname: "LC"."""
         last_surname = self.surname.split()[-1:] or [""]
         return (self.given_name[:1] + last_surname[0][:1]).upper()
 
@@ -361,7 +361,7 @@ class Person(models.Model):
         elif not is_valid_identifier(self.identifier):
             errors["identifier"] = _(
                 "Use only lowercase letters without accents, digits and hyphens, "
-                "for example: ramon-garcia-1962."
+                "for example: alvaro-figueira-1962."
             )
 
         if self.death_date:

@@ -196,20 +196,20 @@ class PanelTests(TestCase):
         self.assertFalse(Person.objects.exists())
 
     def test_a_union_with_unlikely_ages_is_saved_with_a_warning_for_each_parent(self):
-        ramon = make_person(birth_date="1930")
-        carmen = make_person("Carmen", "López", birth_date="1930")
-        javier = make_person("Javier", "García", birth_date="1900")
+        alvaro = make_person(birth_date="1930")
+        rita = make_person("Rita", "Palmeira", birth_date="1930")
+        pedro = make_person("Pedro", "Figueira", birth_date="1900")
 
         response = self.client.post(
             "/painel/family/union/add/",
             {
-                "partner1": str(ramon.pk),
-                "partner2": str(carmen.pk),
+                "partner1": str(alvaro.pk),
+                "partner2": str(rita.pk),
                 "kind": "marriage",
                 "start_date": "",
                 "end_date": "",
                 "story": "",
-                **inline_children((javier, "biological")),
+                **inline_children((pedro, "biological")),
             },
             follow=True,
         )
@@ -217,21 +217,21 @@ class PanelTests(TestCase):
         self.assertTrue(ChildLink.objects.exists())
         warnings = self.warnings(response)
         self.assertEqual(len(warnings), 2)
-        self.assertIn("Ramón García Ortega", warnings[0])
-        self.assertIn("Carmen López", warnings[1])
+        self.assertIn("Álvaro Figueira Nogueira", warnings[0])
+        self.assertIn("Rita Palmeira", warnings[1])
 
     def test_a_person_with_an_unlikely_age_is_saved_with_a_warning(self):
-        ramon = make_person(birth_date="1962")
-        make_union(ramon, children=[make_person("Javier", "García", birth_date="1990")])
+        alvaro = make_person(birth_date="1962")
+        make_union(alvaro, children=[make_person("Pedro", "Figueira", birth_date="1990")])
 
         response = self.client.post(
-            f"/painel/family/person/{ramon.pk}/change/", {**PERSON_FORM, "birth_date": "1992"}, follow=True
+            f"/painel/family/person/{alvaro.pk}/change/", {**PERSON_FORM, "birth_date": "1992"}, follow=True
         )
 
-        ramon.refresh_from_db()
-        self.assertEqual(ramon.birth_date, "1992")
+        alvaro.refresh_from_db()
+        self.assertEqual(alvaro.birth_date, "1992")
         self.assertEqual(len(self.warnings(response)), 1)
-        self.assertIn("Javier García", self.warnings(response)[0])
+        self.assertIn("Pedro Figueira", self.warnings(response)[0])
 
 
 class DemoFamilyTests(DemoFamilyTestCase):

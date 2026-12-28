@@ -2,11 +2,11 @@
 
 The texts are written in Markdown, with two additions:
 
-    [[ramon-garcia-1962]]              link to a person, showing the full name
-    [[ramon-garcia-1962|o tio Moncho]] link to a person, showing the chosen text
-    [[lugar:valencia]]                 the name of a place
-    [[receita:feijoada-da-vo]]         the title of a recipe
-    [04:12]                            link to that minute of the interview
+    [[alvaro-figueira-1962]]              link to a person, showing the full name
+    [[alvaro-figueira-1962|o tio Álvaro]] link to a person, showing the chosen text
+    [[lugar:ouro-preto]]                  the name of a place
+    [[receita:feijoada-da-vo]]            the title of a recipe
+    [04:12]                               link to that minute of the interview
 
 A link to something that does not exist is never ignored: it is reported as a
 problem, shown in the admin and blocking the export.

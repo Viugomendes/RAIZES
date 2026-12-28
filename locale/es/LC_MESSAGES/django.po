@@ -260,10 +260,10 @@ msgstr "ingredientes y preparación"
 
 # --- Modelos: textos de ayuda ---
 msgid ""
-"Format name-surname-year, for example: ramon-garcia-1962. Leave it empty to "
+"Format name-surname-year, for example: alvaro-figueira-1962. Leave it empty to "
 "have it created for you. It never changes afterwards."
 msgstr ""
-"Formato nombre-apellido-año, por ejemplo: ramon-garcia-1962. Déjalo en blanco "
+"Formato nombre-apellido-año, por ejemplo: alvaro-figueira-1962. Déjalo en blanco "
 "para que se cree solo. Una vez creado, nunca cambia."
 
 msgid "Maiden name, other spellings. Separate them with commas."
@@ -326,11 +326,11 @@ msgstr ""
 "Opcional, en Markdown. Aparece en la sección \"Amor y amistad\" de las dos "
 "fichas."
 
-msgid "Short name used in links, for example: valencia."
-msgstr "Nombre corto usado en los enlaces, por ejemplo: valencia."
+msgid "Short name used in links, for example: ouro-preto."
+msgstr "Nombre corto usado en los enlaces, por ejemplo: ouro-preto."
 
-msgid "For example: Valência, Espanha."
-msgstr "Por ejemplo: Valencia, España."
+msgid "For example: Ouro Preto, Brasil."
+msgstr "Por ejemplo: Ouro Preto, Brasil."
 
 msgid "Tick it when someone in the photo is unknown (\"Who is this?\")."
 msgstr "Márcalo cuando alguien de la foto no está identificado (\"¿Quién es?\")."
@@ -361,10 +361,10 @@ msgstr ""
 
 msgid ""
 "Use only lowercase letters without accents, digits and hyphens, for example: "
-"ramon-garcia-1962."
+"alvaro-figueira-1962."
 msgstr ""
 "Usa solo letras minúsculas sin acento, números y guiones, por ejemplo: "
-"ramon-garcia-1962."
+"alvaro-figueira-1962."
 
 msgid "The death date is before the birth date."
 msgstr "La fecha de fallecimiento es anterior a la de nacimiento."

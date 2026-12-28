@@ -19,9 +19,9 @@ from .base import IsolatedFilesMixin
 from .test_models import make_person, make_union
 
 PERSON_FORM = {
-    "given_name": "Ramón",
-    "surname": "García Ortega",
-    "nickname": "El Moncho",
+    "given_name": "Álvaro",
+    "surname": "Figueira Nogueira",
+    "nickname": "Alvinho",
     "other_names": "",
     "sex": "m",
     "identifier": "",
@@ -78,7 +78,7 @@ class PersonAdminTests(AdminTestCase):
 
         self.assertRedirects(response, "/painel/family/person/")
         person = Person.objects.get()
-        self.assertEqual(person.identifier, "ramon-garcia-1962")
+        self.assertEqual(person.identifier, "alvaro-figueira-1962")
         self.assertEqual(person.birth_date, "1962-03-14")
         self.assertEqual(person.tag_list, ["músico", "emigrante"])
 
@@ -99,10 +99,10 @@ class PersonAdminTests(AdminTestCase):
         self.assertFalse(Person.objects.exists())
 
     def test_repeated_identifier_shows_an_error(self):
-        make_person(identifier="ramon-garcia-1962")
+        make_person(identifier="alvaro-figueira-1962")
 
         response = self.client.post(
-            "/painel/family/person/add/", {**PERSON_FORM, "identifier": "ramon-garcia-1962"}
+            "/painel/family/person/add/", {**PERSON_FORM, "identifier": "alvaro-figueira-1962"}
         )
 
         self.assertEqual(response.status_code, 200)
@@ -117,7 +117,7 @@ class PersonAdminTests(AdminTestCase):
 
         self.assertContains(add_page, 'name="identifier"')
         self.assertNotContains(change_page, 'name="identifier"')
-        self.assertContains(change_page, "ramon-garcia-1962")
+        self.assertContains(change_page, "alvaro-figueira-1962")
 
     def test_editing_a_person_keeps_the_identifier(self):
         person = make_person(birth_date="1962")
@@ -130,28 +130,28 @@ class PersonAdminTests(AdminTestCase):
         self.assertRedirects(response, "/painel/family/person/")
         person.refresh_from_db()
         self.assertEqual(person.given_name, "Raimundo")
-        self.assertEqual(person.identifier, "ramon-garcia-1962")
+        self.assertEqual(person.identifier, "alvaro-figueira-1962")
 
     def test_broken_link_in_a_text_is_saved_with_a_clear_warning(self):
         response = self.client.post(
             "/painel/family/person/add/",
-            {**PERSON_FORM, "childhood": "Brincava com [[marta-garcia-1964]]."},
+            {**PERSON_FORM, "childhood": "Brincava com [[marta-figueira-1964]]."},
             follow=True,
         )
 
-        self.assertTrue(Person.objects.filter(identifier="ramon-garcia-1962").exists())
+        self.assertTrue(Person.objects.filter(identifier="alvaro-figueira-1962").exists())
         warnings = [str(message) for message in response.context["messages"] if message.level_tag == "warning"]
         self.assertEqual(len(warnings), 1)
         self.assertIn("Infância e juventude", warnings[0])
-        self.assertIn("[[marta-garcia-1964]]", warnings[0])
+        self.assertIn("[[marta-figueira-1964]]", warnings[0])
         self.assertIn("não existe nenhuma pessoa", warnings[0])
 
     def test_text_without_problems_has_no_warning(self):
-        make_person("Marta", "García", birth_date="1964")
+        make_person("Marta", "Figueira", birth_date="1964")
 
         response = self.client.post(
             "/painel/family/person/add/",
-            {**PERSON_FORM, "childhood": "Brincava com [[marta-garcia-1964]]."},
+            {**PERSON_FORM, "childhood": "Brincava com [[marta-figueira-1964]]."},
             follow=True,
         )
 
@@ -161,18 +161,18 @@ class PersonAdminTests(AdminTestCase):
     def test_person_has_a_link_to_their_page_on_the_site(self):
         person = make_person(birth_date="1962")
 
-        self.assertEqual(person.get_absolute_url(), "/pt-br/people/ramon-garcia-1962/")
+        self.assertEqual(person.get_absolute_url(), "/pt-br/people/alvaro-figueira-1962/")
         response = self.client.get(f"/painel/family/person/{person.pk}/change/")
         self.assertContains(response, "viewsitelink")
 
     def test_people_can_be_searched_by_name(self):
         make_person(birth_date="1962")
-        make_person("Carmen", "López")
+        make_person("Rita", "Palmeira")
 
-        response = self.client.get("/painel/family/person/?q=carmen")
+        response = self.client.get("/painel/family/person/?q=rita")
 
-        self.assertContains(response, "Carmen López")
-        self.assertNotContains(response, "Ramón García")
+        self.assertContains(response, "Rita Palmeira")
+        self.assertNotContains(response, "Álvaro Figueira")
 
 
 class DeleteMentionedPersonTests(AdminTestCase):
@@ -180,11 +180,11 @@ class DeleteMentionedPersonTests(AdminTestCase):
 
     def setUp(self):
         super().setUp()
-        self.marta = make_person("Marta", "García", birth_date="1964")
-        self.leo = make_person("Leo", "Ruiz", birth_date="1990")
-        self.ana = make_person("Ana", "Ruiz", childhood="Com [[ marta-garcia-1964 | a tia]].")
-        self.union = make_union(self.ana, story="Apresentados por [[marta-garcia-1964]].")
-        self.cake = Recipe.objects.create(slug="cake", title="Bolo", text="De [[marta-garcia-1964]].")
+        self.marta = make_person("Marta", "Figueira", birth_date="1964")
+        self.leo = make_person("Leo", "Macieira", birth_date="1990")
+        self.ana = make_person("Ana", "Macieira", childhood="Com [[ marta-figueira-1964 | a tia]].")
+        self.union = make_union(self.ana, story="Apresentados por [[marta-figueira-1964]].")
+        self.cake = Recipe.objects.create(slug="cake", title="Bolo", text="De [[marta-figueira-1964]].")
         self.links = [
             f"/painel/family/person/{self.ana.pk}/change/",
             f"/painel/family/union/{self.union.pk}/change/",
@@ -219,7 +219,7 @@ class DeleteMentionedPersonTests(AdminTestCase):
             self.assertNotContains(response, 'class="raizes-mentions"')
 
     def test_texts_that_are_deleted_too_are_not_listed(self):
-        self.marta.work = "Mãe de [[leo-ruiz-1990]] e irmã de [[marta-garcia-1964]]."
+        self.marta.work = "Mãe de [[leo-macieira-1990]] e irmã de [[marta-figueira-1964]]."
         self.marta.save()
 
         response = self.delete_selected(self.marta, self.leo)
@@ -236,12 +236,12 @@ class DeleteMentionedPersonTests(AdminTestCase):
 class UnionAdminTests(AdminTestCase):
     def setUp(self):
         super().setUp()
-        self.ramon = make_person(birth_date="1962")
-        self.carmen = make_person("Carmen", "López", birth_date="1964")
-        self.javier = make_person("Javier", "García", birth_date="1990")
+        self.alvaro = make_person(birth_date="1962")
+        self.rita = make_person("Rita", "Palmeira", birth_date="1964")
+        self.pedro = make_person("Pedro", "Figueira", birth_date="1990")
         self.form = {
-            "partner1": str(self.ramon.pk),
-            "partner2": str(self.carmen.pk),
+            "partner1": str(self.alvaro.pk),
+            "partner2": str(self.rita.pk),
             "kind": "marriage",
             "start_date": "1988",
             "end_date": "",
@@ -251,19 +251,19 @@ class UnionAdminTests(AdminTestCase):
     def test_union_with_a_child_can_be_added(self):
         response = self.client.post(
             "/painel/family/union/add/",
-            {**self.form, **inline_children((self.javier, "biological"))},
+            {**self.form, **inline_children((self.pedro, "biological"))},
         )
 
         self.assertRedirects(response, "/painel/family/union/")
         union = Union.objects.get()
-        self.assertEqual(union.partners, [self.ramon, self.carmen])
+        self.assertEqual(union.partners, [self.alvaro, self.rita])
         link = union.child_links.get()
-        self.assertEqual((link.child, link.kind), (self.javier, "biological"))
+        self.assertEqual((link.child, link.kind), (self.pedro, "biological"))
 
     def test_union_with_an_unknown_partner_can_be_added(self):
         response = self.client.post(
             "/painel/family/union/add/",
-            {**self.form, "partner2": "", **inline_children((self.javier, "foster"))},
+            {**self.form, "partner2": "", **inline_children((self.pedro, "foster"))},
         )
 
         self.assertRedirects(response, "/painel/family/union/")
@@ -273,7 +273,7 @@ class UnionAdminTests(AdminTestCase):
     def test_same_person_twice_shows_an_error_in_portuguese(self):
         response = self.client.post(
             "/painel/family/union/add/",
-            {**self.form, "partner2": str(self.ramon.pk), **inline_children()},
+            {**self.form, "partner2": str(self.alvaro.pk), **inline_children()},
         )
 
         self.assertEqual(response.status_code, 200)
@@ -283,7 +283,7 @@ class UnionAdminTests(AdminTestCase):
     def test_partner_as_their_own_child_shows_an_error(self):
         response = self.client.post(
             "/painel/family/union/add/",
-            {**self.form, **inline_children((self.ramon, "biological"))},
+            {**self.form, **inline_children((self.alvaro, "biological"))},
         )
 
         self.assertEqual(response.status_code, 200)
@@ -295,7 +295,7 @@ class UnionAdminTests(AdminTestCase):
             "/painel/family/union/add/",
             {
                 **self.form,
-                **inline_children((self.javier, "biological"), (self.javier, "adoptive")),
+                **inline_children((self.pedro, "biological"), (self.pedro, "adoptive")),
             },
         )
 
@@ -315,15 +315,15 @@ class UnionAdminTests(AdminTestCase):
         self.assertIn("[[ninguem-1]]", warnings[0])
 
     def test_a_wrong_child_can_be_removed_when_somebody_is_already_their_own_ancestor(self):
-        union = make_union(self.ramon, self.carmen, children=[self.javier])
-        make_union(self.javier, children=[make_person("Leo", "García", birth_date="2015")])
+        union = make_union(self.alvaro, self.rita, children=[self.pedro])
+        make_union(self.pedro, children=[make_person("Leo", "Figueira", birth_date="2015")])
         # Saved without the checks, as before they existed: Leo with his own grandmother.
         Union.objects.filter(pk=union.pk).update(partner2=Person.objects.get(given_name="Leo"))
         link = union.child_links.get()
         form = {
             **self.form,
             "partner2": str(Person.objects.get(given_name="Leo").pk),
-            **inline_children((self.javier, "biological"), initial=1),
+            **inline_children((self.pedro, "biological"), initial=1),
             "child_links-0-id": str(link.pk),
             "child_links-0-union": str(union.pk),
         }
@@ -338,35 +338,35 @@ class UnionAdminTests(AdminTestCase):
         self.assertFalse(union.child_links.exists())
 
     def test_children_without_a_birth_date_are_last_in_the_form(self):
-        zoe, ana = make_person("Zoe", "García"), make_person("Ana", "García")
-        leo = make_person("Leo", "García", birth_date="1988")
-        union = make_union(self.ramon, children=[zoe, self.javier, ana, leo])
+        zoe, ana = make_person("Zoe", "Figueira"), make_person("Ana", "Figueira")
+        leo = make_person("Leo", "Figueira", birth_date="1988")
+        union = make_union(self.alvaro, children=[zoe, self.pedro, ana, leo])
 
         response = self.client.get(f"/painel/family/union/{union.pk}/change/")
 
         forms = response.context["inline_admin_formsets"][0].formset.initial_forms
-        self.assertEqual([form.instance.child for form in forms], [leo, self.javier, zoe, ana])
+        self.assertEqual([form.instance.child for form in forms], [leo, self.pedro, zoe, ana])
 
     def test_ancestor_as_child_shows_an_error_when_editing(self):
-        make_union(self.ramon, self.carmen, children=[self.javier])
-        javier_union = make_union(self.javier)
+        make_union(self.alvaro, self.rita, children=[self.pedro])
+        pedro_union = make_union(self.pedro)
 
         response = self.client.post(
-            f"/painel/family/union/{javier_union.pk}/change/",
+            f"/painel/family/union/{pedro_union.pk}/change/",
             {
-                "partner1": str(self.javier.pk),
+                "partner1": str(self.pedro.pk),
                 "partner2": "",
                 "kind": "",
                 "start_date": "",
                 "end_date": "",
                 "story": "",
-                **inline_children((self.ramon, "biological")),
+                **inline_children((self.alvaro, "biological")),
             },
         )
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "é antepassada de alguém do casal")
-        self.assertFalse(javier_union.child_links.exists())
+        self.assertFalse(pedro_union.child_links.exists())
 
 
 class AdminSiteTests(AdminTestCase):

@@ -4,10 +4,10 @@ from django.test import SimpleTestCase
 from family.markup import LinkTargets, TextRenderer, linked_people, render_text
 
 TARGETS = LinkTargets(
-    people={"ramon-garcia-1962": "Ramón García Ortega", "marta-garcia-1964": "Marta García"},
-    places={"valencia": "Valência, Espanha", "aldeia": "Aldeia sem mapa"},
+    people={"alvaro-figueira-1962": "Álvaro Figueira Nogueira", "marta-figueira-1964": "Marta Figueira"},
+    places={"ouro-preto": "Ouro Preto, Brasil", "aldeia": "Aldeia sem mapa"},
     recipes={"feijoada-da-vo": "Feijoada da vó"},
-    mapped_places={"valencia"},
+    mapped_places={"ouro-preto"},
 )
 VIDEO = "dQw4w9WgXcQ"
 
@@ -31,7 +31,7 @@ class TextRendererTests(SimpleTestCase):
             ("Olha [04:12] em `x`", VIDEO),
             ("Olha [04:12] e [site][a]", None),
             ("", VIDEO),
-            ("> **Sempre** [[lugar:valencia]]", None),
+            ("> **Sempre** [[lugar:ouro-preto]]", None),
         ]
 
         results = [renderer.render(text, video_id) for text, video_id in texts]
@@ -111,26 +111,26 @@ class UnsafeContentTests(SimpleTestCase):
 
 class PersonLinkTests(SimpleTestCase):
     def test_identifier_becomes_a_link_with_the_full_name(self):
-        result = render("Brincava com [[marta-garcia-1964]].")
+        result = render("Brincava com [[marta-figueira-1964]].")
 
         self.assertIn(
-            '<a class="person-link" href="/pt-br/people/marta-garcia-1964/">Marta García</a>',
+            '<a class="person-link" href="/pt-br/people/marta-figueira-1964/">Marta Figueira</a>',
             result.html,
         )
         self.assertEqual(result.problems, [])
 
     def test_link_with_a_chosen_text(self):
-        html = render("Brincava com [[marta-garcia-1964|a irmã Marta]].").html
+        html = render("Brincava com [[marta-figueira-1964|a irmã Marta]].").html
 
-        self.assertIn('href="/pt-br/people/marta-garcia-1964/">a irmã Marta</a>', html)
+        self.assertIn('href="/pt-br/people/marta-figueira-1964/">a irmã Marta</a>', html)
 
     def test_spaces_around_the_identifier_are_ignored(self):
-        html = render("[[ marta-garcia-1964 | a irmã ]]").html
+        html = render("[[ marta-figueira-1964 | a irmã ]]").html
 
-        self.assertIn('href="/pt-br/people/marta-garcia-1964/">a irmã</a>', html)
+        self.assertIn('href="/pt-br/people/marta-figueira-1964/">a irmã</a>', html)
 
     def test_chosen_text_cannot_inject_html(self):
-        html = render("[[marta-garcia-1964|<b>Marta</b>]]").html
+        html = render("[[marta-figueira-1964|<b>Marta</b>]]").html
 
         self.assertNotIn("<b>", html)
 
@@ -144,28 +144,28 @@ class PersonLinkTests(SimpleTestCase):
         self.assertIn("[[fulano-silva-1900]]", result.html)
 
     def test_two_links_in_the_same_line(self):
-        html = render("[[ramon-garcia-1962]] e [[marta-garcia-1964]]").html
+        html = render("[[alvaro-figueira-1962]] e [[marta-figueira-1964]]").html
 
         self.assertEqual(html.count('class="person-link"'), 2)
 
     def test_link_inside_code_is_left_alone(self):
-        html = render("Escreva `[[marta-garcia-1964]]` para criar um link.").html
+        html = render("Escreva `[[marta-figueira-1964]]` para criar um link.").html
 
         self.assertNotIn("person-link", html)
-        self.assertIn("[[marta-garcia-1964]]", html)
+        self.assertIn("[[marta-figueira-1964]]", html)
 
 
 class PlaceAndRecipeLinkTests(SimpleTestCase):
     def test_place_shows_its_name(self):
-        result = render("Nasceu em [[lugar:valencia]].")
+        result = render("Nasceu em [[lugar:ouro-preto]].")
 
-        self.assertIn('<a class="place-link" href="/pt-br/tree/map/#place-valencia">Valência, Espanha</a>', result.html)
+        self.assertIn('<a class="place-link" href="/pt-br/tree/map/#place-ouro-preto">Ouro Preto, Brasil</a>', result.html)
         self.assertEqual(result.problems, [])
 
     def test_place_with_a_chosen_text(self):
-        html = render("Voltou à [[lugar:valencia|terra natal]].").html
+        html = render("Voltou a [[lugar:ouro-preto|terra natal]].").html
 
-        self.assertIn('href="/pt-br/tree/map/#place-valencia">terra natal</a>', html)
+        self.assertIn('href="/pt-br/tree/map/#place-ouro-preto">terra natal</a>', html)
 
     def test_place_without_coordinates_is_plain_text(self):
         html = render("[[lugar:aldeia]]").html
@@ -178,7 +178,7 @@ class PlaceAndRecipeLinkTests(SimpleTestCase):
         self.assertIn('<a class="recipe-link" href="/pt-br/recipes/feijoada-da-vo/">Feijoada da vó</a>', html)
 
     def test_spanish_and_english_prefixes_are_accepted(self):
-        html = render("[[receta:feijoada-da-vo]] [[recipe:feijoada-da-vo]] [[place:valencia]]").html
+        html = render("[[receta:feijoada-da-vo]] [[recipe:feijoada-da-vo]] [[place:ouro-preto]]").html
 
         self.assertEqual(html.count('class="recipe-link"'), 2)
         self.assertEqual(html.count('class="place-link"'), 1)

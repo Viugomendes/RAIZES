@@ -115,7 +115,7 @@
   generationSelect.addEventListener("change", draw);
   draw();
 
-  // A link like ".../tree/map/#place-valencia" opens that place.
+  // A link like ".../tree/map/#place-ouro-preto" opens that place.
   var match = /^#place-(.+)$/.exec(window.location.hash);
   if (match && markersBySlug[match[1]]) {
     var marker = markersBySlug[match[1]];
