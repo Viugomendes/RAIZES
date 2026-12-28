@@ -21,8 +21,10 @@ in Portuguese and Spanish; this README is in English.
 >   ignores. Never commit it, and never force it into the repository.
 > - Everything in this repository uses an invented family, in `demo/`.
 >   All its surnames are names of trees; nobody there exists.
-> - Original photos never leave your computer. The site only gets smaller
->   copies, with the hidden data of the file (EXIF, including GPS) removed.
+> - Original photos and recordings are never published. The family only
+>   gets copies, with the hidden data of the file (GPS, phone model)
+>   removed. The originals stay in the data folder of the place where the
+>   site runs: your computer or, if you rent one, your server.
 > - Passwords are never in the code or in Git. The view password and the
 >   panel passwords are stored only as hashes.
 
@@ -165,6 +167,7 @@ source .venv/bin/activate         # macOS / Linux
 | The same, for the devices on your home network (shows the address to open) | `python manage.py servir --rede` |
 | Save a copy of everything into `backups/` | `python manage.py backup` |
 | Put a copy back (see [Moving to another place](#moving-to-another-place)) | `python manage.py restaurar backups/file.zip` |
+| See the photos and recordings that nothing uses any more (`--apagar` erases them) | `python manage.py limpar` |
 | Load the invented family (only with `RAIZES_DATASET=demo`) | `python manage.py load_demo` |
 | Development server for programmers (reloads when the code changes) | `python manage.py runserver` |
 | Run the tests | `python manage.py test` |
@@ -195,6 +198,8 @@ A few details:
     private data.
   - If `media/` was a link to another disk, the restored photos go to a normal
     `media/` folder, and the ones on the other disk are left there untouched.
+- `limpar` only lists. With `--apagar` it asks you to type a word and then
+  erases the files for good; backups made before still have them.
 - `load_demo` erases and recreates the invented family's data. It prints its
   view password: the one in `RAIZES_DEMO_PASSWORD` in `.env`, or a new one
   every time. It refuses to run with the real family.
@@ -298,12 +303,25 @@ Safety, in short:
 
 ## Photos and recordings
 
-- The original photo stays on your computer. The site only gets smaller
-  copies (a thumbnail and a large version), without the hidden data of the
-  file, such as GPS. The copies are kept in `cache/`, inside `data/` or
-  `demo/`.
-- Short recordings (audio or video up to 25 MB) go to the site as they are.
-  Long interviews go on YouTube as "unlisted", and you paste the link.
+- The originals are kept whole in `media/`, inside `data/` or `demo/`, in
+  the place where the site runs. If that is a rented server, they are there
+  too, and `backup` and `restaurar` take them along. They are never
+  published: the family only gets copies, kept in `cache/`.
+- The copies of a photo are smaller (a thumbnail and a large version) and do
+  not have the hidden data of the file, such as GPS.
+- Short recordings go up to 25 MB: mp3, m4a, ogg and wav for sound, mp4 and
+  webm for video. The copy sounds and looks the same, without the hidden data
+  of the file: GPS position, phone model, dates, titles and cover pictures.
+  What is said or seen in the recording is of course still there.
+- A recording that cannot be cleaned (damaged, not really what its name says,
+  or of an unusual kind) is refused when you upload it: convert it to mp3 or
+  mp4. If an older one has this problem, the site does not show it, the list
+  of recordings in the panel points it out and the export stops.
+- Long interviews go on YouTube as "unlisted", and you paste the link.
+- Deleting or replacing a photo or recording takes it off the site, but its
+  file stays in `media/` and goes into every backup. `python manage.py limpar`
+  lists the files that nothing uses, and
+  `python manage.py limpar --apagar` erases them.
 
 ## Where to host it
 
@@ -752,7 +770,7 @@ To start the real family after trying the invented one:
 | File | What it does |
 |---|---|
 | `config/settings.py` | The settings, read from `.env` |
-| `access/` | Passwords, login, roles, the panel's look and the commands `instalar`, `servir`, `backup` and `restaurar` |
+| `access/` | Passwords, login, roles, the panel's look and the commands `instalar`, `servir`, `backup`, `restaurar` and `limpar` |
 | `access/roles.py` | The panel roles and what each one can do |
 | `family/models.py` | The data: Person, Union, Child link, Place, Photo, Recipe |
 | `family/admin.py` | The admin panel |
@@ -763,7 +781,8 @@ To start the real family after trying the invented one:
 | `family/tree_skin.py` | The skin of the tree: colours, shapes and lines |
 | `family/export.py` | The static export to `dist/` |
 | `family/site_data.py` | The data the browser reads (`data/family.js`) |
-| `family/images.py` | The smaller copies of the photos |
+| `family/images.py` | The clean copies of the photos and recordings |
+| `family/recordings.py` | Takes the hidden data out of the recordings |
 | `static/js/` | News board, search, maps, tree and the kinship rules in the browser |
 | `functions/_middleware.js` | The password on Cloudflare |
 | `demo/family.toml` | The invented family |
