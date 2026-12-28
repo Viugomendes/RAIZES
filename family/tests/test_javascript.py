@@ -349,6 +349,92 @@ class ThemeTests(JavaScriptTestCase):
         self.assertEqual(self.run_js("theme", steps=steps), ["dark", "light", "auto", "light", "dark", "auto", "auto"])
 
 
+class TreeViewTests(JavaScriptTestCase):
+    """The view of the tree: where it opens and how far it zooms (static/js/treeview.js)."""
+
+    PHONE = {"width": 318, "height": 440}
+    COMPUTER = {"width": 1238, "height": 560}
+    DEMO = {"x": -1236, "y": -40, "width": 1973, "height": 1374}
+    HUGE = {"x": -16580, "y": -40, "width": 29703, "height": 1374}
+    ALONE = {"x": -40, "y": -40, "width": 100, "height": 130}
+    LIA = {"id": "lia", "x": 100, "y": 960, "font": 15, "central": True}
+    FAR = {"id": "far", "x": -1200, "y": 56, "font": 13, "central": False}
+    MIDDLE = {"id": "middle", "x": -250, "y": 700, "font": 14, "central": False}
+
+    def view(self, *calls):
+        return self.run_js("tree-view", calls=calls)
+
+    def test_only_narrow_screens_open_on_a_person(self):
+        people = [self.FAR, self.LIA]
+        tablet = {"width": 701, "height": 500}
+        limit = {"width": 700, "height": 500}
+
+        result = self.view(*[["opensWhole", self.DEMO, size, people] for size in (self.COMPUTER, tablet, limit, self.PHONE)])
+
+        self.assertEqual(result, [True, True, False, False])
+
+    def test_small_family_with_readable_names_opens_whole_on_a_phone(self):
+        self.assertEqual(self.view(["opensWhole", self.ALONE, self.PHONE, [self.LIA]]), [True])
+
+    def test_opens_on_the_person_asked_for_or_the_central_one_or_the_one_in_the_middle(self):
+        people = [self.FAR, self.MIDDLE, self.LIA]
+
+        chosen = self.view(
+            ["startPerson", people, self.DEMO, "far"],
+            ["startPerson", people, self.DEMO, "nobody"],
+            ["startPerson", people[:2], self.DEMO, None],
+        )
+
+        self.assertEqual([person["id"] for person in chosen], ["far", "lia", "middle"])
+
+    def test_the_person_is_centred_with_a_name_of_14_pixels(self):
+        for person, view in zip([self.LIA, self.FAR], self.view(["focusOn", self.LIA], ["focusOn", self.FAR])):
+            with self.subTest(person=person["id"]):
+                self.assertEqual((view["x"], view["y"]), (person["x"], person["y"]))
+                self.assertAlmostEqual(person["font"] * view["scale"], 14)
+                self.assertGreaterEqual(13 * view["scale"], 12)  # the smallest names around
+
+    def test_whole_family_is_centred_and_fits(self):
+        (view,) = self.view(["wholeFamily", self.DEMO, self.COMPUTER, [self.LIA]])
+
+        self.assertEqual((view["x"], view["y"]), (-249.5, 647))
+        self.assertAlmostEqual(view["scale"], 560 / 1374)  # here the height is what limits it
+
+    def test_zoom_goes_from_beyond_the_whole_family_to_names_of_28_pixels(self):
+        for whole in (self.ALONE, self.DEMO, self.HUGE):
+            for size in (self.PHONE, self.COMPUTER):
+                with self.subTest(family=whole["width"], screen=size["width"]):
+                    (limits,) = self.view(["limits", whole, size, [self.FAR, self.LIA]])
+
+                    self.assertAlmostEqual(13 * limits["max"], 28)
+                    self.assertLess(limits["min"], limits["whole"])
+                    self.assertLessEqual(limits["whole"], limits["max"])
+                    self.assertLessEqual(limits["min"], 14 / 15)  # opening on a person is allowed
+
+    def test_zoom_keeps_the_point_in_its_place_and_stops_at_the_limits(self):
+        limits = {"min": 0.5, "whole": 1, "max": 3}
+        view = {"x": 100, "y": 50, "scale": 1}
+
+        closer, closest, stuck, furthest = self.view(
+            ["zoomed", view, {"x": 200, "y": 50}, 2, limits],
+            ["zoomed", view, {"x": 100, "y": 50}, 100, limits],
+            ["zoomed", {**view, "scale": 3}, {"x": 200, "y": 50}, 2, limits],
+            ["zoomed", view, {"x": 100, "y": 50}, 0.01, limits],
+        )
+
+        # The point was 100 px to the right of the middle, and still is.
+        self.assertEqual(closer, {"x": 150, "y": 50, "scale": 2})
+        self.assertEqual(closest["scale"], 3)
+        self.assertEqual(stuck, {"x": 100, "y": 50, "scale": 3})
+        self.assertEqual(furthest["scale"], 0.5)
+
+    def test_view_box_has_the_proportions_of_the_screen(self):
+        # So the browser adds no margins and the scale is the real one.
+        view = {"x": 100, "y": 50, "scale": 2}
+
+        self.assertEqual(self.view(["viewBox", view, {"width": 400, "height": 100}]), ["0 25 200 50"])
+
+
 class CarouselTests(JavaScriptTestCase):
     """The strip of photos on the News page: random order, filled screen, calm speed."""
 

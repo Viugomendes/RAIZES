@@ -234,7 +234,22 @@ class TreePageTests(DemoFamilyTestCase):
         self.assertIn('id="tree-zoom-in"', self.html)
         self.assertIn('id="tree-zoom-out"', self.html)
         self.assertIn('id="tree-fit"', self.html)
-        self.assertIn("/static/js/tree.js", self.html)
+        # The sums (treeview.js) are loaded before the script that uses them.
+        self.assertLess(self.html.index("/static/js/treeview.js"), self.html.index("/static/js/tree.js"))
+
+    def test_toolbar_has_its_own_row_above_the_drawing(self):
+        # Over the drawing it would hide people of the oldest generations.
+        css = (settings.BASE_DIR / "static" / "css" / "site.css").read_text(encoding="utf-8")
+        toolbar = re.search(r"^\.tree-toolbar \{(.*?)\}", css, re.DOTALL | re.MULTILINE).group(1)
+
+        self.assertNotIn("position", toolbar)
+        self.assertLess(self.html.index('class="tree-toolbar"'), self.html.index('<svg id="family-tree"'))
+
+    def test_each_person_has_what_the_script_reads_to_open_on_them(self):
+        for person in re.findall(r'<a class="person.*?</a>', self.svg, re.DOTALL):
+            self.assertRegex(person, r'data-id="[a-z0-9-]+"')
+            self.assertRegex(person, r'<circle class="dot" cx="-?[\d.]+" cy="-?[\d.]+"')
+            self.assertRegex(person, r'<text [^>]*font-size="[\d.]+"')
 
     def test_page_loads_nothing_from_other_servers(self):
         self.assertNotIn('src="http', self.html)

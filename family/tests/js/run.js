@@ -12,6 +12,7 @@ const Search = require(path.join(staticDir, "search.js"));
 const Header = require(path.join(staticDir, "header.js"));
 const Theme = require(path.join(staticDir, "theme.js"));
 const Carousel = require(path.join(staticDir, "carousel.js"));
+const TreeView = require(path.join(staticDir, "treeview.js"));
 
 let input = "";
 process.stdin.on("data", (chunk) => (input += chunk));
@@ -87,6 +88,8 @@ process.stdin.on("end", () => {
       centred: (request.centred || []).map(([left, card, screen]) => Carousel.centred(left, card, screen)),
       phases: (request.phases || []).map(([shift, round]) => Carousel.phase(shift, round)),
     };
+  } else if (request.task === "tree-view") {
+    result = request.calls.map(([name, ...args]) => TreeView[name](...args));
   } else if (request.task === "theme") {
     result = request.steps.map(([current, prefersDark]) => Theme.nextTheme(current, prefersDark));
   } else {

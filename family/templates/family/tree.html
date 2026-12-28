@@ -108,6 +108,7 @@
 
 {% block scripts %}
   {% if tree %}
+    <script src="{% static 'js/treeview.js' %}" defer></script>
     <script src="{% static 'js/tree.js' %}" defer></script>
   {% endif %}
 {% endblock %}

@@ -207,7 +207,7 @@ is in [Where to host it](#where-to-host-it).
 | Page | What it does |
 |---|---|
 | News | An automatic board: birthdays this week, "on this day", "in memory", a memory of the day and what is new on the site. The browser works it out each day, so there is no need to republish. At the top, an endless strip with all the family's photos, in a new random order on every visit. |
-| Tree | The whole family, with each person's photo in the circle. Zoom with Ctrl + mouse wheel, two fingers or the buttons; "Full screen" gives the tree the whole screen. On a person's page, "See in the tree" opens the tree at that person. |
+| Tree | The whole family, with each person's photo in the circle. On a computer it opens on the whole family; on a phone, on the central person, with names large enough to read ("Whole family" shows everybody). Zoom with Ctrl + mouse wheel, two fingers or the buttons; "Full screen" gives the tree the whole screen. On a person's page, "See in the tree" opens the tree at that person. |
 | Tree > Map | All the family's places, with a filter by generation. Zooms like the tree. |
 | Search | The magnifier in the header opens a search right there, with names appearing as you type (on phones, a sheet at the top of the screen, above the keyboard). There is also a full search page with filters: name, year, place, distance, generation, living or deceased, occupation, tag, and whether the person has photos, an interview or a recipe. The search runs in the browser and needs JavaScript. |
 | Person page | Ten sections (basic data, eight story sections, and gallery and places), with photos, recordings, recipes and a personal map. |

@@ -3,7 +3,9 @@
 // The drawing is made on the server (Python). This script:
 // - moves and zooms it (drag, Ctrl + mouse wheel, two fingers, buttons, keys);
 // - opens it in full screen, where one finger and the plain wheel also work;
-// - zooms on a person when the address says so (tree/?person=<identifier>).
+// - opens on the whole family (computers) or on the central person, with a
+//   readable name (phones), or on the person that the address asks for
+//   (tree/?person=<identifier>). The sums are in treeview.js.
 (function () {
   "use strict";
 
@@ -13,18 +15,41 @@
   }
   var frame = document.getElementById("tree-frame");
   var hint = document.getElementById("tree-hint");
+  var View = window.RaizesTreeView;
   var strings = JSON.parse(document.getElementById("tree-strings").textContent);
 
-  var MAX_ZOOM = 12; // how many times closer than the whole-family view
-  var MIN_ZOOM = 0.6;
   var DRAG_THRESHOLD = 5; // pixels before a press becomes a drag
 
   var full = svg.viewBox.baseVal;
   var whole = { x: full.x, y: full.y, width: full.width, height: full.height };
-  var view = { x: whole.x, y: whole.y, width: whole.width, height: whole.height };
+  var people = Array.prototype.map.call(svg.querySelectorAll("a.person"), function (link) {
+    var dot = link.querySelector("circle.dot");
+    return {
+      id: link.getAttribute("data-id"),
+      central: link.classList.contains("central"),
+      x: parseFloat(dot.getAttribute("cx")),
+      y: parseFloat(dot.getAttribute("cy")),
+      font: parseFloat(link.querySelector("text").getAttribute("font-size")),
+    };
+  });
+  var wanted = new URLSearchParams(window.location.search).get("person");
+  var start = View.startPerson(people, whole, wanted);
+
+  var size; // of the drawing area, in screen pixels
+  var limits; // of the zoom, for that size
+  var view; // {x, y, scale}: see treeview.js
+  var showsWhole = false; // the whole family is in view...
+  var askedWhole = false; // ...because the visitor asked for it
+  var anchor = start; // "+" goes to this person, until the visitor moves the tree
+
+  function measure() {
+    var box = svg.getBoundingClientRect();
+    size = { width: box.width, height: box.height };
+    limits = View.limits(whole, size, people);
+  }
 
   function apply() {
-    svg.setAttribute("viewBox", view.x + " " + view.y + " " + view.width + " " + view.height);
+    svg.setAttribute("viewBox", View.viewBox(view, size));
   }
 
   function isFull() {
@@ -45,7 +70,7 @@
   function toDrawing(clientX, clientY) {
     var matrix = svg.getScreenCTM();
     if (!matrix) {
-      return { x: view.x + view.width / 2, y: view.y + view.height / 2 };
+      return { x: view.x, y: view.y };
     }
     var point = svg.createSVGPoint();
     point.x = clientX;
@@ -55,23 +80,60 @@
 
   // Zoom keeping the given point of the drawing under the same screen point.
   function zoomAt(point, factor) {
-    var newWidth = view.width / factor;
-    newWidth = Math.max(whole.width / MAX_ZOOM, Math.min(whole.width / MIN_ZOOM, newWidth));
-    var scale = newWidth / view.width;
-    view.x = point.x - (point.x - view.x) * scale;
-    view.y = point.y - (point.y - view.y) * scale;
-    view.width = newWidth;
-    view.height = view.height * scale;
+    view = View.zoomed(view, point, factor, limits);
+    showsWhole = false;
     apply();
   }
 
-  function zoomAtCentre(factor) {
-    zoomAt({ x: view.x + view.width / 2, y: view.y + view.height / 2 }, factor);
+  function zoomWithButton(factor) {
+    if (anchor && factor > 1) {
+      view = { x: anchor.x, y: anchor.y, scale: view.scale };
+    }
+    zoomAt(view, factor);
   }
 
-  function fit() {
-    view = { x: whole.x, y: whole.y, width: whole.width, height: whole.height };
+  function moveBy(x, y) {
+    view.x += x;
+    view.y += y;
+    showsWhole = false;
+    anchor = null;
     apply();
+  }
+
+  function fit(asked) {
+    view = View.wholeFamily(whole, size, people);
+    showsWhole = true;
+    askedWhole = asked;
+    anchor = start;
+    apply();
+  }
+
+  function goToStart() {
+    view = View.focusOn(start);
+    showsWhole = false;
+    anchor = start;
+    apply();
+  }
+
+  // A computer opens on the whole family; a phone, on a person with a readable name.
+  function open() {
+    if (View.opensWhole(whole, size, people)) {
+      fit(false);
+    } else {
+      goToStart();
+    }
+  }
+
+  // The drawing area has another size (phone turned, window resized).
+  function resized() {
+    measure();
+    if (showsWhole && askedWhole) {
+      fit(true);
+    } else if (showsWhole) {
+      open();
+    } else {
+      zoomAt(view, 1); // same place and same size of letters, within the new limits
+    }
   }
 
   // ----- Mouse wheel -----
@@ -87,6 +149,7 @@
       }
       event.preventDefault();
       var factor = Math.pow(1.0015, -event.deltaY);
+      anchor = null;
       zoomAt(toDrawing(event.clientX, event.clientY), factor);
     },
     { passive: false }
@@ -118,9 +181,7 @@
   function panBy(fromX, fromY, toX, toY) {
     var before = toDrawing(fromX, fromY);
     var after = toDrawing(toX, toY);
-    view.x -= after.x - before.x;
-    view.y -= after.y - before.y;
-    apply();
+    moveBy(before.x - after.x, before.y - after.y);
   }
 
   svg.addEventListener("pointerdown", function (event) {
@@ -208,12 +269,14 @@
 
   // ----- Buttons and keyboard -----
   document.getElementById("tree-zoom-in").addEventListener("click", function () {
-    zoomAtCentre(1.4);
+    zoomWithButton(1.4);
   });
   document.getElementById("tree-zoom-out").addEventListener("click", function () {
-    zoomAtCentre(1 / 1.4);
+    zoomWithButton(1 / 1.4);
   });
-  document.getElementById("tree-fit").addEventListener("click", fit);
+  document.getElementById("tree-fit").addEventListener("click", function () {
+    fit(true);
+  });
 
   var fullButton = document.getElementById("tree-full");
   function setFull(on) {
@@ -221,7 +284,12 @@
     document.body.classList.toggle("tree-is-full", on);
     fullButton.setAttribute("aria-pressed", on ? "true" : "false");
     fullButton.textContent = on ? strings.exitFullScreen : strings.fullScreen;
-    fit();
+    measure();
+    if (on && showsWhole) {
+      open(); // on a phone the whole family is just as tiny in full screen
+    } else {
+      resized();
+    }
   }
   fullButton.addEventListener("click", function () {
     setFull(!isFull());
@@ -233,47 +301,48 @@
   });
 
   svg.addEventListener("keydown", function (event) {
-    var step = view.width / 10;
+    var step = size.width / view.scale / 10;
     if (event.key === "+" || event.key === "=") {
-      zoomAtCentre(1.4);
+      zoomWithButton(1.4);
     } else if (event.key === "-") {
-      zoomAtCentre(1 / 1.4);
+      zoomWithButton(1 / 1.4);
     } else if (event.key === "0") {
-      fit();
+      fit(true);
     } else if (event.key === "ArrowLeft") {
-      view.x -= step;
-      apply();
+      moveBy(-step, 0);
     } else if (event.key === "ArrowRight") {
-      view.x += step;
-      apply();
+      moveBy(step, 0);
     } else if (event.key === "ArrowUp") {
-      view.y -= step;
-      apply();
+      moveBy(0, -step);
     } else if (event.key === "ArrowDown") {
-      view.y += step;
-      apply();
+      moveBy(0, step);
     } else {
       return;
     }
     event.preventDefault();
   });
 
-  // ----- "See in the tree" from a person's page: tree/?person=<identifier> -----
-  var wanted = new URLSearchParams(window.location.search).get("person");
-  if (wanted) {
-    var node = svg.querySelector('a.person[data-id="' + wanted.replace(/[^a-z0-9-]/g, "") + '"]');
-    if (node) {
-      var dot = node.querySelector("circle.dot");
-      var cx = parseFloat(dot.getAttribute("cx"));
-      var cy = parseFloat(dot.getAttribute("cy"));
-      // A quarter of the family, but never closer than the zoom buttons allow
-      // and never wider than the whole family.
-      var width = Math.min(whole.width, Math.max(whole.width / 4, whole.width / MAX_ZOOM, 500));
-      var height = width * (whole.height / whole.width);
-      view = { x: cx - width / 2, y: cy - height / 2, width: width, height: height };
-      apply();
-      node.classList.add("focused");
-      node.focus();
+  // ----- Opening -----
+  measure();
+  if (wanted && start.id === wanted) {
+    // "See in the tree" from a person's page: tree/?person=<identifier>
+    goToStart();
+    var link = svg.querySelector('a.person[data-id="' + start.id + '"]');
+    link.classList.add("focused");
+    link.focus();
+  } else {
+    open();
+  }
+
+  function whenSizeChanges() {
+    var box = svg.getBoundingClientRect();
+    if (box.width && (box.width !== size.width || box.height !== size.height)) {
+      resized();
     }
+  }
+  if (window.ResizeObserver) {
+    new ResizeObserver(whenSizeChanges).observe(svg);
+  } else {
+    window.addEventListener("resize", whenSizeChanges);
   }
 })();

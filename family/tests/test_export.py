@@ -94,6 +94,7 @@ class ExportedFilesTests(DemoFamilyTestCase):
         for path in (
             "static/css/site.css",
             "static/js/tree.js",
+            "static/js/treeview.js",
             "static/js/mural.js",
             "static/js/carousel.js",
             "static/js/search.js",
