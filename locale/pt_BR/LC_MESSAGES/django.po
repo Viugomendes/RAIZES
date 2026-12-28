@@ -1450,3 +1450,31 @@ msgstr "Pasta onde gravar o site (padrão dist/)."
 
 msgid "Compiles the translations in locale/ (from .po to .mo)."
 msgstr "Compila as traduções de locale/ (de .po para .mo)."
+
+# --- Senha esquecida do painel (2026-12-28) ---
+msgid "Forgotten your password? Enter your email address below, and we’ll email instructions for setting a new one."
+msgstr "Esqueceu a senha? Digite seu e-mail e enviaremos um link para escolher uma nova."
+
+msgid "Enter a valid email address."
+msgstr "Digite um e-mail válido."
+
+msgid "We’ve emailed you instructions for setting your password, if an account exists with the email you entered. You should receive them shortly."
+msgstr "Se existe uma conta com esse e-mail, enviamos um link para escolher uma nova senha. Ele deve chegar em alguns minutos."
+
+msgid "If you don’t receive an email, please make sure you’ve entered the address you registered with, and check your spam folder."
+msgstr "Se não chegar, confira se você digitou o e-mail da sua conta e olhe também na pasta de spam."
+
+msgid "Enter new password"
+msgstr "Digite a nova senha"
+
+msgid "Please enter your new password twice so we can verify you typed it in correctly."
+msgstr "Digite sua nova senha duas vezes, para conferir que está bem escrita."
+
+msgid "Confirm password:"
+msgstr "Repita a senha:"
+
+msgid "The password reset link was invalid, possibly because it has already been used.  Please request a new password reset."
+msgstr "Este link não vale mais, talvez porque já foi usado. Peça um novo."
+
+msgid "Your password has been set.  You may go ahead and log in now."
+msgstr "Sua nova senha foi salva. Você já pode entrar."

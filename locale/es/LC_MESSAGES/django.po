@@ -1451,3 +1451,31 @@ msgstr "Carpeta donde guardar el sitio (por defecto dist/)."
 
 msgid "Compiles the translations in locale/ (from .po to .mo)."
 msgstr "Compila las traducciones de locale/ (de .po a .mo)."
+
+# --- Contraseña olvidada del panel (2026-12-28) ---
+msgid "Forgotten your password? Enter your email address below, and we’ll email instructions for setting a new one."
+msgstr "¿Olvidaste tu contraseña? Escribe tu correo electrónico y te enviaremos un enlace para elegir una nueva."
+
+msgid "Enter a valid email address."
+msgstr "Escribe un correo electrónico válido."
+
+msgid "We’ve emailed you instructions for setting your password, if an account exists with the email you entered. You should receive them shortly."
+msgstr "Si existe una cuenta con ese correo, te enviamos un enlace para elegir una nueva contraseña. Debería llegar en unos minutos."
+
+msgid "If you don’t receive an email, please make sure you’ve entered the address you registered with, and check your spam folder."
+msgstr "Si no llega, revisa que escribiste el correo de tu cuenta y mira también en la carpeta de correo no deseado."
+
+msgid "Enter new password"
+msgstr "Escribe la nueva contraseña"
+
+msgid "Please enter your new password twice so we can verify you typed it in correctly."
+msgstr "Escribe tu nueva contraseña dos veces, para comprobar que está bien escrita."
+
+msgid "Confirm password:"
+msgstr "Repite la contraseña:"
+
+msgid "The password reset link was invalid, possibly because it has already been used.  Please request a new password reset."
+msgstr "Este enlace ya no sirve, quizá porque ya se usó. Pide uno nuevo."
+
+msgid "Your password has been set.  You may go ahead and log in now."
+msgstr "Tu nueva contraseña se guardó. Ya puedes iniciar sesión."

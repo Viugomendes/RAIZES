@@ -163,6 +163,25 @@ class AdminLoginTests(TestCase):
                 self.assertNotIn("dona", message.body)
                 self.assertNotIn("esquecido", message.body)
 
+    def test_password_reset_pages_speak_to_the_reader_as_tu_in_spanish(self):
+        self.client.post("/painel/senha/", {"email": EMAIL}, HTTP_ACCEPT_LANGUAGE="es")
+        link = re.search(r"http://testserver(\S+)", mail.outbox[0].body)[1]
+        used = "/painel/senha/x/y-z/"
+        pages = {
+            "/painel/senha/": "Escribe tu correo electrónico",
+            "/painel/senha/enviado/": "revisa que",
+            link: "Escribe tu nueva contraseña dos veces",
+            used: "Pide uno nuevo",
+            "/painel/senha/pronto/": "Ya puedes iniciar sesión",
+        }
+        for url, words in pages.items():
+            with self.subTest(url=url):
+                html = self.client.get(url, follow=True, HTTP_ACCEPT_LANGUAGE="es").content.decode()
+                self.assertIn(words, html)
+                self.assertNotRegex(
+                    html, r"(?i)\b(su|sus|le|ingrese|ingresó|introduzca|escriba|confirme|solicite|reciba?|puede)\b"
+                )
+
     def test_panel_pages_load_the_panel_styles_and_scripts(self):
         # Bigger targets and a readable header on every page, the login too.
         login = self.client.get("/painel/login/")

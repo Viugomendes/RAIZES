@@ -26,8 +26,35 @@ from django.utils.translation import gettext_noop
 
 from . import ratelimit
 
-# Django's own texts that its pt-br and es catalogs do not translate yet (locale/ does).
-DJANGO_TEXTS = (gettext_noop("- Select an option -"),)
+# Django's own texts said in another way in locale/, which wins over Django's catalogs.
+DJANGO_TEXTS = (
+    # Not translated by Django yet.
+    gettext_noop("- Select an option -"),
+    # The pages of a forgotten password: in Spanish Django mixes "tú" and "usted".
+    gettext_noop(
+        "Forgotten your password? Enter your email address below, and we’ll email "
+        "instructions for setting a new one."
+    ),
+    gettext_noop("Enter a valid email address."),
+    gettext_noop(
+        "We’ve emailed you instructions for setting your password, if an account exists with "
+        "the email you entered. You should receive them shortly."
+    ),
+    gettext_noop(
+        "If you don’t receive an email, please make sure you’ve entered the address you "
+        "registered with, and check your spam folder."
+    ),
+    gettext_noop("Enter new password"),
+    gettext_noop(
+        "Please enter your new password twice so we can verify you typed it in correctly."
+    ),
+    gettext_noop("Confirm password:"),
+    gettext_noop(
+        "The password reset link was invalid, possibly because it has already been used.  "
+        "Please request a new password reset."
+    ),
+    gettext_noop("Your password has been set.  You may go ahead and log in now."),
+)
 
 SCOPE = "admin-login"
 RESET_SCOPE = "password-reset"
