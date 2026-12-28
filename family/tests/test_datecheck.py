@@ -129,6 +129,27 @@ class UnlikelyDatesTests(TestCase):
             {"death_date": "1950", "death_date_approximate": True, "sex": "f"}, {"birth_date": "1954"}
         )
 
+    def test_the_room_of_an_approximate_date_is_five_years(self):
+        about_1930 = {"birth_date": "1930", "birth_date_approximate": True}
+        self.assert_warning("less than 12", about_1930, {"birth_date": "1936"})
+        self.assert_no_warning(about_1930, {"birth_date": "1937"})
+
+    def test_a_person_has_no_warning_about_the_other_parent(self):
+        father = make_person("Rui", birth_date="1960")
+        mother = make_person("Marta", birth_date="1985")
+        make_union(father, mother, children=[make_person("Leo", birth_date="1990")])
+
+        self.assertEqual(person_date_warnings(father), [])
+        self.assertEqual(len(person_date_warnings(mother)), 1)
+
+    def test_a_child_in_two_unions_of_the_couple_is_warned_about_once(self):
+        mother = make_person("Marta", birth_date="1985")
+        child = make_person("Leo", birth_date="1990")
+        for _union in range(2):
+            make_union(mother, children=[child])
+
+        self.assertEqual(len(person_date_warnings(mother)), 1)
+
     def test_nothing_is_said_about_adopted_or_foster_children(self):
         for kind in ("adoptive", "foster"):
             self.assert_no_warning({"birth_date": "1930"}, {"birth_date": "1900"}, kind=kind)
@@ -152,6 +173,13 @@ class LongLifeTests(TestCase):
         self.assertEqual(len(self.warnings(birth_date="1800")), 1)
         self.assertEqual(self.warnings(birth_date="1800", deceased=True), [])
         self.assertEqual(self.warnings(birth_date=str(timezone.localdate().year - 120)), [])
+
+
+    def test_the_day_is_the_one_of_the_family_not_the_utc_one(self):
+        with clock_at(2026, 12, 31, hour=23):  # already 1 January in UTC
+            self.assertEqual(self.warnings(birth_date="1906-01-01"), [])
+        with clock_at(2027, 1, 1):
+            self.assertEqual(len(self.warnings(birth_date="1906-01-01")), 1)
 
 
 class PanelTests(TestCase):
