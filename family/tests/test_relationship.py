@@ -341,6 +341,81 @@ class InLawTests(SimpleTestCase):
                          ("esposa de seu pai", "esposa de tu padre"))
 
 
+class MarriedCousinsTests(SimpleTestCase):
+    """Two cousins who had a child together: partners and blood relatives."""
+
+    def setUp(self):
+        self.graph = family(
+            union("gf gm", "father aunt"),
+            union("father mother", "me"),
+            union("aunt", "cousin"),
+            union("me cousin", "child"),
+        )
+
+    def steps(self, start, end, unions):
+        with translation.override("pt-br"):
+            return describe(self.graph, start, end, dict.fromkeys(self.graph.people, "f"), unions).steps
+
+    def test_a_current_partner_is_named_as_partner(self):
+        self.assertEqual(names(self.graph, "me", "cousin", {"cousin": "m"}),
+                         ("seu marido", "tu marido"))
+        self.assertEqual(names(self.graph, "cousin", "me"), ("sua esposa", "tu esposa"))
+        self.assertEqual(self.steps("me", "cousin", {3: MARRIED}), [("cousin", "esposa")])
+
+    def test_after_the_union_ends_they_are_cousins(self):
+        ended = {3: DIVORCED}
+
+        self.assertEqual(names(self.graph, "me", "cousin", unions=ended), ("sua prima", "tu prima"))
+        self.assertEqual(
+            self.steps("me", "cousin", ended),
+            [("father", "mãe"), ("gf", "mãe"), ("aunt", "filha"), ("cousin", "filha")],
+        )
+
+    def test_a_current_union_counts_even_after_an_ended_one(self):
+        graph = family(
+            union("gf", "father aunt"), union("father", "me"), union("aunt", "cousin"),
+            union("me cousin"), union("me cousin"),
+        )
+
+        self.assertEqual(names(graph, "me", "cousin", unions={3: DIVORCED}), ("sua esposa", "tu esposa"))
+
+    def test_the_family_of_the_cousin_keeps_the_blood_name(self):
+        self.assertEqual(names(self.graph, "me", "aunt"), ("sua tia", "tu tía"))
+
+
+class RelativesOfAPartnerTests(SimpleTestCase):
+    def setUp(self):
+        self.graph = family(*THREE_GENERATIONS, union("brother brothers_wife", "nephew"))
+        self.sexes = {"me": "m", "uncle": "m", "nephew": "m"}
+
+    def test_named_from_the_partner(self):
+        for end, expected in {
+            "gm1": ("avó de seu marido", "abuela de tu marido"),
+            "uncle": ("tio de seu marido", "tío de tu marido"),
+            "cousin": ("prima de seu marido", "prima de tu marido"),
+            "nephew": ("sobrinho de seu marido", "sobrino de tu marido"),
+            "brothers_wife": ("cunhada de seu marido", "cuñada de tu marido"),
+        }.items():
+            with self.subTest(end=end):
+                self.assertEqual(names(self.graph, "partner", end, self.sexes), expected)
+
+    def test_named_from_a_former_partner_too(self):
+        ended = {4: DIVORCED}
+
+        self.assertEqual(names(self.graph, "partner", "aunt", self.sexes, ended),
+                         ("tia de seu ex-marido", "tía de tu exmarido"))
+        self.assertEqual(names(self.graph, "partner", "brother", self.sexes, ended),
+                         ("irmã de seu ex-marido", "hermana de tu exmarido"))
+
+    def test_short_in_law_names_still_win(self):
+        self.assertEqual(names(self.graph, "partner", "mother", self.sexes), ("sua sogra", "tu suegra"))
+        self.assertEqual(names(self.graph, "partner", "brother", self.sexes), ("sua cunhada", "tu cuñada"))
+
+    def test_without_one_name_from_the_partner_the_usual_rule_decides(self):
+        self.assertEqual(names(self.graph, "partner", "aunt_husband", self.sexes),
+                         ("cunhada de sua sogra", "cuñada de tu suegra"))
+
+
 class AdoptionAndFosterNamesTests(SimpleTestCase):
     def test_adopted_people_are_named_like_the_others(self):
         graph = family(union("a b", "c", adoptive="d"), union("c x", "e"))
@@ -439,6 +514,9 @@ FROM_LIA = {  # other: (pt-br, es)
 FROM_DAVI = {
     "helena-figueira-1970": ("sua sogra", "tu suegra"),
     "rui-pinheiro-1965": ("pai de criação de sua namorada", "padre de crianza de tu novia"),
+    "anselmo-figueira-1940": ("avô de sua namorada", "abuelo de tu novia"),
+    "gabriel-carvalho-2000": ("tio de sua namorada", "tío de tu novia"),
+    "clara-nogueira-1995": ("prima de sua namorada", "prima de tu novia"),
 }
 
 

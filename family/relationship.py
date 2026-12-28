@@ -15,7 +15,7 @@ from django.utils.translation import gettext
 # The names below are only marked for translation: they are translated when used.
 from django.utils.translation import gettext_noop as _
 
-from .kinship import CHILD, FOSTER, PARENT, PARTNER, FamilyGraph
+from .kinship import CHILD, FOSTER, PARENT, PARTNER, FamilyGraph, Step
 
 
 class Name(NamedTuple):
@@ -140,6 +140,23 @@ def _of_yours(words: _Words, middle: _Words) -> str:
     return gettext("%(name)s of your %(m)s") % values
 
 
+def _union_of(
+    graph: FamilyGraph, unions: dict[int, tuple[str, bool]], person: str, other: str
+) -> tuple[str, bool] | None:
+    """Kind of the union of these two people, and whether it ended.
+
+    The latest one decides, but one that goes on wins over any that ended:
+    unions without a date come last in the graph. None without a union.
+    """
+    shared = [
+        unions.get(union.id, ("", False))
+        for union in graph.unions_of(person)
+        if other in union.partners
+    ]
+    current = [union for union in shared if not union[1]]
+    return (current or shared or [None])[-1]
+
+
 @dataclass(frozen=True)
 class _Namer:
     """Gives names to the pieces of one path."""
@@ -159,19 +176,10 @@ class _Namer:
         )
 
     def _union(self, position: int) -> tuple[str, bool]:
-        """Kind of the union of these two partners, and whether it ended.
-
-        The latest one decides, but one that goes on wins over any that
-        ended: unions without a date come last in the graph.
-        """
-        other = self.people[position + 1]
-        shared = [
-            self.unions.get(union.id, ("", False))
-            for union in self.graph.unions_of(self.people[position])
-            if other in union.partners
-        ]
-        current = [union for union in shared if not union[1]]
-        return (current or shared)[-1]
+        """The union that links the person at this position to the next one."""
+        return _union_of(
+            self.graph, self.unions, self.people[position], self.people[position + 1]
+        )
 
     def _counts_for_in_laws(self, start: int, end: int) -> bool:
         """True when the union goes on and the parent, child or sibling
@@ -218,6 +226,9 @@ class _Namer:
         if up + down == total and up > down >= 2:
             if not any(self._is_foster(position) for position in range(total)):
                 yield up - down
+        # "Uncle of your husband", not "brother of your father-in-law".
+        if self.links[0] == PARTNER:
+            yield 1
         # The longest name goes next to "your": "daughter of your cousin".
         yield from range(total - 1, 0, -1)
 
@@ -234,8 +245,16 @@ def describe(
     `sexes` gives "f" or "m" for each person; anything else counts as not
     known. `unions` gives the kind of each union and whether it ended.
     None for the same person, or when the two are not linked.
+
+    A current partner is named as such, even one who is also a cousin.
     """
-    path = graph.path(start, end)
+    if start == end:
+        return None
+    union = _union_of(graph, unions, start, end)
+    if union and not union[1]:
+        path = [Step(end, PARTNER)]
+    else:
+        path = graph.path(start, end)
     if not path:
         return None
     people = [start, *(step.person for step in path)]
