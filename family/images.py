@@ -32,7 +32,7 @@ WIDTHS = (TREE, AVATAR, THUMB, LARGE)
 URL_PREFIX = "v"  # /media/v/<width>/<original name>.jpg
 QUALITY = 82
 CACHE_VERSION = 2  # 2: JPEG comments are removed too
-RECORDING_VERSION = 1
+RECORDING_VERSION = 2  # 2: a broken last mp3 frame no longer takes labels with it
 
 
 class VariantError(Exception):

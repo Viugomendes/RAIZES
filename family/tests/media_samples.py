@@ -19,8 +19,15 @@ def mp3() -> bytes:
     text = b"TXXX" + struct.pack(">I", len(SECRET)) + b"\0\0" + SECRET
     # The size is written with 7 bits in each byte.
     before = b"ID3\x03\0\0" + bytes([0, 0, len(text) >> 7, len(text) & 0x7F]) + text
-    ape = b"APETAGEX" + struct.pack("<4I", 2000, len(SECRET) + 32, 1, 0) + bytes(8)
-    return before + mp3_sound() + SECRET + ape + (b"TAG" + SECRET).ljust(128, b"\0")
+    return before + mp3_sound() + ape_label() + id3v1_label()
+
+
+def ape_label() -> bytes:
+    return b"APETAGEX" + struct.pack("<4I", 2000, len(SECRET) + 32, 1, 0) + bytes(8) + SECRET
+
+
+def id3v1_label() -> bytes:
+    return (b"TAG" + SECRET).ljust(128, b"\0")
 
 
 def chunk(name, content) -> bytes:

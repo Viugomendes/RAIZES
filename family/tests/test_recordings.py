@@ -75,6 +75,30 @@ class SoundTests(SimpleTestCase):
     def test_mp3_keeps_only_the_sound(self):
         self.assertEqual(clean_recording(samples.mp3(), "mp3"), samples.mp3_sound())
 
+    def test_mp3_with_a_broken_last_frame_does_not_take_the_labels_with_it(self):
+        ape, id3v1 = samples.ape_label(), samples.id3v1_label()
+        for name, labels in (("ID3v1", id3v1), ("APE", ape), ("both", ape + id3v1), ("other", SECRET * 20)):
+            # Every place where the last frame can be cut, so its declared end falls
+            # inside a label, exactly between two, or at the end of the file.
+            for cut in range(1, 414):
+                with self.subTest(name, cut=cut):
+                    recording = samples.mp3_sound()[:-cut] + labels
+
+                    clean = clean_recording(recording, "mp3")
+
+                    self.assertEqual(clean, samples.mp3_sound(9))
+
+    def test_mp3_cut_in_a_frame_loses_only_that_frame(self):
+        self.assertEqual(clean_recording(samples.mp3_sound()[:-100], "mp3"), samples.mp3_sound(9))
+
+    def test_wav_whose_sound_reaches_into_the_labels_is_refused(self):
+        recording = samples.wav()
+        place = recording.index(b"data") + 4
+        size = len(recording) - place - 4
+        for wrong in (size, size - 20):
+            with self.subTest(size=wrong), self.assertRaises(RecordingError):
+                clean_recording(recording[:place] + struct.pack("<I", wrong) + recording[place + 4 :], "wav")
+
     def test_wav_keeps_only_the_sound(self):
         self.assertEqual(clean_recording(samples.wav(), "wav"), samples.wav_sound())
 
@@ -144,6 +168,15 @@ class WebmTests(SimpleTestCase):
                 for sample in (b"picture", b"sound"):
                     self.assertEqual(clean.count(sample), 2)
                     self.assertEqual(clean.index(sample), original.index(sample))
+
+    def test_a_broken_last_block_that_reaches_into_the_tags_is_refused(self):
+        original = samples.webm(live=True)
+        tags = original.index(b"\x12\x54\xc3\x67")
+        block = original.rindex(b"\xa0", 0, original.rindex(b"\xa1\x01"))
+        whole = original[:block] + samples.element(0xA3, b"\x81\0\0\x80pict" + original[tags:])
+
+        with self.assertRaises(RecordingError):
+            clean_recording(whole, "webm")
 
     def test_the_result_is_still_well_formed(self):
         clean = clean_recording(samples.webm(), "webm")

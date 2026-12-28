@@ -11,6 +11,7 @@ its extension says, is refused: nothing doubtful is ever published.
 - ogg, oga (Vorbis and Opus): the same, for the comments;
 - mp3: only the sound frames are copied; wav: only the format and the sound.
 """
+import re
 import struct
 import zlib
 from bisect import bisect_right
@@ -26,9 +27,24 @@ def clean_recording(data: bytes, extension: str) -> bytes:
     if cleaner is None:
         raise RecordingError(f"unknown format: {extension!r}")
     try:
-        return bytes(cleaner(bytearray(data)))
+        clean = bytes(cleaner(bytearray(data)))
     except (struct.error, IndexError) as error:
         raise RecordingError("damaged file") from error
+    # In a damaged file, a wrong length can reach into the hidden data.
+    if LEFTOVERS.search(clean):
+        raise RecordingError("hidden data inside the sound or the picture")
+    return clean
+
+
+# How the hidden parts of each format begin. Long enough never to be there by chance.
+LEFTOVERS = re.compile(
+    rb"APETAGEX|LYRICSBEGIN|ID3[\x02-\x04]\0"  # mp3
+    rb"|LIST.{4}INFO|bext..\0\0|<BWFXML|<\?xpacket"  # wav
+    rb"|udta.{4}(?:\xa9|meta)|meta.{4,8}hdlr"  # mp4
+    # webm: Tags, Attachments and Chapters, their size and their first element
+    rb"|\x12\x54\xc3\x67.{1,8}\x73\x73|\x19\x41\xa4\x69.{1,8}\x61\xa7|\x10\x43\xa7\x70.{1,8}\x45\xb9",
+    re.DOTALL,
+)
 
 
 # --- mp4 and m4a: boxes inside boxes, each with its size and a name of 4 letters
@@ -520,10 +536,12 @@ def _clean_ogg(data):
 MP3_RATES = (44100, 48000, 32000)
 MP3_KBITS = (0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320)
 MP3_KBITS_2 = (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160)
+MP3_LABEL = re.compile(rb"TAG|APETAGEX|LYRICSBEGIN|ID3")
 
 
 def _mp3_frame(data, start):
-    """(end, kind) of the frame that starts here, or None."""
+    """(end, kind) of the frame that starts here, or None. A frame that was cut
+    says the end it should have."""
     if start + 4 > len(data) or data[start] != 0xFF or data[start + 1] & 0xE6 != 0xE2:
         return None
     version = data[start + 1] >> 3 & 3  # 3: MPEG 1; 2: MPEG 2; 0: MPEG 2.5
@@ -533,16 +551,25 @@ def _mp3_frame(data, start):
     kbits = (MP3_KBITS if version == 3 else MP3_KBITS_2)[bits]
     hertz = MP3_RATES[rate] // {3: 1, 2: 2, 0: 4}[version]
     length = (144 if version == 3 else 72) * kbits * 1000 // hertz + (data[start + 2] >> 1 & 1)
-    if start + length > len(data):
-        return None
     return start + length, (version, rate)
+
+
+def _mp3_is_whole(data, start, end, kind):
+    """False for a frame that was cut: its length would reach into what follows,
+    for example a label with the title and the place."""
+    if (following := _mp3_frame(data, end)) and following[1] == kind:
+        return True
+    if end != len(data) and not MP3_LABEL.match(data, end):
+        return False
+    label = MP3_LABEL.search(data, start, end + 10)  # it can begin on the last bytes
+    return label is None or label.start() >= end
 
 
 def _mp3_run(data, start, kind):
     """True when three frames of the same kind start here: it is sound, not chance."""
     for _frame in range(3):
         frame = _mp3_frame(data, start)
-        if frame is None or kind not in (None, frame[1]):
+        if frame is None or frame[0] > len(data) or kind not in (None, frame[1]):
             return False
         start, kind = frame
     return True
@@ -561,6 +588,9 @@ def _clean_mp3(data):
             position += 1
             continue
         while (frame := _mp3_frame(data, position)) and kind in (None, frame[1]):
+            if not _mp3_is_whole(data, position, *frame):
+                position += 1
+                break
             sound += data[position : frame[0]]
             position, kind = frame
     if not sound:
