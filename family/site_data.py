@@ -4,6 +4,10 @@ The search, the mural and the maps run in the browser, without a server, so they
 what the pages already show goes into it: never notes for the owner, never
 the original photos.
 
+"New on the site" (`news`) has two sources. A site served by Django uses the
+day each item was created. A static export uses the history of publications,
+because the family only sees an item from the export that first had it.
+
 It is a JavaScript file (not JSON) so that it also works when the exported
 site is opened straight from the disk, where browsers refuse to "fetch" files.
 """
@@ -13,6 +17,7 @@ import re
 from pathlib import Path
 
 from django.conf import settings
+from django.utils import timezone
 
 from access.config import central_person_identifier
 
@@ -76,12 +81,16 @@ def read_history() -> dict:
     return stored
 
 
+def _items() -> list[tuple[str, datetime.datetime]]:
+    """(key, moment of creation) of every item that can be "new on the site"."""
+    items = []
+    for kind, model, field in (("person", Person, "identifier"), ("photo", Photo, "pk"), ("recipe", Recipe, "slug")):
+        items += [(f"{kind}:{ident}", created) for ident, created in model.objects.values_list(field, "created_at")]
+    return items
+
+
 def item_keys() -> list[str]:
-    """Every item that can be "new on the site"."""
-    keys = [f"person:{i}" for i in Person.objects.values_list("identifier", flat=True)]
-    keys += [f"photo:{i}" for i in Photo.objects.values_list("pk", flat=True)]
-    keys += [f"recipe:{i}" for i in Recipe.objects.values_list("slug", flat=True)]
-    return keys
+    return [key for key, _created in _items()]
 
 
 def update_history(today: datetime.date | None = None) -> None:
@@ -100,8 +109,36 @@ def update_history(today: datetime.date | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(history, indent=1, sort_keys=True), encoding="utf-8")
 
-def build_site_data(today: datetime.date | None = None) -> dict:
-    today = today or datetime.date.today()
+
+def _served_dates() -> dict[str, str]:
+    """{key: day it was created}, for a site that Django serves.
+
+    The day of the oldest item is left out: it is the starting point (the first
+    day of filling in must not flood the board).
+    """
+    # The local day (TIME_ZONE): the database keeps the moment in UTC.
+    days = {key: timezone.localtime(created).date() for key, created in _items()}
+    start = min(days.values(), default=None)
+    return {key: day.isoformat() for key, day in days.items() if day != start}
+
+
+def _published_dates(today: datetime.date) -> dict[str, str]:
+    """{key: day it was first exported}, for the static export."""
+    history = read_history()
+    dates = {}
+    for key in item_keys():
+        # Not published yet: new, unless nothing was ever published (then the
+        # next publication is the starting point).
+        unpublished = today.isoformat() if history["publications"] else INITIAL
+        first = history["first_seen"].get(key, unpublished)
+        if first != INITIAL:
+            dates[key] = first
+    return dates
+
+
+def build_site_data(today: datetime.date | None = None, served: bool = False) -> dict:
+    """`served`: asked from a site that Django serves, not written by an export."""
+    today = today or (timezone.localdate() if served else datetime.date.today())
     graph = load_family_graph()
     # The places come with the people: one query each would make a big family slow.
     with_places = Person.objects.select_related("birth_place", "death_place", "resting_place", "lives_in")
@@ -198,15 +235,11 @@ def build_site_data(today: datetime.date | None = None) -> dict:
         for place in Place.objects.all()
     }
 
-    history = read_history()
+    dates = _served_dates() if served else _published_dates(today)
     oldest = (today - datetime.timedelta(days=NEWS_DAYS)).isoformat()
     news = []
-    for key in item_keys():
-        # Not published yet: new, unless nothing was ever published (then the
-        # next publication is the starting point).
-        unpublished = today.isoformat() if history["publications"] else INITIAL
-        first = history["first_seen"].get(key, unpublished)
-        if first != INITIAL and first >= oldest:
+    for key, first in dates.items():
+        if first >= oldest:
             kind, _colon, ident = key.partition(":")
             news.append({"type": kind, "key": ident, "date": first})
     news.sort(key=lambda item: (item["date"], item["type"], item["key"]), reverse=True)
@@ -224,8 +257,8 @@ def build_site_data(today: datetime.date | None = None) -> dict:
     }
 
 
-def site_data_script(today: datetime.date | None = None) -> str:
-    payload = json.dumps(build_site_data(today), ensure_ascii=False, separators=(",", ":"))
+def site_data_script(today: datetime.date | None = None, served: bool = False) -> str:
+    payload = json.dumps(build_site_data(today, served), ensure_ascii=False, separators=(",", ":"))
     # "</" cannot end a <script> early, and the file stays valid JavaScript.
     payload = payload.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     return f"window.RAIZES_DATA = {payload};\n"

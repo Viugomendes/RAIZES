@@ -217,11 +217,17 @@ The photo strip stops while the mouse is over it, while a card has the
 keyboard focus, or while a finger touches it. With fewer than 4 photos, or
 when the device asks for reduced motion, it stays still and scrolls by hand.
 
-"New on the site" shows, for 30 days, the people, photos and recipes added
-since the previous publication. The file `export-history.json` (in `data/`
-or `demo/`) keeps the publications. The first one is the starting point, so
-nothing shows as new in it. Only an export to `dist/` counts as a
-publication (exporting with `--output` to another folder is just a test).
+"New on the site" shows people, photos and recipes for 30 days. From when
+depends on how the site is published:
+
+- **Served by Django** (`servir`): from the day each one was created. What was
+  created on the same day as the oldest of all is the starting point and never
+  shows as new.
+- **Static export** (`export_site`): from the first export that had it. The
+  file `export-history.json` (in `data/` or `demo/`) keeps the publications.
+  The first one is the starting point, so nothing shows as new in it. Only an
+  export to `dist/` counts as a publication (exporting with `--output` to
+  another folder is just a test).
 
 ### The header
 

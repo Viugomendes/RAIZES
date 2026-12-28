@@ -39,6 +39,11 @@ def exporting():
         _state.exporting = previous
 
 
+def is_exporting() -> bool:
+    """True when this thread is rendering the pages of a static export."""
+    return getattr(_state, "exporting", False)
+
+
 def _public_prefixes() -> tuple[str, ...]:
     return (
         reverse("access:enter"),
@@ -90,7 +95,7 @@ class ViewPasswordMiddleware:
     def __call__(self, request):
         if (
             not settings.RAIZES_VIEW_GATE
-            or getattr(_state, "exporting", False)
+            or is_exporting()
             or request.path_info.startswith(_public_prefixes())
         ):
             return self.get_response(request)

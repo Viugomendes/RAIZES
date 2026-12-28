@@ -5,6 +5,8 @@ from django.conf import settings
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, render
 
+from access.middleware import is_exporting
+
 from .images import VariantError, make_variant, parse_variant_path
 from .markup import LinkTargets, render_text
 from .models import Clip, Person, Photo, Recipe
@@ -69,7 +71,9 @@ def who_is_this(request):
 
 
 def family_data(request):
-    return HttpResponse(site_data_script(), content_type="text/javascript; charset=utf-8")
+    # The same view writes the export and serves the site; "new" differs.
+    script = site_data_script(served=not is_exporting())
+    return HttpResponse(script, content_type="text/javascript; charset=utf-8")
 
 
 def media_variant(request, path):
