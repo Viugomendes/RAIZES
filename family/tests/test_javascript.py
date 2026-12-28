@@ -43,11 +43,19 @@ class JavaScriptTestCase(DemoFamilyTestCase):
 
 
 @skipUnless(NODE, "Node is not installed")
-class PasswordFunctionTests(SimpleTestCase):
-    """The Cloudflare function that asks for the family password."""
+class NodeTestFiles(SimpleTestCase):
+    """The tests written for Node itself."""
 
     def test_password_function_tests_pass(self):
-        tests = Path(__file__).parent / "js" / "middleware.test.mjs"
+        # The Cloudflare function that asks for the family password.
+        self.assert_node_tests_pass("middleware.test.mjs")
+
+    def test_tree_page_tests_pass(self):
+        # What the tree shows when it opens, moves or changes size.
+        self.assert_node_tests_pass("tree.test.mjs")
+
+    def assert_node_tests_pass(self, name):
+        tests = Path(__file__).parent / "js" / name
         completed = subprocess.run(
             [NODE, "--test", str(tests)], capture_output=True, text=True, encoding="utf-8", check=False
         )

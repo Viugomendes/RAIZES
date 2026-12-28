@@ -38,8 +38,10 @@
   var size; // of the drawing area, in screen pixels
   var limits; // of the zoom, for that size
   var view; // {x, y, scale}: see treeview.js
-  var showsWhole = false; // the whole family is in view...
-  var askedWhole = false; // ...because the visitor asked for it
+  // What a change of size does: "opening" opens again for the new size, "whole"
+  // (the visitor asked for the whole family) fits it again, "own" keeps the
+  // place that the visitor went to.
+  var mode = "opening";
   var anchor = start; // "+" goes to this person, until the visitor moves the tree
 
   function measure() {
@@ -81,7 +83,7 @@
   // Zoom keeping the given point of the drawing under the same screen point.
   function zoomAt(point, factor) {
     view = View.zoomed(view, point, factor, limits);
-    showsWhole = false;
+    mode = "own";
     apply();
   }
 
@@ -95,22 +97,19 @@
   function moveBy(x, y) {
     view.x += x;
     view.y += y;
-    showsWhole = false;
+    mode = "own";
     anchor = null;
     apply();
   }
 
-  function fit(asked) {
+  function fit() {
     view = View.wholeFamily(whole, size, people);
-    showsWhole = true;
-    askedWhole = asked;
     anchor = start;
     apply();
   }
 
   function goToStart() {
     view = View.focusOn(start);
-    showsWhole = false;
     anchor = start;
     apply();
   }
@@ -118,20 +117,34 @@
   // A computer opens on the whole family; a phone, on a person with a readable name.
   function open() {
     if (View.opensWhole(whole, size, people, window.innerHeight)) {
-      fit(false);
+      fit();
     } else {
       goToStart();
     }
   }
 
-  // On a phone on its side the heading takes half of the screen: if the person
-  // the tree opened on is below the edge, scroll the page just enough.
+  function fitAsked() {
+    mode = "whole";
+    fit();
+  }
+
+  function linkOf(person) {
+    return svg.querySelector('a.person[data-id="' + person.id + '"]');
+  }
+
+  // Where the visible part of the page ends: on phones, at the bar of icons.
+  function bottomEdge() {
+    var bar = document.querySelector(".site-nav").getBoundingClientRect();
+    return bar.top > window.innerHeight / 2 ? bar.top : window.innerHeight;
+  }
+
+  // On short screens the heading leaves little room: if the person the tree
+  // opened on is below the edge, scroll the page just enough.
   function scrollToStart() {
-    if (showsWhole || !anchor || isFull()) {
-      return;
+    if (view.scale <= limits.whole || !anchor || isFull()) {
+      return; // everybody is shown, or the visitor went somewhere else
     }
-    var link = svg.querySelector('a.person[data-id="' + anchor.id + '"]');
-    if (link.getBoundingClientRect().bottom > window.innerHeight) {
+    if (linkOf(anchor).getBoundingClientRect().bottom > bottomEdge()) {
       frame.scrollIntoView({ block: "nearest" });
     }
   }
@@ -139,9 +152,9 @@
   // The drawing area has another size (phone turned, window resized).
   function resized() {
     measure();
-    if (showsWhole && askedWhole) {
-      fit(true);
-    } else if (showsWhole) {
+    if (mode === "whole") {
+      fit();
+    } else if (mode === "opening") {
       open();
     } else {
       zoomAt(view, 1); // same place and same size of letters, within the new limits
@@ -287,9 +300,7 @@
   document.getElementById("tree-zoom-out").addEventListener("click", function () {
     zoomWithButton(1 / 1.4);
   });
-  document.getElementById("tree-fit").addEventListener("click", function () {
-    fit(true);
-  });
+  document.getElementById("tree-fit").addEventListener("click", fitAsked);
 
   var fullButton = document.getElementById("tree-full");
   function setFull(on) {
@@ -297,12 +308,10 @@
     document.body.classList.toggle("tree-is-full", on);
     fullButton.setAttribute("aria-pressed", on ? "true" : "false");
     fullButton.textContent = on ? strings.exitFullScreen : strings.fullScreen;
-    measure();
-    if (on && showsWhole) {
-      open(); // on a phone the whole family is just as tiny in full screen
-    } else {
-      resized();
+    if (on && mode === "whole") {
+      mode = "opening"; // on a phone the whole family is just as tiny in full screen
     }
+    resized();
   }
   fullButton.addEventListener("click", function () {
     setFull(!isFull());
@@ -320,7 +329,7 @@
     } else if (event.key === "-") {
       zoomWithButton(1 / 1.4);
     } else if (event.key === "0") {
-      fit(true);
+      fitAsked();
     } else if (event.key === "ArrowLeft") {
       moveBy(-step, 0);
     } else if (event.key === "ArrowRight") {
@@ -335,12 +344,39 @@
     event.preventDefault();
   });
 
+  // ----- Going through the people with the Tab key -----
+  // A person who gets the focus outside the view goes to the middle. Not with
+  // a mouse or a finger: they are on the person already, and may be dragging.
+  var pressed = false;
+  document.addEventListener("pointerdown", function () {
+    pressed = true;
+  }, true);
+  document.addEventListener("keydown", function () {
+    pressed = false;
+  }, true);
+  svg.addEventListener("focusin", function (event) {
+    var link = event.target.closest("a.person");
+    if (!link || pressed) {
+      return;
+    }
+    var area = svg.getBoundingClientRect();
+    var box = link.getBoundingClientRect(); // the circle and the name
+    if (box.left < area.left || box.right > area.right || box.top < area.top || box.bottom > area.bottom) {
+      var person = people.filter(function (one) {
+        return one.id === link.getAttribute("data-id");
+      })[0];
+      moveBy(person.x - view.x, person.y - view.y);
+    }
+    link.scrollIntoView({ block: "nearest" }); // the page too, to where they are now
+  });
+
   // ----- Opening -----
   measure();
   if (wanted && start.id === wanted) {
     // "See in the tree" from a person's page: tree/?person=<identifier>
+    mode = "own";
     goToStart();
-    var link = svg.querySelector('a.person[data-id="' + start.id + '"]');
+    var link = linkOf(start);
     link.classList.add("focused");
     link.focus();
   } else {
