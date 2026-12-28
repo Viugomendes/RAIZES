@@ -3,6 +3,8 @@ import re
 
 from django.conf import settings
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import translation
+from django.utils.translation import gettext
 
 from family.kinship import ADOPTIVE, BIOLOGICAL, FOSTER
 from family.models import ChildLink, Person, Union
@@ -312,7 +314,9 @@ class TreePageTests(DemoFamilyTestCase):
     def assert_says_where_to_choose(self, html):
         # The family reads this page: nothing about files or variables.
         notice = re.search(r'<p class="notice">.*?</p>', html, re.DOTALL).group(0)
-        self.assertIn("The person who takes care of the site can choose one in the panel, under site settings.", notice)
+        with translation.override("pt-br"):
+            where = gettext("The person who takes care of the site can choose one in the panel, under site settings.")
+        self.assertIn(where, notice)
         self.assertNotIn(".env", notice)
         self.assertNotIn("RAIZES_", notice)
 
