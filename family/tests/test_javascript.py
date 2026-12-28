@@ -60,6 +60,10 @@ class NodeTestFiles(SimpleTestCase):
         # A second tap must not cancel the answer of the first.
         self.assert_node_tests_pass("one-tap.test.mjs")
 
+    def test_copy_message_button_tests_pass(self):
+        # The message of an invitation, with and without a clipboard.
+        self.assert_node_tests_pass("panel.test.mjs")
+
     def test_map_page_tests_pass(self):
         # The places of the map, also as a list, and the names of its buttons.
         self.assert_node_tests_pass("map.test.mjs")

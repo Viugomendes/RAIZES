@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 import segno
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY as AUTH_SESSION_KEY
+from django.contrib.auth.models import Permission
 from django.core.management import CommandError, call_command
 from django.db import OperationalError
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -271,6 +272,15 @@ class InvitePageTests(TestCase):
         self.assertEqual(ViewerDevice.objects.count(), 1)
         self.assertNotIn(SESSION_KEY, stranger.session)
 
+    def test_the_used_link_of_somebody_else_opens_nothing(self):
+        self.client_class().post(self.url)
+        self.connect_as(make_member("Bento"))
+
+        for method in ("get", "post"):
+            with self.subTest(method=method):
+                response = getattr(self.client, method)(self.url)
+                self.assertContains(response, REFUSED, status_code=404)
+
     def test_expired_cancelled_unknown_and_suspended_look_the_same(self):
         now = timezone.now()
         tokens = {"unknown": "x" * 43}
@@ -347,6 +357,28 @@ class InvitePageTests(TestCase):
         self.assertContains(self.client.post(self.url), 'name="switch" value="1"')
 
         self.assert_not_spent()
+
+    def test_a_disconnected_device_belongs_to_nobody(self):
+        bento = make_member("Bento")
+        self.connect_as(bento)
+        ViewerDevice.objects.update(revoked=True)
+        # The device of a suspended account is not forgotten: the page has to look.
+        bento.suspend()
+        self.assertNotContains(self.client.get(self.url), 'name="switch"')
+
+        self.assertEqual(self.client.post(self.url).status_code, 302)
+        self.assertEqual(self.client.get("/pt-br/").wsgi_request.member, self.member)
+
+    def test_a_second_tap_is_stopped_on_both_buttons(self):
+        ready = self.client.get(self.url)
+        self.connect_as(make_member("Bento"))
+        switch = self.client.get(self.url)
+
+        self.assertContains(switch, 'name="switch"')
+        for name, page in (("ready", ready), ("switch", switch)):
+            with self.subTest(page=name):
+                self.assertContains(page, '<form class="invite-form" method="post" data-one-tap>')
+                self.assertContains(page, '<script src="/static/js/one-tap.js" defer></script>')
 
     def test_the_same_member_is_not_asked(self):
         old = self.connect_as(self.member)
@@ -481,6 +513,26 @@ class InvitePageTests(TestCase):
 
         self.assertContains(response, '<html lang="es">')
         self.assertContains(response, "¡Hola, Lia!")
+
+    def test_every_answer_speaks_spanish(self):
+        spanish = {"HTTP_ACCEPT_LANGUAGE": "es"}
+        owner = self.client_class()
+        owner.force_login(make_staff(superuser=True))
+        self.connect_as(make_member("Bento"))
+        answers = {
+            "switch": (self.client.get(self.url, **spanish), "En este dispositivo eres Bento Figueira Carvalho."),
+            "panel": (owner.get(self.url, **spanish), "El panel está abierto en este navegador"),
+            "refused": (self.client.get(path("wrong"), **spanish), "Esta invitación ya no funciona"),
+        }
+        for _attempt in range(ratelimit.LIMIT):
+            self.client.post(path("wrong"))
+        answers["wait"] = (self.client.post(path("wrong"), **spanish), "Espera 15 minutos")
+
+        for name, (response, words) in answers.items():
+            with self.subTest(answer=name):
+                html = response.content.decode()
+                self.assertIn('<html lang="es">', html)
+                self.assertIn(words, html)
 
     def test_the_language_can_be_chosen_and_stays(self):
         page = self.client.get(self.url, HTTP_ACCEPT_LANGUAGE="pt-br")
@@ -675,6 +727,17 @@ class InvitePanelTests(TestCase):
                 response = self.client.get(self.page)
                 self.assertEqual(response.status_code, 200)
                 self.assertNotContains(response, "/invite/")
+
+    def test_a_permission_given_by_hand_opens_no_list_of_invitations(self):
+        permission = Permission.objects.get(codename="view_invitation")
+        for number, name in enumerate((ADMINISTRATORS, REVIEWERS)):
+            with self.subTest(group=name):
+                user = make_staff(f"tia{number}@example.com", f"tia{number}", group=name)
+                user.user_permissions.add(permission)
+                self.client.force_login(user)
+                self.assertEqual(
+                    self.client.get(reverse("admin:access_invitation_changelist")).status_code, 403
+                )
 
     def test_the_owner_sees_who_made_each_invitation(self):
         invitations.create(Member.objects.create(person=self.person), None)

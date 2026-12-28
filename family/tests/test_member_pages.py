@@ -12,10 +12,10 @@ from django.utils.html import escape
 from access.middleware import SESSION_KEY
 from access.models import Member, SiteSettings, ViewerDevice
 from family.export import export_site
-from family.models import Person
+from family.models import Person, Place
 
 from .base import DemoFamilyTestCase
-from .test_models import make_person
+from .test_models import make_person, make_union
 
 LIA = "lia-carvalho-1996"
 STEP = re.compile(r'<li class="path-step">(.*?)</li>', re.DOTALL)
@@ -117,6 +117,26 @@ class MemberPagesTests(DemoFamilyTestCase):
                 self.assertIn(f'href="/es/people/{identifier}/"', step)
                 self.assertEqual(text_of(step), f"{label} {name}")
 
+    def test_only_the_last_step_is_the_page_that_is_open(self):
+        steps = STEP.findall(self.person_page("olga-figueira-1943"))
+
+        self.assertEqual(
+            ['aria-current="page"' in step for step in steps], [False] * (len(steps) - 1) + [True]
+        )
+
+    def test_a_union_that_ended_is_told_as_such(self):
+        for language, sentence in (("pt-br", "É ex-marido da sua tia"), ("es", "Es exmarido de tu tía")):
+            with self.subTest(language=language):
+                self.assertEqual(self.sentence(self.person_page("mauro-ipe-1976", language)), sentence)
+
+    def test_the_latest_union_decides_whatever_the_order_they_were_typed(self):
+        lia, noel = self.member.person, make_person("Noel", "Oliveira", sex="m")
+        # The latest was typed first, and only its year is known.
+        for kind, start in (("marriage", "2010"), ("dating", "1995-03-01")):
+            make_union(lia, noel, kind=kind, start_date=start, ended=True)
+
+        self.assertEqual(self.sentence(self.person_page(noel.identifier)), "É seu ex-marido")
+
     def test_a_distant_relative_reads_well_in_the_sentence(self):
         alice = Person.objects.get(identifier="alice-loureiro-2016")
         client = self.connect(Client(), Member.objects.create(person=alice))
@@ -147,15 +167,18 @@ class MemberPagesTests(DemoFamilyTestCase):
         self.assertEqual(self.sentence(html), "É seu tio-avô ou sua tia-avó")
 
     def test_hidden_birth_details_stay_hidden(self):
-        hidden = Person.objects.exclude(birth_place=None).get(identifier="olga-figueira-1943")
-        Person.objects.filter(pk=hidden.pk).update(birth_date="1943-07-23", hide_birth_details=True)
+        # A place and a month that nothing else on the page mentions.
+        place = Place.objects.create(slug="quixeramobim", name="Quixeramobim, Brasil")
+        olga = Person.objects.filter(identifier="olga-figueira-1943")
+        secrets = ("23 de julho", "Quixeramobim")
 
-        html = self.person_page(hidden.identifier)
-
-        self.assertEqual(self.sentence(html), "É sua tia-avó")
-        block = re.search(r'<section class="relationship.*?</section>', html, re.DOTALL)[0]
-        for secret in ("1943-07-23", "23/07", "julho", hidden.birth_place.name):
-            self.assertNotIn(secret, block)
+        for hide in (False, True):
+            with self.subTest(hide=hide):
+                olga.update(birth_date="1943-07-23", birth_place=place, hide_birth_details=hide)
+                html = self.person_page("olga-figueira-1943")
+                self.assertEqual(self.sentence(html), "É sua tia-avó")
+                for secret in secrets:
+                    self.assertEqual(secret in html, not hide, secret)
 
     # ----- Who sees it -------------------------------------------------------
 

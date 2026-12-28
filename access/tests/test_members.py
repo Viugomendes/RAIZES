@@ -542,6 +542,29 @@ class MemberDeviceTests(TestCase):
         device.refresh_from_db()
         self.assertFalse(device.revoked)
 
+    def test_a_disconnected_device_leaves_at_once(self):
+        # Nothing to lose any more: the question would make no sense. While the
+        # account is suspended, only this view tells that the device is disconnected.
+        for suspended in (False, True):
+            with self.subTest(suspended=suspended):
+                self.connect_device(self.member, revoked=True)
+                if suspended:
+                    self.member.suspend()
+                self.assertRedirects(
+                    self.client.post("/sair/", {"lang": "es"}),
+                    "/entrar/?lang=es",
+                    fetch_redirect_response=False,
+                )
+
+    def test_the_last_visit_of_a_member_is_updated(self):
+        long_ago = timezone.now() - datetime.timedelta(hours=1)
+        device = self.connect_device(self.member, last_seen=long_ago)
+
+        self.assert_open()
+
+        device.refresh_from_db()
+        self.assertGreater(device.last_seen, long_ago)
+
     def test_a_visitor_leaves_at_once(self):
         device = self.connect_device()
 
