@@ -350,6 +350,29 @@ class SearchPageAddressTests(JavaScriptTestCase):
         self.assertEqual(result, {"found": ["lia-carvalho-1996"], "kinship": False})
 
 
+class FoldedFiltersTests(JavaScriptTestCase):
+    def test_counts_the_filters_in_use_without_the_name(self):
+        result = self.run_js(
+            "active-filters",
+            criteria=[
+                {"text": "lia", "from": "", "generation": "", "photos": False},
+                {"text": "", "from": "1940", "to": "1950", "generation": "0", "photos": True},
+            ],
+        )
+
+        self.assertEqual(result, [0, 4])
+
+    def test_only_the_name_is_outside_the_fold(self):
+        html = self.client.get("/pt-br/search/").content.decode()
+        before, inside = html.split('<details class="more-filters"')
+        inside = inside.split("</details>")[0]
+
+        self.assertIn('name="text"', before)
+        for name in ("from", "to", "born", "lived", "distance", "generation", "status", "occupation", "tag", "photos"):
+            self.assertIn(f'name="{name}"', inside)
+        self.assertRegex(inside, r'<summary>.*id="active-filters"')
+
+
 class ThemeTests(JavaScriptTestCase):
     def test_same_cycle_as_the_panel(self):
         steps = [["auto", False], ["dark", False], ["light", False], ["auto", True], ["light", True], ["dark", True], ["nonsense", False]]

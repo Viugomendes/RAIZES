@@ -44,6 +44,8 @@ process.stdin.on("end", () => {
         seeAll: Header.seeAllUrl(request.searchHref, text),
       };
     });
+  } else if (request.task === "active-filters") {
+    result = request.criteria.map((criteria) => Search.activeFilters(criteria));
   } else if (request.task === "initial-text") {
     result = request.searches.map((search) => Search.initialText(search));
   } else if (request.task === "search-without-kinship") {

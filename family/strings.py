@@ -58,6 +58,7 @@ def search_strings() -> dict:
         "results": _plural("%(count)s person found", "%(count)s people found"),
         "recipes": _("Recipes"),
         "noResults": _("Nobody matches these filters."),
+        "activeFilters": _plural("%(count)s active filter", "%(count)s active filters"),
         "recipeBy": _("Recipe of %(name)s"),
         "steps": _plural("%(count)s step away", "%(count)s steps away"),
     }

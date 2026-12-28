@@ -1368,8 +1368,30 @@ body.tree-is-full {
   font-size: 0.9rem;
 }
 
-.filters .wide-field {
+.filters .wide-field,
+.more-filters {
   grid-column: 1 / -1;
+}
+
+.more-filters summary {
+  padding: 0.55rem 0;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.active-filters:not(:empty) {
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 0.9rem;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.7rem 1rem;
+  margin-top: 0.7rem;
 }
 
 input,
@@ -2345,6 +2367,10 @@ body.map-is-full {
 
   .legend summary {
     padding: 0.55rem 0;
+  }
+
+  .search-form {
+    padding-bottom: 0.4rem;
   }
 }
 
