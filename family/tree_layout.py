@@ -1,6 +1,7 @@
 """The skeleton of the tree: where each person and each union is placed.
 
-Nothing is positioned by hand. The rules, from section 4.2 of the plan:
+Nothing is positioned by hand, so the tree redraws itself when somebody is
+added. The rules:
 
 - time runs from top to bottom: one band per generation;
 - inside a band, older people are higher than younger ones;

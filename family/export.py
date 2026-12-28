@@ -1,8 +1,8 @@
 """Exports the site as static files (HTML, CSS, JavaScript and photos).
 
-The result opens in a browser without Django running, and is what will be
-sent to the hosting. Until version 1.0 this is the only way the family sees
-the site: the admin panel never leaves the owner's computer.
+The result opens in a browser without Django running, and is what goes to
+Cloudflare Pages. It is for a family without a server: only the pages are
+published, and the admin panel stays on the owner's computer.
 
 The pages are rendered by django-distill, which asks Django for each page
 exactly as a browser would and saves the answer in a file.

@@ -1,7 +1,7 @@
 // Raízes: the family password, checked on the server before every request.
 //
 // This file runs on Cloudflare Pages, in front of every page, photo and data
-// file of the exported site (section 3 of the plan):
+// file of the exported site. The family's data is private, so:
 // - the password is never in the pages: it is the SITE_PASSWORD secret of
 //   the Cloudflare project;
 // - whoever types it gets a cookie for one year, so the grandparents type it

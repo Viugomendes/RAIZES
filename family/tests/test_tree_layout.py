@@ -1,7 +1,7 @@
 """The skeleton of the tree: where each person and each union is placed.
 
-Positions are calculated from the data. These tests check the rules of the
-plan (section 4.2), not exact coordinates.
+Positions are calculated from the data. These tests check the rules written in
+family/tree_layout.py, not exact coordinates.
 """
 from itertools import combinations
 

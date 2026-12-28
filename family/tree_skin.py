@@ -1,6 +1,6 @@
 """The skin of the tree: how people, unions and links are drawn.
 
-This is the "first proof" of section 4.2 of the plan, a simple visual code:
+A simple visual code, explained to the visitor under the tree:
 
     person            round photo (or a coloured circle) with the name below
     central person    double ring
@@ -12,8 +12,8 @@ This is the "first proof" of section 4.2 of the plan, a simple visual code:
     foster child      thin dotted line
     distance          the further from the central person, the smaller and paler
 
-Everybody has the same colour: the owner decided (2026-11-17) that the
-sides of the family are not shown with colours.
+Everybody has the same colour: the sides of the family are told apart by
+their place in the drawing, not by colour.
 
 The positions come from tree_layout.py (the skeleton). Replacing this file by
 another skin changes the look without touching the rules of position.

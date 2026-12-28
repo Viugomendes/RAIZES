@@ -264,7 +264,7 @@ class TextSectionsTests(PersonPageTestCase):
         self.assertEqual(html.count("<section id="), 1)
         self.assertNotEqual(section(html, "basic-data"), "")
 
-    def test_sections_appear_in_the_order_of_the_plan(self):
+    def test_sections_always_appear_in_the_same_order(self):
         html = self.page("helena-figueira-1970")
 
         found = re.findall(r'<section id="([\w-]+)"', html)
@@ -481,7 +481,7 @@ class OtherPagesTests(PersonPageTestCase):
                 self.assertIsNotNone(dialog)
                 self.assertRegex(dialog.group(0), r'<button class="lightbox-close"[^>]* aria-label="Fechar"')
 
-    def test_navigation_follows_the_plan(self):
+    def test_navigation_has_news_tree_and_search(self):
         html = self.client.get("/pt-br/").content.decode()
         nav = re.search(r'<nav class="site-nav".*?</nav>', html, re.DOTALL).group(0)
 

@@ -1,4 +1,4 @@
-"""Settings each family chooses in .env (section 9 of the plan)."""
+"""Settings each family chooses in .env."""
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase, override_settings
 
