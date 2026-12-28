@@ -62,6 +62,14 @@ THREE_GENERATIONS = (
 )
 
 
+def raised_by_grandparents(kind):
+    """gf + gm have mother and uncle, and also raise or adopt the mother's child."""
+    return family(
+        union("gf gm", "mother uncle", **{kind: "me"}),
+        union("mother father", "me"),
+    )
+
+
 class ParentsTests(SimpleTestCase):
     def test_child_of_a_couple_has_two_biological_parents(self):
         graph = family(union("a b", "c"))
@@ -398,6 +406,99 @@ class SideTests(SimpleTestCase):
 
         self.assertEqual(graph.parental_figures("me"), [])
         self.assertEqual(set(graph.sides("me").values()), {CENTER})
+
+
+class RaisedByGrandparentsTests(SimpleTestCase):
+    """A child linked to the mother and also to someone above the mother."""
+
+    def test_mother_uncle_and_child_are_not_siblings_of_the_wrong_person(self):
+        for kind in ("foster", "adoptive"):
+            graph = raised_by_grandparents(kind)
+            with self.subTest(kind=kind):
+                self.assertEqual(graph.siblings("me").all, [])
+                self.assertEqual(graph.siblings("mother").full, ["uncle"])
+                self.assertEqual(graph.siblings("mother").all, ["uncle"])
+                self.assertEqual(graph.siblings("uncle").all, ["mother"])
+
+    def test_generations_seen_from_child_mother_and_uncle(self):
+        expected = {
+            "me": {"me": 0, "mother": -1, "father": -1, "uncle": -1, "gf": -2, "gm": -2},
+            "mother": {"me": 1, "mother": 0, "father": 0, "uncle": 0, "gf": -1, "gm": -1},
+            "uncle": {"me": 1, "mother": 0, "father": 0, "uncle": 0, "gf": -1, "gm": -1},
+        }
+        for kind in ("foster", "adoptive"):
+            graph = raised_by_grandparents(kind)
+            for central, generations in expected.items():
+                with self.subTest(kind=kind, central=central):
+                    self.assertEqual(graph.generations(central), generations)
+
+    def test_grandparents_are_still_parental_figures_one_step_away(self):
+        for kind in ("foster", "adoptive"):
+            graph = raised_by_grandparents(kind)
+            with self.subTest(kind=kind):
+                self.assertEqual(
+                    [(p.person, p.kind) for p in graph.parents("me")],
+                    [("mother", BIOLOGICAL), ("father", BIOLOGICAL), ("gf", kind), ("gm", kind)],
+                )
+                self.assertEqual(ids(graph.children("gf")), ["mother", "uncle", "me"])
+                self.assertEqual(graph.distances("me")["gf"], 1)
+                self.assertEqual(graph.sides("me")["gf"], "gf")
+
+    def test_siblings_by_blood_raised_together_are_still_full_siblings(self):
+        graph = family(
+            union("gf gm", "mother uncle", foster="me brother"),
+            union("mother father", "me brother"),
+        )
+
+        self.assertEqual(graph.siblings("me").full, ["brother"])
+        self.assertEqual(graph.siblings("me").all, ["brother"])
+
+    def test_raised_by_great_grandparents(self):
+        graph = family(
+            union("ggf ggm", "gm great_uncle", foster="me"),
+            union("gm", "mother"),
+            union("mother", "me"),
+        )
+
+        self.assertEqual(graph.siblings("me").all, [])
+        self.assertEqual(graph.siblings("gm").all, ["great_uncle"])
+        self.assertEqual(
+            graph.generations("me"),
+            {"me": 0, "mother": -1, "gm": -2, "great_uncle": -2, "ggf": -3, "ggm": -3},
+        )
+
+    def test_raised_by_the_grandfather_and_his_new_wife(self):
+        graph = family(
+            union("gf gm", "mother"),
+            union("mother", "me"),
+            union("gf new_wife", "late", foster="me"),
+        )
+        generations = graph.generations("me")
+
+        self.assertEqual(graph.siblings("me").all, [])
+        self.assertEqual(graph.siblings("late").all, ["mother"])
+        self.assertEqual(generations["gf"], -2)
+        self.assertEqual(generations["new_wife"], -2)
+        self.assertEqual(generations["late"], -1)
+
+    def test_grandparents_are_simply_parents_when_no_biological_parent_is_known(self):
+        graph = family(union("gf gm", "uncle", adoptive="me"))
+
+        self.assertEqual(graph.siblings("me").full, ["uncle"])
+        self.assertEqual(graph.generations("me"), {"me": 0, "gf": -1, "gm": -1, "uncle": 0})
+
+    def test_everyone_linked_has_a_generation_when_no_link_can_be_counted(self):
+        # Each union that raised "me" has an ancestor of a partner of the other.
+        graph = family(
+            union("a", "d"),
+            union("b", "c"),
+            union("a c", foster="me"),
+            union("b d", adoptive="me"),
+        )
+
+        for central in graph.people:
+            with self.subTest(central=central):
+                self.assertEqual(graph.generations(central).keys(), graph.distances(central).keys())
 
 
 class DemoFamilyKinshipTests(DemoFamilyTestCase):

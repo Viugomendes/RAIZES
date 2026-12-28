@@ -16,6 +16,7 @@ from family.kinship import CENTER
 from family.site_data import build_site_data
 
 from .base import DemoFamilyTestCase
+from .test_kinship import family, raised_by_grandparents, union
 
 NODE = shutil.which("node")
 RUNNER = Path(__file__).parent / "js" / "run.js"
@@ -32,6 +33,7 @@ class JavaScriptTestCase(DemoFamilyTestCase):
         self.data = build_site_data(today=datetime.date(2026, 11, 17))
 
     def run_js(self, task: str, **arguments):
+        # A test can send its own small family with data=...
         request = json.dumps({"task": task, "data": self.data, **arguments})
         completed = subprocess.run(
             [NODE, str(RUNNER)], input=request, capture_output=True, text=True, encoding="utf-8", check=False
@@ -55,9 +57,8 @@ class PasswordFunctionTests(SimpleTestCase):
 
 
 class KinshipInTheBrowserTests(JavaScriptTestCase):
-    def test_same_results_as_python_for_every_central_person(self):
-        graph = load_family_graph()
-        browser = self.run_js("kinship")
+    def assert_same_as_python(self, graph, **arguments):
+        browser = self.run_js("kinship", **arguments)
 
         for person in graph.people:
             with self.subTest(central=person):
@@ -66,6 +67,35 @@ class KinshipInTheBrowserTests(JavaScriptTestCase):
                 self.assertEqual(result["generation"], graph.generations(person))
                 self.assertEqual(result["side"], graph.sides(person))
                 self.assertEqual(result["figures"], graph.parental_figures(person))
+
+    def test_same_results_as_python_for_every_central_person(self):
+        self.assert_same_as_python(load_family_graph())
+
+    def test_same_results_as_python_for_children_raised_by_their_grandparents(self):
+        graphs = {
+            "foster": raised_by_grandparents("foster"),
+            "adoptive": raised_by_grandparents("adoptive"),
+            "great-grandparents": family(
+                union("ggf ggm", "gm", foster="me"), union("gm", "mother"), union("mother", "me")
+            ),
+            "new wife": family(
+                union("gf gm", "mother"), union("mother", "me"), union("gf new_wife", "late", foster="me")
+            ),
+            "no biological parent": family(union("gf gm", "uncle", adoptive="me")),
+            "no link can be counted": family(
+                union("a", "d"), union("b", "c"), union("a c", foster="me"), union("b d", adoptive="me")
+            ),
+        }
+        for name, graph in graphs.items():
+            data = {
+                "people": [{"id": person} for person in graph.people],
+                "unions": [
+                    {"id": record.id, "partners": record.partners, "children": record.children}
+                    for record in graph.unions
+                ],
+            }
+            with self.subTest(family=name):
+                self.assert_same_as_python(graph, data=data)
 
     def test_center_has_the_same_name(self):
         browser = self.run_js("kinship")

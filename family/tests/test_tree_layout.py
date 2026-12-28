@@ -13,7 +13,7 @@ from family.models import Person
 from family.tree_layout import compute_layout
 
 from .test_demo import DemoFamilyTestCase
-from .test_kinship import THREE_GENERATIONS, family, union
+from .test_kinship import THREE_GENERATIONS, family, raised_by_grandparents, union
 
 WIDTH = 80
 
@@ -197,6 +197,18 @@ class CrossGenerationTests(SimpleTestCase):
             with self.subTest(parent=parent):
                 self.assertGreater(place["k"].layer, place[parent].layer)
                 self.assertGreater(place["k"].y, place[parent].y)
+
+    def test_child_raised_by_the_grandparents_is_below_the_mother(self):
+        for kind in ("foster", "adoptive"):
+            graph = raised_by_grandparents(kind)
+            for central in ("me", "mother", "uncle", None):
+                layout = layout_of(graph, central)
+                layers = {person: place.layer for person, place in layout.people.items()}
+                with self.subTest(kind=kind, central=central):
+                    self.assertEqual(
+                        layers, {"gf": 0, "gm": 0, "mother": 1, "father": 1, "uncle": 1, "me": 2}
+                    )
+                    self.assertEqual(overlapping_pairs(layout, {p: WIDTH for p in graph.people}), [])
 
     def test_every_child_is_below_every_parent_in_any_family(self):
         graph = family(

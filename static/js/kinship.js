@@ -20,6 +20,7 @@
     this.people = data.people.map(function (person) {
       return person.id;
     });
+    this.unions = data.unions;
     this.order = {};
     this.asPartner = {};
     this.asChild = {};
@@ -37,6 +38,61 @@
       });
     });
   }
+
+  // Everyone above the given people, however far up.
+  FamilyGraph.prototype._ancestors = function (people) {
+    var found = {};
+    var pending = people.slice();
+    while (pending.length) {
+      this.asChild[pending.pop()].forEach(function (entry) {
+        entry[0].partners.forEach(function (partner) {
+          if (!(partner in found)) {
+            found[partner] = true;
+            pending.push(partner);
+          }
+        });
+      });
+    }
+    return found;
+  };
+
+  // True when a child was raised or adopted by someone who is already an
+  // ancestor through the child's other parents (a grandmother, say).
+  FamilyGraph.prototype._skipsAGeneration = function (union, link) {
+    if (link[1] === "biological") {
+      return false;
+    }
+    var otherParents = [];
+    this.asChild[link[0]].forEach(function (entry) {
+      if (entry[0].id !== union.id) {
+        otherParents = otherParents.concat(entry[0].partners);
+      }
+    });
+    var ancestors = this._ancestors(otherParents);
+    return union.partners.some(function (partner) {
+      return partner in ancestors;
+    });
+  };
+
+  // The same family without the links that skip a generation: generations
+  // are counted here.
+  FamilyGraph.prototype._withoutSkippingLinks = function () {
+    var self = this;
+    return new FamilyGraph({
+      people: this.people.map(function (id) {
+        return { id: id };
+      }),
+      unions: this.unions.map(function (union) {
+        return {
+          id: union.id,
+          partners: union.partners,
+          children: union.children.filter(function (link) {
+            return !self._skipsAGeneration(union, link);
+          }),
+        };
+      }),
+    });
+  };
 
   FamilyGraph.prototype._strongest = function (links) {
     var best = {};
@@ -114,8 +170,8 @@
     return steps;
   };
 
-  // Distance, generation and side of everyone linked to the central person.
-  FamilyGraph.prototype.walk = function (central) {
+  // Visits everyone linked to the central person, nearest first.
+  FamilyGraph.prototype._visit = function (central) {
     var distance = {};
     var generation = {};
     var firstSteps = {};
@@ -143,13 +199,24 @@
         }
       }
     }
+    return { distance: distance, generation: generation, firstSteps: firstSteps };
+  };
+
+  // Distance, generation and side of everyone linked to the central person.
+  FamilyGraph.prototype.walk = function (central) {
+    var everyone = this._visit(central);
+    var counted = this._withoutSkippingLinks()._visit(central).generation;
     var figures = this.parentalFigures(central);
+    var generation = {};
     var side = {};
-    Object.keys(firstSteps).forEach(function (id) {
-      var steps = firstSteps[id];
+    Object.keys(everyone.firstSteps).forEach(function (id) {
+      // In very tangled families someone may be linked only by links that
+      // skip a generation: they keep the generation of the plain count.
+      generation[id] = id in counted ? counted[id] : everyone.generation[id];
+      var steps = everyone.firstSteps[id];
       side[id] = steps.length === 1 && figures.indexOf(steps[0]) !== -1 ? steps[0] : CENTER;
     });
-    return { distance: distance, generation: generation, side: side, figures: figures };
+    return { distance: everyone.distance, generation: generation, side: side, figures: figures };
   };
 
   return { FamilyGraph: FamilyGraph, CENTER: CENTER };

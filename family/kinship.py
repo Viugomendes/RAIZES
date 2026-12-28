@@ -8,7 +8,8 @@ identifiers (text), which keeps the rules easy to test and to reuse.
 """
 from collections import deque
 from collections.abc import Hashable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import NamedTuple
 
 # Kinds of link between a child and a union, from strongest to weakest.
@@ -69,6 +70,53 @@ class FamilyGraph:
                 self._unions_as_partner[partner].append(union)
             for child, kind in union.children:
                 self._unions_as_child[child].append((union, kind))
+
+    # ----- Children raised by their grandparents ------------------------------
+
+    def _ancestors(self, people: Iterable[str]) -> set[str]:
+        """Everyone above the given people, however far up."""
+        found: set[str] = set()
+        pending = list(people)
+        while pending:
+            for union, _kind in self._unions_as_child[pending.pop()]:
+                for partner in union.partners:
+                    if partner not in found:
+                        found.add(partner)
+                        pending.append(partner)
+        return found
+
+    def _skips_a_generation(self, union: UnionRecord, child: str, kind: str) -> bool:
+        """True when a child was raised or adopted by someone who is already
+        an ancestor through the child's other parents (a grandmother, say)."""
+        if kind == BIOLOGICAL:
+            return False
+        other_parents = {
+            partner
+            for other, _kind in self._unions_as_child[child]
+            if other.id != union.id
+            for partner in other.partners
+        }
+        return not self._ancestors(other_parents).isdisjoint(union.partners)
+
+    @cached_property
+    def _without_skipping_links(self) -> "FamilyGraph":
+        """The same family without the links that skip a generation.
+
+        Siblings and generations are read from here. Otherwise a child raised
+        by the grandparents would be a sibling of the mother.
+        """
+        unions = [
+            replace(
+                union,
+                children=tuple(
+                    (child, kind)
+                    for child, kind in union.children
+                    if not self._skips_a_generation(union, child, kind)
+                ),
+            )
+            for union in self.unions
+        ]
+        return self if unions == self.unions else FamilyGraph(self.people, unions)
 
     # ----- Direct relatives --------------------------------------------------
 
@@ -132,21 +180,24 @@ class FamilyGraph:
         - half: they share a parent by blood or adoption, but not the union;
         - step: the only parent they share raised one of them (a stepfather's
           own child, for example).
+
+        A child raised by the grandparents is not a sibling of their children.
         """
-        own_unions = self._unions_as_child[person]
+        graph = self._without_skipping_links
+        own_unions = graph._unions_as_child[person]
         own_family_unions = {union.id for union, kind in own_unions if kind != FOSTER}
-        own_parents = {parent.person: parent.kind for parent in self.parents(person)}
+        own_parents = {parent.person: parent.kind for parent in graph.parents(person)}
 
         full, half, step = [], [], []
         for other in self.people:
             if other == person:
                 continue
-            other_parents = {parent.person: parent.kind for parent in self.parents(other)}
+            other_parents = {parent.person: parent.kind for parent in graph.parents(other)}
             shared = own_parents.keys() & other_parents.keys()
             if not shared:
                 continue
             other_family_unions = {
-                union.id for union, kind in self._unions_as_child[other] if kind != FOSTER
+                union.id for union, kind in graph._unions_as_child[other] if kind != FOSTER
             }
             if own_family_unions & other_family_unions:
                 full.append(other)
@@ -209,9 +260,14 @@ class FamilyGraph:
         """The generation of each person: 0 for the central person, -1 for
         parents and uncles, -2 for grandparents, +1 for children and nephews.
 
-        Partners share a generation, whatever their ages.
+        Partners share a generation, whatever their ages. Grandparents who
+        raised a grandchild are still two generations above.
         """
-        return self._walk(central)[1]
+        everyone = self._walk(central)[1]
+        counted = self._without_skipping_links._walk(central)[1]
+        # In very tangled families someone may be linked only by links that
+        # skip a generation: they keep the generation of the plain count.
+        return {person: counted.get(person, value) for person, value in everyone.items()}
 
     def sides(self, central: str) -> dict[str, str]:
         """Through which parental figure each person is linked to the centre.
