@@ -1,9 +1,11 @@
 """Panel pages: site settings and connected devices."""
 import datetime
+import re
 import tempfile
 from pathlib import Path
 
-from django.test import TestCase, override_settings
+from django.conf import settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
 
@@ -279,3 +281,16 @@ class ReadOnlyAndSecrecyTests(TestCase):
         with CaptureQueriesContext(connection) as many:
             self.client.get(self.devices)
         self.assertEqual(len(one), len(many))
+
+
+class PanelOnPhonesTests(SimpleTestCase):
+    def test_buttons_above_a_form_are_large_and_in_line(self):
+        # "History" and "View on site"; the exact size is seen in the browser.
+        css = (settings.BASE_DIR / "access" / "static" / "access" / "panel.css").read_text(encoding="utf-8")
+        phones = css[css.index("@media (max-width: 767px)"):]
+        rule = re.search(r"#container \.object-tools a \{([^}]*)\}", phones)
+
+        self.assertIsNotNone(rule)
+        self.assertIn("min-height: 44px", rule.group(1))
+        self.assertIn("font-size: 0.875rem", rule.group(1))
+        self.assertRegex(phones, r"\.object-tools \{\s*display: flex;")
