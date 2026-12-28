@@ -1,4 +1,4 @@
-"""Panel pages: site settings (one row) and the connected devices."""
+"""Panel pages: site settings (one row), connected devices and accounts."""
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import OuterRef, Subquery
@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from .admin_site import site
 from .forms import SiteSettingsForm
-from .models import SiteSettings, ViewerDevice
+from .models import Member, SiteSettings, ViewerDevice
 
 
 @admin.register(SiteSettings, site=site)
@@ -129,3 +129,50 @@ class ViewerDeviceAdmin(admin.ModelAdmin):
     def disconnect(self, request, queryset):
         count = queryset.update(revoked=True)
         self.message_user(request, _("Devices disconnected: %(count)d.") % {"count": count}, messages.SUCCESS)
+
+
+class OwnerOnlyMixin:
+    """For pages only the owner opens, even if a permission is given by hand."""
+
+    def _is_owner(self, request, obj=None):
+        return request.user.is_active and request.user.is_superuser
+
+    has_module_permission = _is_owner
+    has_view_permission = _is_owner
+    has_add_permission = _is_owner
+    has_change_permission = _is_owner
+    has_delete_permission = _is_owner
+
+
+@admin.register(Member, site=site)
+class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
+    list_display = ("person", "status", "created_at")
+    list_select_related = ("person",)
+    autocomplete_fields = ("person",)
+    actions = ["suspend", "reactivate"]
+
+    def get_readonly_fields(self, request, obj=None):
+        # An account never changes hands: delete it and create another.
+        return ("person",) if obj else ()
+
+    def get_actions(self, request):
+        # Accounts are deleted one at a time, never in bulk by mistake.
+        actions = super().get_actions(request)
+        actions.pop("delete_selected", None)
+        return actions
+
+    @admin.action(description=_("Suspend the selected accounts"))
+    def suspend(self, request, queryset):
+        for member in queryset:
+            member.suspend()
+        self.message_user(
+            request, _("Accounts suspended: %(count)d.") % {"count": len(queryset)}, messages.SUCCESS
+        )
+
+    @admin.action(description=_("Reactivate the selected accounts"))
+    def reactivate(self, request, queryset):
+        for member in queryset:
+            member.reactivate()
+        self.message_user(
+            request, _("Accounts reactivated: %(count)d.") % {"count": len(queryset)}, messages.SUCCESS
+        )

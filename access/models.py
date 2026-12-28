@@ -1,7 +1,9 @@
-"""Site settings (one row) and the devices that unlocked the family view."""
+"""Site settings (one row), the devices that unlocked the family view, and the
+accounts of relatives."""
 import datetime
 import uuid
 
+from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.db import models
 from django.db.models import F
@@ -88,3 +90,52 @@ class ViewerDevice(models.Model):
 
     def is_valid(self, site: SiteSettings) -> bool:
         return self.is_valid_for(site.password_version)
+
+
+class Member(models.Model):
+    """The account of a relative: one for one person of the tree."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", _("Active")
+        SUSPENDED = "suspended", _("Suspended")
+
+    person = models.OneToOneField(
+        "family.Person",
+        verbose_name=_("person"),
+        # Deleting the person must not silently close their account.
+        on_delete=models.PROTECT,
+        related_name="member",
+    )
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("panel user"),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="member",
+    )
+    status = models.CharField(
+        _("status"), max_length=10, choices=Status.choices, default=Status.ACTIVE
+    )
+    created_at = models.DateTimeField(_("created on"), auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("account")
+        verbose_name_plural = _("accounts")
+
+    def __str__(self) -> str:
+        return self.person.full_name
+
+    @property
+    def is_active(self) -> bool:
+        return self.status == self.Status.ACTIVE
+
+    def suspend(self) -> None:
+        self._set_status(self.Status.SUSPENDED)
+
+    def reactivate(self) -> None:
+        self._set_status(self.Status.ACTIVE)
+
+    def _set_status(self, status: str) -> None:
+        self.status = status
+        self.save(update_fields=["status"])

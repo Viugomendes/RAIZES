@@ -10,7 +10,7 @@ from django.core.management.sql import emit_post_migrate_signal
 from django.test import TestCase, override_settings
 
 from access.models import SiteSettings
-from access.roles import ADMINISTRATORS, REVIEWERS
+from access.roles import ADMINISTRATORS, OWNER_ONLY, REVIEWERS
 from access.security import CONTENT_SECURITY_POLICY
 from access.tests import clear_caches
 
@@ -233,7 +233,9 @@ class RoleTests(TestCase):
         self.addCleanup(clear_caches)
 
     def test_roles_exist_after_migrate(self):
-        ours = Permission.objects.filter(content_type__app_label__in=("family", "access"))
+        ours = Permission.objects.filter(content_type__app_label__in=("family", "access")).exclude(
+            content_type__model__in=OWNER_ONLY
+        )
         administrators = Group.objects.get(name=ADMINISTRATORS).permissions.all()
         reviewers = Group.objects.get(name=REVIEWERS).permissions.all()
 

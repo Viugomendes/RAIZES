@@ -9,6 +9,7 @@ from django.core.management.base import CommandError
 from django.db.models import Count
 from django.test import TestCase, override_settings
 
+from access.models import Member
 from family.demo import DEMO_FILE, load_demo_family, read_demo_file
 from family.models import ChildLink, Clip, Person, Photo, Place, Recipe, Union
 
@@ -106,6 +107,14 @@ class DemoLoadingTests(IsolatedFilesMixin, TestCase):
         expected = Person.objects.exclude(photo="").count() + Photo.objects.count()
         expected += Clip.objects.count() + Recipe.objects.exclude(photo="").count()
         self.assertEqual(len(files), expected)
+
+    def test_loading_again_also_replaces_the_accounts(self):
+        load_demo_family()
+        Member.objects.create(person=Person.objects.first())
+
+        load_demo_family()
+
+        self.assertFalse(Member.objects.exists())
 
     def test_pictures_and_recordings_are_drawn_into_the_media_folder(self):
         load_demo_family()

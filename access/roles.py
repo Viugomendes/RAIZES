@@ -2,15 +2,22 @@
 
 The owner is a superuser and can do everything. An administrator edits all the
 family data and the site settings, but never accounts or roles (app `auth`). A
-reviewer only looks.
+reviewer only looks. Neither role gets the accounts of relatives and their
+invitations (OWNER_ONLY).
 """
 ADMINISTRATORS = "Administradores"
 REVIEWERS = "Revisores"
 APPS = ("family", "access")
+# Models of those apps that only the owner manages.
+OWNER_ONLY = ("member", "invitation")
 
 
 def _role_permissions(permission_model, using):
-    ours = permission_model.objects.using(using).filter(content_type__app_label__in=APPS)
+    ours = (
+        permission_model.objects.using(using)
+        .filter(content_type__app_label__in=APPS)
+        .exclude(content_type__model__in=OWNER_ONLY)
+    )
     return {ADMINISTRATORS: ours, REVIEWERS: ours.filter(codename__startswith="view_")}
 
 

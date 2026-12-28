@@ -1286,3 +1286,38 @@ msgstr "Fotos de la familia"
 
 msgid "Photo without caption"
 msgstr "Foto sin descripción"
+
+# --- Accounts (2026-12-28) ---
+
+msgid "Active"
+msgstr "Activa"
+
+msgid "Suspended"
+msgstr "Suspendida"
+
+msgid "panel user"
+msgstr "usuario del panel"
+
+msgid "status"
+msgstr "estado"
+
+msgid "created on"
+msgstr "creada el"
+
+msgid "account"
+msgstr "cuenta"
+
+msgid "accounts"
+msgstr "cuentas"
+
+msgid "Suspend the selected accounts"
+msgstr "Suspender las cuentas seleccionadas"
+
+msgid "Accounts suspended: %(count)d."
+msgstr "Cuentas suspendidas: %(count)d."
+
+msgid "Reactivate the selected accounts"
+msgstr "Reactivar las cuentas seleccionadas"
+
+msgid "Accounts reactivated: %(count)d."
+msgstr "Cuentas reactivadas: %(count)d."
