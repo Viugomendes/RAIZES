@@ -83,6 +83,9 @@ class FamilyGraph:
                 self._unions_as_partner[partner].append(union)
             for child, kind in union.children:
                 self._unions_as_child[child].append((union, kind))
+        # Kept after the first use: a name may ask for the same ones many times.
+        self._climbs: dict[tuple[str, tuple[str, ...]], dict[str, list[str]]] = {}
+        self._kin_paths: dict[tuple[str, str], list[list[Step]]] = {}
 
     # ----- Children raised by their grandparents ------------------------------
 
@@ -250,24 +253,27 @@ class FamilyGraph:
 
     # ----- The path between two people ----------------------------------------
 
-    def _climb(self, person: str, kinds: Iterable[str]) -> dict[str, list[str]]:
+    def _climb(self, person: str, kinds: tuple[str, ...]) -> dict[str, list[str]]:
         """Each ancestor through links of these kinds, with the people on the
         way up to them (the ancestor included). The person has an empty way."""
+        if (person, kinds) in self._climbs:
+            return self._climbs[person, kinds]
         ways: dict[str, list[str]] = {person: []}
         queue = deque([person])
         while queue:
             current = queue.popleft()
-            for parent in self.parents(current):
+            for parent in sorted(self.parents(current)):
                 if parent.kind in kinds and parent.person not in ways:
                     ways[parent.person] = [*ways[current], parent.person]
                     queue.append(parent.person)
+        self._climbs[person, kinds] = ways
         return ways
 
-    def _up_and_down(self, start: str, end: str, kinds: Iterable[str]) -> list[Step] | None:
+    def _up_and_down(self, start: str, end: str, kinds: tuple[str, ...]) -> list[Step] | None:
         """The shortest path up to a shared ancestor and down again.
 
-        Of two equally short, the one with fewer steps up, then the one
-        through the ancestor listed first.
+        Of two equally short, the one with fewer steps up. Then the
+        identifiers decide, so that the order of the people never does.
         """
         from_start, from_end = self._climb(start, kinds), self._climb(end, kinds)
         shared = from_start.keys() & from_end.keys()
@@ -278,7 +284,7 @@ class FamilyGraph:
             key=lambda ancestor: (
                 len(from_start[ancestor]) + len(from_end[ancestor]),
                 len(from_start[ancestor]),
-                self._order[ancestor],
+                ancestor,
             ),
         )
         way_down = [end, *from_end[top]][-2::-1]  # without the shared ancestor
@@ -286,13 +292,39 @@ class FamilyGraph:
             Step(person, CHILD) for person in way_down
         ]
 
+    def kin_paths(self, start: str, end: str) -> list[list[Step]]:
+        """The path by blood and adoption, then the one that also uses the
+        links with those who raised someone. Each only if there is one.
+
+        A grandchild raised or adopted by the grandparents reaches them
+        through the mother or the father. The links that skip a generation
+        only count between siblings, or when there is no other way.
+        """
+        if (start, end) in self._kin_paths:
+            return self._kin_paths[start, end]
+        are_siblings = self.sibling_group(start, end) in ("full", "half")
+        graphs = [self._without_skipping_links]
+        if graphs[0] is not self:
+            graphs.append(self)
+        found = []
+        for kinds in ((BIOLOGICAL, ADOPTIVE), (BIOLOGICAL, ADOPTIVE, FOSTER)):
+            paths = [graph._up_and_down(start, end, kinds) for graph in graphs]
+            paths = [path for path in paths if path is not None]
+            if paths:
+                found.append(min(paths, key=len) if are_siblings else paths[0])
+        self._kin_paths[start, end] = found
+        return found
+
     def _any_path(self, start: str, end: str) -> list[Step] | None:
         """The shortest path through links of any sort."""
         paths: dict[str, list[Step]] = {start: []}
         queue = deque([start])
         while queue and end not in paths:
             person = queue.popleft()
-            for neighbour, change in self._steps(person):
+            # Parents, children, partners; the identifiers decide the rest.
+            for neighbour, change in sorted(
+                self._steps(person), key=lambda step: (step[1] == 0, step[1], step[0])
+            ):
                 if neighbour not in paths:
                     paths[neighbour] = [*paths[person], Step(neighbour, _LINK_OF_CHANGE[change])]
                     queue.append(neighbour)
@@ -305,24 +337,13 @@ class FamilyGraph:
         with those who raised someone; then partners. Empty for the same
         person, None when they are not linked.
 
-        A grandchild raised or adopted by the grandparents reaches them
-        through the mother or the father. The links that skip a generation
-        only count between siblings, or when there is no other way.
+        This is not always the path that gives the name: the graph does not
+        know which unions ended, so `relationship.describe` may choose another
+        one. Pages must show `Relationship.steps`, never this path.
         """
-        are_siblings = self.sibling_group(start, end) in ("full", "half")
-        graphs = [self._without_skipping_links]
-        if graphs[0] is not self:
-            graphs.append(self)
-        for kinds in ((BIOLOGICAL, ADOPTIVE), (BIOLOGICAL, ADOPTIVE, FOSTER)):
-            paths = [graph._up_and_down(start, end, kinds) for graph in graphs]
-            paths = [path for path in paths if path is not None]
-            if paths:
-                return min(paths, key=len) if are_siblings else paths[0]
-        for graph in graphs:
-            path = graph._any_path(start, end)
-            if path is not None:
-                return path
-        return None
+        for path in self.kin_paths(start, end):
+            return path
+        return self._without_skipping_links._any_path(start, end) or self._any_path(start, end)
 
     # ----- From a central person outwards ------------------------------------
 

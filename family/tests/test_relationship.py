@@ -10,7 +10,7 @@ from django.test import SimpleTestCase
 from django.utils import translation
 
 from family.graph import load_family_graph
-from family.kinship import CHILD, PARENT, PARTNER, Step
+from family.kinship import CHILD, PARENT, PARTNER, FamilyGraph, Step
 from family.models import Person, Union
 from family.relationship import describe
 
@@ -99,10 +99,20 @@ class PathTests(SimpleTestCase):
     def test_siblings_adopted_by_the_grandparents_are_linked_through_the_mother(self):
         graph = family(
             union("gf gm", "mother", adoptive="me brother"),
-            union("mother father", "me brother"),
+            union("mother", "me brother"),
         )
 
         self.assertEqual(graph.path("me", "brother"), [Step("mother", PARENT), Step("brother", CHILD)])
+
+
+    def test_a_cycle_in_the_data_does_not_hang(self):
+        graph = family(union("a", "b"), union("b", "c"), union("c", "a"), union("c d"))
+
+        self.assertEqual(graph.path("a", "c"), [Step("c", PARENT)])
+        for start in graph.people:
+            for end in graph.people:
+                with self.subTest(start=start, end=end):
+                    self.assertEqual(names(graph, start, end) == (None, None), start == end)
 
 
 class NamesByBloodTests(SimpleTestCase):
@@ -150,6 +160,13 @@ class NamesByBloodTests(SimpleTestCase):
         for sibling in ("d", "e"):
             self.assertNames(sibling, ("sua irmã", "tu hermana"), ("seu irmão", "tu hermano"),
                              start="c", graph=graph)
+
+    def test_full_siblings_whatever_the_unions_of_their_parents(self):
+        graph = family(union("a b", "c"), union("a b", "d"), union("d x"))
+        for first in (("dating", False), ("dating", True), DIVORCED):
+            with self.subTest(first=first):
+                self.assertEqual(names(graph, "c", "d", unions={0: first}), ("sua irmã", "tu hermana"))
+                self.assertEqual(names(graph, "x", "c", unions={0: first}), ("sua cunhada", "tu cuñada"))
 
     def test_aunts_and_uncles(self):
         self.assertNames("b1", ("sua tia", "tu tía"), ("seu tio", "tu tío"), start="a2")
@@ -424,6 +441,120 @@ class RelativesOfAPartnerTests(SimpleTestCase):
                          ("cunhada de sua sogra", "cuñada de tu suegra"))
 
 
+    def test_both_spouses_agree_about_who_raised_one_of_them(self):
+        # "me" was raised by an uncle and his wife.
+        graph = family(
+            union("gf gm", "mother uncle"),
+            union("mother father", "me"),
+            union("uncle uncles_wife", "cousin", foster="me"),
+            union("me spouse"),
+        )
+        sexes = {"me": "m", "uncle": "m"}
+        for end, own, seen_by_spouse in (
+            ("uncle", "seu tio", "tio de seu marido"),
+            ("cousin", "sua prima", "prima de seu marido"),
+            ("uncles_wife", "sua mãe de criação", "mãe de criação de seu marido"),
+        ):
+            with self.subTest(end=end):
+                self.assertEqual(names(graph, "me", end, sexes)[0], own)
+                self.assertEqual(names(graph, "spouse", end, sexes)[0], seen_by_spouse)
+        self.assertEqual(names(graph, "uncle", "spouse", sexes),
+                         ("esposa de seu sobrinho", "esposa de tu sobrino"))
+
+
+class SeveralUnionsTests(SimpleTestCase):
+    """People linked in more than one way by unions, some of them ended."""
+
+    def assertName(self, expected, unions, start, end, ended=(), men=""):
+        """The same name whatever the order of the people and the unions."""
+        for order in (unions, unions[::-1]):
+            for reverse_people in (False, True):
+                graph = family(*order)
+                if reverse_people:
+                    graph = FamilyGraph(graph.people[::-1], graph.unions)
+                kinds = {
+                    record.id: DIVORCED if " ".join(record.partners) in ended else MARRIED
+                    for record in graph.unions
+                }
+                sexes = dict.fromkeys(men.split(), "m")
+                with self.subTest(end=end, order=[r.partners for r in graph.unions],
+                                  reverse_people=reverse_people):
+                    self.assertEqual(names(graph, start, end, sexes, kinds), expected)
+
+    def test_mother_of_my_wife_and_of_my_former_wife(self):
+        self.assertName(("sua sogra", "tu suegra"),
+                        [union("mother", "a b"), union("me a"), union("me b")],
+                        "me", "mother", ended=["me a"])
+
+    def test_husband_of_a_daughter_and_former_husband_of_the_other(self):
+        self.assertName(("seu genro", "tu yerno"),
+                        [union("me", "a b"), union("a z"), union("b z")],
+                        "me", "z", ended=["a z"], men="z")
+
+    def test_wife_of_a_brother_and_former_wife_of_the_other(self):
+        self.assertName(("sua cunhada", "tu cuñada"),
+                        [union("x", "me b1 b2"), union("b1 w"), union("b2 w")],
+                        "me", "w", ended=["b1 w"], men="b1 b2")
+
+    def test_sister_of_my_wife_and_former_wife_of_my_brother(self):
+        self.assertName(("sua cunhada", "tu cuñada"),
+                        [union("x", "me brother"), union("p", "wife sister"),
+                         union("brother sister"), union("me wife")],
+                        "me", "sister", ended=["brother sister"], men="me brother")
+
+    def test_wife_of_an_uncle_and_former_wife_of_another(self):
+        self.assertName(("esposa de seu tio", "esposa de tu tío"),
+                        [union("gf", "father u1 u2"), union("father", "me"),
+                         union("u1 w"), union("u2 w")],
+                        "me", "w", ended=["u1 w"], men="u1 u2")
+
+    def test_mother_in_law_who_is_or_was_married_to_my_father(self):
+        for ended in ([], ["father her_mother"]):
+            self.assertName(("sua sogra", "tu suegra"),
+                            [union("father x", "me"), union("her_mother", "wife"),
+                             union("father her_mother"), union("me wife")],
+                            "me", "her_mother", ended=ended, men="father")
+
+    def test_the_name_and_the_steps_go_through_the_same_union(self):
+        graph = family(union("mother", "a b"), union("me a"), union("me b"))
+        with translation.override("pt-br"):
+            found = describe(graph, "me", "mother", dict.fromkeys(graph.people, "f"),
+                             {0: MARRIED, 1: DIVORCED, 2: MARRIED})
+
+        self.assertEqual(found.steps, [("b", "esposa"), ("mother", "mãe")])
+
+
+class DistantCousinsTests(SimpleTestCase):
+    """A couple whose blood relationship is too distant to have a name."""
+
+    def setUp(self):
+        self.graph = family(*TWO_BRANCHES[:-1], union("a6 b6"), union("b5", "b6 sister"))
+        self.couple = next(u.id for u in self.graph.unions if u.partners == ("a6", "b6"))
+
+    def test_the_union_gives_the_name(self):
+        self.assertEqual(names(self.graph, "a6", "b6"), ("sua esposa", "tu esposa"))
+        self.assertEqual(names(self.graph, "a6", "b5"), ("sua sogra", "tu suegra"))
+        self.assertEqual(names(self.graph, "a6", "sister"), ("sua cunhada", "tu cuñada"))
+
+    def test_also_after_it_ended(self):
+        ended = {self.couple: DIVORCED}
+
+        self.assertEqual(names(self.graph, "a6", "b6", unions=ended), ("sua ex-esposa", "tu exesposa"))
+        self.assertEqual(names(self.graph, "a6", "b5", unions=ended),
+                         ("mãe de sua ex-esposa", "madre de tu exesposa"))
+
+
+class SameSexParentsTests(SimpleTestCase):
+    def test_two_mothers(self):
+        graph = family(union("ana bia", "k", adoptive="z"), union("gm", "bia"))
+
+        self.assertEqual(names(graph, "k", "ana"), ("sua mãe", "tu madre"))
+        self.assertEqual(names(graph, "k", "bia"), ("sua mãe", "tu madre"))
+        self.assertEqual(names(graph, "ana", "bia"), ("sua esposa", "tu esposa"))
+        self.assertEqual(names(graph, "k", "z"), ("sua irmã", "tu hermana"))
+        self.assertEqual(names(graph, "ana", "gm"), ("sua sogra", "tu suegra"))
+
+
 class AdoptionAndFosterNamesTests(SimpleTestCase):
     def test_adopted_people_are_named_like_the_others(self):
         graph = family(union("a b", "c", adoptive="d"), union("c x", "e"))
@@ -546,6 +677,16 @@ class DemoFamilyRelationshipTests(DemoFamilyTestCase):
                     with self.subTest(start=start, end=end, language=language):
                         with translation.override(language):
                             self.assertEqual(self.describe(start, end).phrase, phrase)
+
+    def test_a_widow_or_widower_keeps_the_name(self):
+        for start, end, dead, phrase, language in (
+            ("dalva-oliveira-1944", "anselmo-figueira-1940", "anselmo-figueira-1940", "seu marido", "pt-br"),
+            ("joaquim-carvalho-1938", "amelia-castanheira-1941", "amelia-castanheira-1941", "tu esposa", "es"),
+            ("dalva-oliveira-1944", "olga-figueira-1943", "anselmo-figueira-1940", "tu cuñada", "es"),
+        ):
+            with self.subTest(start=start, end=end), translation.override(language):
+                self.assertTrue(Person.objects.get(identifier=dead).death_date)
+                self.assertEqual(self.describe(start, end).phrase, phrase)
 
     def test_people_of_different_sides_who_are_not_blood_relatives(self):
         for start, end in (
