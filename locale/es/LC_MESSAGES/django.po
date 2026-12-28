@@ -1514,3 +1514,38 @@ msgstr "¿Seguro que quieres eliminar “%(escaped_object)s” (%(object_name)s)
 
 msgid "Deleting the %(object_name)s “%(escaped_object)s” would require deleting the following protected related objects:"
 msgstr "Para eliminar “%(escaped_object)s” (%(object_name)s), antes hay que eliminar o cambiar lo que está vinculado a esta ficha:"
+
+# --- Cambiar la contraseña y eliminar, en el panel (2026-12-28) ---
+msgid "The %(name)s “%(obj)s” was deleted successfully."
+msgstr "Eliminaste “%(obj)s” (%(name)s)."
+
+msgid "Please enter your old password, for security’s sake, and then enter your new password twice so we can verify you typed it in correctly."
+msgstr "Escribe tu contraseña actual y después la nueva dos veces, para comprobar que está bien escrita."
+
+msgid "Your old password was entered incorrectly. Please enter it again."
+msgstr "La contraseña actual no es correcta. Escríbela de nuevo."
+
+msgid "Your password was changed."
+msgstr "Tu contraseña se cambió."
+
+msgid "Enter a new password for the user <strong>%(username)s</strong>."
+msgstr "Escribe una nueva contraseña para <strong>%(username)s</strong>."
+
+msgid "Enter the same password as before, for verification."
+msgstr "Escribe la misma contraseña otra vez, para comprobarla."
+
+msgid "Your password can’t be a commonly used password."
+msgstr "La contraseña no puede ser una de las más usadas."
+
+msgid "Your password must contain at least %(min_length)d character."
+msgid_plural "Your password must contain at least %(min_length)d characters."
+msgstr[0] "La contraseña debe tener al menos %(min_length)d carácter."
+msgstr[1] "La contraseña debe tener al menos %(min_length)d caracteres."
+
+msgid "Please correct the error below."
+msgid_plural "Please correct the errors below."
+msgstr[0] "Corrige el error de abajo."
+msgstr[1] "Corrige los errores de abajo."
+
+msgid "If disabled, the current password for this user will be lost."
+msgstr "Si la desactivas, se pierde la contraseña actual de esa persona."

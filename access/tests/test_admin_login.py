@@ -330,6 +330,31 @@ class UserAdminTests(TestCase):
         self.owner = make_staff(superuser=True)
         self.client.force_login(self.owner)
 
+    def test_the_pages_to_change_a_password_speak_as_tu_in_spanish(self):
+        own, someone = "/painel/password_change/", f"/painel/auth/user/{self.owner.pk}/password/"
+        wrong = {"old_password": "no", "new_password1": "corta", "new_password2": "corta"}
+        for name, response, words in (
+            ("own", self.client.get(own, HTTP_ACCEPT_LANGUAGE="es"), "Escribe tu contraseña actual"),
+            ("own, wrong", self.client.post(own, wrong, HTTP_ACCEPT_LANGUAGE="es"), "al menos 8 caracteres"),
+            ("someone", self.client.get(someone, HTTP_ACCEPT_LANGUAGE="es"), "Escribe una nueva contraseña para"),
+            ("done", self.client.get(own + "done/", HTTP_ACCEPT_LANGUAGE="es"), "Tu contraseña se cambió"),
+        ):
+            with self.subTest(page=name):
+                self.assertContains(response, words)
+                self.assertNotRegex(
+                    response.content.decode(),
+                    r"(?i)\b(su|sus|ingrese|introduzca|introducirla|escriba|corrija|vuelva)\b",
+                )
+
+    def test_turning_a_password_off_is_explained_in_the_language_of_the_panel(self):
+        for language, words in (("pt-br", "a senha atual dessa pessoa se perde"), ("es", "se pierde la contraseña actual de esa persona")):
+            with self.subTest(language=language):
+                page = self.client.get(
+                    f"/painel/auth/user/{self.owner.pk}/password/", HTTP_ACCEPT_LANGUAGE=language
+                )
+                self.assertContains(page, words)
+                self.assertNotContains(page, "If disabled")
+
     def add_user(self, email):
         return self.client.post(
             "/painel/auth/user/add/",

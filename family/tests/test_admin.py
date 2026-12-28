@@ -244,6 +244,20 @@ class DeleteMentionedPersonTests(AdminTestCase):
                     self.client.get(f"/painel/family/person/{partner.pk}/delete/", **headers), protected
                 )
 
+    def test_the_message_after_deleting_is_well_written(self):
+        for language, person, words in (
+            ("pt-br", self.leo, "Você removeu “Leo Macieira” (pessoa)."),
+            ("es", self.marta, "Eliminaste “Marta Figueira” (persona)."),
+        ):
+            with self.subTest(language=language):
+                response = self.client.post(
+                    f"/painel/family/person/{person.pk}/delete/",
+                    {"post": "yes"},
+                    follow=True,
+                    HTTP_ACCEPT_LANGUAGE=language,
+                )
+                self.assertContains(response, words)
+
     def test_both_ways_still_delete(self):
         self.client.post(f"/painel/family/person/{self.marta.pk}/delete/", {"post": "yes"})
         self.delete_selected(self.leo, post="yes")

@@ -1513,3 +1513,38 @@ msgstr "Tem certeza de que quer remover “%(escaped_object)s” (%(object_name)
 
 msgid "Deleting the %(object_name)s “%(escaped_object)s” would require deleting the following protected related objects:"
 msgstr "Para remover “%(escaped_object)s” (%(object_name)s), é preciso antes remover ou mudar o que está ligado a esta ficha:"
+
+# --- Trocar a senha e remover, no painel (2026-12-28) ---
+msgid "The %(name)s “%(obj)s” was deleted successfully."
+msgstr "Você removeu “%(obj)s” (%(name)s)."
+
+msgid "Please enter your old password, for security’s sake, and then enter your new password twice so we can verify you typed it in correctly."
+msgstr "Digite sua senha atual e depois a nova senha duas vezes, para conferir que está bem escrita."
+
+msgid "Your old password was entered incorrectly. Please enter it again."
+msgstr "A senha atual não está certa. Digite de novo."
+
+msgid "Your password was changed."
+msgstr "Sua senha foi trocada."
+
+msgid "Enter a new password for the user <strong>%(username)s</strong>."
+msgstr "Digite uma nova senha para <strong>%(username)s</strong>."
+
+msgid "Enter the same password as before, for verification."
+msgstr "Digite a mesma senha outra vez, para conferir."
+
+msgid "Your password can’t be a commonly used password."
+msgstr "A senha não pode ser uma das mais usadas."
+
+msgid "Your password must contain at least %(min_length)d character."
+msgid_plural "Your password must contain at least %(min_length)d characters."
+msgstr[0] "A senha precisa ter pelo menos %(min_length)d caractere."
+msgstr[1] "A senha precisa ter pelo menos %(min_length)d caracteres."
+
+msgid "Please correct the error below."
+msgid_plural "Please correct the errors below."
+msgstr[0] "Corrija o erro abaixo."
+msgstr[1] "Corrija os erros abaixo."
+
+msgid "If disabled, the current password for this user will be lost."
+msgstr "Se você desativar, a senha atual dessa pessoa se perde."

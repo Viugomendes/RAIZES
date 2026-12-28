@@ -17,12 +17,19 @@ from django.contrib import admin
 from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
-from django.contrib.auth.forms import AdminUserCreationForm, PasswordResetForm, UserChangeForm
+from django.contrib.auth.forms import (
+    AdminPasswordChangeForm,
+    AdminUserCreationForm,
+    PasswordResetForm,
+    SetUnusablePasswordMixin,
+    UserChangeForm,
+)
 from django.contrib.auth.models import Group, User
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.http import HttpResponseRedirect
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import gettext_noop
+from django.utils.translation import gettext_noop, ngettext_lazy
 
 from . import ratelimit
 
@@ -31,6 +38,7 @@ DJANGO_TEXTS = (
     # Missing in Django's Spanish (the panel would mix in the other language) or in both.
     gettext_noop("- Select an option -"),
     gettext_noop("Run"),
+    gettext_noop("The %(name)s “%(obj)s” was deleted successfully."),
     gettext_noop("Search %(name)s"),
     gettext_noop("Pagination %(name)s"),
     gettext_noop("Pagination %(name)s entries"),
@@ -68,6 +76,22 @@ DJANGO_TEXTS = (
         "Please request a new password reset."
     ),
     gettext_noop("Your password has been set.  You may go ahead and log in now."),
+    # The pages to change a password.
+    gettext_noop(
+        "Please enter your old password, for security’s sake, and then enter your new "
+        "password twice so we can verify you typed it in correctly."
+    ),
+    gettext_noop("Your old password was entered incorrectly. Please enter it again."),
+    gettext_noop("Your password was changed."),
+    gettext_noop("Enter a new password for the user <strong>%(username)s</strong>."),
+    gettext_noop("Enter the same password as before, for verification."),
+    gettext_noop("Your password can’t be a commonly used password."),
+    ngettext_lazy(
+        "Your password must contain at least %(min_length)d character.",
+        "Your password must contain at least %(min_length)d characters.",
+        "min_length",
+    ),
+    ngettext_lazy("Please correct the error below.", "Please correct the errors below.", "counter"),
 )
 
 SCOPE = "admin-login"
@@ -181,9 +205,19 @@ class AccountChangeForm(UniqueEmailMixin, UserChangeForm):
     pass
 
 
+class AccountPasswordForm(AdminPasswordChangeForm):
+    # Django joins this text when it starts, and its last sentence is only in English.
+    usable_password_help_text = format_lazy(
+        '{}<ul id="id_unusable_warning" class="messagelist"><li class="warning">{}</li></ul>',
+        SetUnusablePasswordMixin.usable_password_help_text,
+        _("If disabled, the current password for this user will be lost."),
+    )
+
+
 class AccountAdmin(UserAdmin):
     add_form = AccountCreationForm
     form = AccountChangeForm
+    change_password_form = AccountPasswordForm
     add_fieldsets = (
         (
             None,
