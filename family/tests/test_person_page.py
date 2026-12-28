@@ -191,6 +191,14 @@ class BasicDataTests(PersonPageTestCase):
         self.assertIn("desconhecido", unions)
         self.assertIn("Rui Pinheiro", unions)
 
+    def test_union_with_an_unknown_partner_shows_no_period(self):
+        # "until 1941" would be only the death of this person.
+        person = Person.objects.get(identifier="baltazar-carvalho-1880")
+        unions = row(section(self.page(person.identifier), "basic-data"), "Uniões")
+
+        self.assertIn("desconhecido", unions)
+        self.assertNotIn("union-period", unions)
+
     def test_adopted_child_is_marked_on_both_pages(self):
         marta = row(section(self.page("marta-figueira-1966"), "basic-data"), "Uniões")
         jonas = row(section(self.page("jonas-nogueira-2001"), "basic-data"), "Pais")
@@ -323,6 +331,25 @@ class GalleryContentsTests(PersonPageTestCase):
         gallery = section(self.page("lia-carvalho-1996"), "gallery")
 
         self.assertIn('href="/pt-br/people/theo-carvalho-2021/">Theo</a>', gallery)
+
+    def test_no_comma_is_left_after_the_last_name(self):
+        # Whoever is first, last or alone in the photo, the page of each one is clean.
+        photo = Photo.objects.get(caption="Casamento de Anselmo e Dalva")
+        for person in photo.people.all():
+            with self.subTest(page=person.identifier):
+                gallery = section(self.page(person.identifier), "gallery")
+                tagged = re.findall(r'<span class="tagged">(.*?)</span>', gallery, re.DOTALL)
+                self.assertTrue(tagged)
+                for names in tagged:
+                    self.assertNotRegex(names, r",\s*($|<a href=\"/pt-br/photos/who/)")
+
+    def test_photo_with_only_this_person_has_no_list_of_names(self):
+        photo = Photo.objects.filter(has_unidentified_people=False, people__identifier="lia-carvalho-1996").first()
+        photo.people.set([Person.objects.get(identifier="olga-figueira-1943")])
+        gallery = section(self.page("olga-figueira-1943"), "gallery")
+
+        self.assertIn(photo.caption, gallery)
+        self.assertEqual(gallery.count('class="tagged"'), gallery.count('class="photo-link"') - 1)
 
     def test_photo_with_someone_unidentified_links_to_who_is_this(self):
         gallery = section(self.page("helena-figueira-1970"), "gallery")

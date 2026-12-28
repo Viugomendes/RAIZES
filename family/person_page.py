@@ -135,6 +135,8 @@ def build_person_page(person: Person) -> dict:
             sections.append(SectionView(key, title, html, stories))
 
     photos = list(person.photos.prefetch_related("people").select_related("place"))
+    for photo in photos:
+        photo.others = [someone for someone in photo.people.all() if someone != person]
     clips = list(person.clips.prefetch_related("people"))
     recipes = list(person.recipes.all())
     personal_places = places_of(person, photos)
