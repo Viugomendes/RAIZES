@@ -54,6 +54,10 @@ class NodeTestFiles(SimpleTestCase):
         # What the tree shows when it opens, moves or changes size.
         self.assert_node_tests_pass("tree.test.mjs")
 
+    def test_invitation_button_tests_pass(self):
+        # A second tap must not cancel the answer of the first.
+        self.assert_node_tests_pass("one-tap.test.mjs")
+
     def assert_node_tests_pass(self, name):
         tests = Path(__file__).parent / "js" / name
         completed = subprocess.run(

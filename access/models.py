@@ -5,7 +5,7 @@ import uuid
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
-from django.db import models
+from django.db import models, transaction
 from django.db.models import F
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -151,7 +151,11 @@ class Member(models.Model):
         return self.status == self.Status.ACTIVE
 
     def suspend(self) -> None:
-        self._set_status(self.Status.SUSPENDED)
+        from .invitations import cancel_unused  # it imports this module
+
+        with transaction.atomic():
+            self._set_status(self.Status.SUSPENDED)
+            cancel_unused(self)
 
     def reactivate(self) -> None:
         self._set_status(self.Status.ACTIVE)
@@ -159,3 +163,39 @@ class Member(models.Model):
     def _set_status(self, status: str) -> None:
         self.status = status
         self.save(update_fields=["status"])
+
+
+class Invitation(models.Model):
+    """A personal link that connects one device of a relative (access/invitations.py)."""
+
+    member = models.ForeignKey(
+        Member, verbose_name=_("account"), on_delete=models.CASCADE, related_name="invitations"
+    )
+    # Never the token itself: whoever reads the database cannot use it.
+    token_hash = models.CharField(_("token (hash)"), max_length=64, unique=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("invited by"),
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(_("created on"), auto_now_add=True)
+    expires_at = models.DateTimeField(_("valid until"))
+    used_at = models.DateTimeField(_("used on"), null=True)
+    cancelled_at = models.DateTimeField(_("cancelled on"), null=True)
+    device = models.ForeignKey(
+        ViewerDevice,
+        verbose_name=_("device"),
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = _("invitation")
+        verbose_name_plural = _("invitations")
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return str(self.member)

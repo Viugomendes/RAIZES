@@ -1,19 +1,23 @@
-"""Panel pages: site settings (one row), connected devices and accounts."""
+"""Panel pages: site settings (one row), connected devices, accounts and invitations."""
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import OuterRef, Subquery
-from django.http import HttpResponseRedirect
-from django.urls import reverse
+from django.http import HttpResponseNotAllowed, HttpResponseRedirect
+from django.shortcuts import get_object_or_404, render
+from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext_lazy as _
 
+from family.models import Person
+
+from . import invitations
 from .admin_site import site
 from .backends import is_suspended
 from .forms import SiteSettingsForm
-from .models import Member, SiteSettings, ViewerDevice
+from .models import Invitation, Member, SiteSettings, ViewerDevice
 
 
 @admin.register(SiteSettings, site=site)
@@ -161,6 +165,43 @@ class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
     autocomplete_fields = ("person",)
     actions = ["suspend", "reactivate"]
 
+    def get_urls(self):
+        invite = path(
+            "<str:identifier>/invite/",
+            self.admin_site.admin_view(self.invite),
+            name="access_member_invite",
+        )
+        return [invite, *super().get_urls()]
+
+    def invite(self, request, identifier):
+        """Create an invitation (and the account, the first time) and show its link.
+
+        Only in this answer: the link is not stored, logged or sent to another page.
+        """
+        if not self._is_owner(request):
+            raise PermissionDenied
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        person = get_object_or_404(Person, identifier=identifier)
+        member, _created = Member.objects.get_or_create(person=person)
+        try:
+            invitation, token = invitations.create(member, request.user)
+        except ValueError:
+            self.message_user(
+                request,
+                _("This account is suspended. Reactivate the account before inviting."),
+                messages.ERROR,
+            )
+            return HttpResponseRedirect(reverse("admin:family_person_change", args=[person.pk]))
+        context = {
+            **self.admin_site.each_context(request),
+            "title": _("Invitation for %(name)s") % {"name": person.full_name},
+            "person": person,
+            "invitation": invitation,
+            "link": invitations.link(token),
+        }
+        return render(request, "admin/access/member/invitation.html", context)
+
     def get_readonly_fields(self, request, obj=None):
         # Only the actions change the status: they say what suspending leaves open.
         if obj is None:
@@ -178,10 +219,11 @@ class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
         return actions
 
     def get_deleted_objects(self, objs, request):
-        # An account takes its devices with it, although the page of the
-        # devices lets nobody delete them.
+        # An account takes its devices and invitations with it, although their
+        # own pages let nobody delete them.
         to_delete, model_count, perms_needed, protected = super().get_deleted_objects(objs, request)
-        perms_needed.discard(ViewerDevice._meta.verbose_name)
+        for model in (ViewerDevice, Invitation):
+            perms_needed.discard(model._meta.verbose_name)
         return to_delete, model_count, perms_needed, protected
 
     def delete_model(self, request, obj):
@@ -221,3 +263,34 @@ class MemberAdmin(OwnerOnlyMixin, admin.ModelAdmin):
         self.message_user(
             request, _("Accounts reactivated: %(count)d.") % {"count": len(queryset)}, messages.SUCCESS
         )
+
+
+@admin.register(Invitation, site=site)
+class InvitationAdmin(OwnerOnlyMixin, admin.ModelAdmin):
+    """Only to look: inviting is a button on the page of each person."""
+
+    list_display = (
+        "member", "created_at", "created_by", "expires_at", "used_at", "used_device", "cancelled_at",
+    )
+    list_display_links = None
+    list_select_related = ("member__person", "created_by", "device")
+    list_per_page = 50
+
+    def changelist_view(self, request, extra_context=None):
+        # Not Django's "Select ... to view": nothing here is selected.
+        title = capfirst(Invitation._meta.verbose_name_plural)
+        return super().changelist_view(request, {"title": title, **(extra_context or {})})
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description=_("device"))
+    def used_device(self, obj):
+        device = obj.device
+        return " · ".join(filter(None, [device.browser, device.ip_prefix])) if device else None

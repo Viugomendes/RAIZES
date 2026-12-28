@@ -2253,6 +2253,32 @@ body.map-is-full {
 .enter-stay {
   margin-top: 1rem;
 }
+
+/* ---------- Personal invitation (/convite/) ---------- */
+
+.invite-form {
+  margin: 1.5rem 0 0;
+}
+
+.invite-form button {
+  width: 100%;
+  min-height: 3.4rem;
+}
+
+.invite-button {
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 1.4rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.invite-button:hover {
+  background: var(--accent-hover);
+}
 /* ---------- Dark theme: the map popups ---------- */
 /* The map tiles stay as they are; the popups follow the theme. */
 

@@ -2,12 +2,18 @@
 
 The backup wins: its data folder and its `.env` (family, secret key, e-mail)
 replace what is here. What was here is first saved in backups/.
+
+Invitations not used yet are cancelled: the backup does not know which ones were
+used or cancelled after it. The devices stay connected, unless `--desconectar`.
 """
+import datetime
+import sqlite3
 import zipfile
 from pathlib import Path, PurePosixPath
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from access.management.commands.backup import JOURNAL_SUFFIXES, make_backup
@@ -15,6 +21,27 @@ from config.env import owner_only
 
 # The data folders a backup can hold, and the database inside each one.
 FOLDERS = {"data": "raizes.sqlite3", "demo": "demo.sqlite3"}
+
+
+def close_invitations(database: Path, disconnect: bool) -> None:
+    """Edit the restored file itself: Django may be using the other data folder."""
+    # As Django stores it: in UTC, without the zone.
+    now = timezone.now().astimezone(datetime.UTC).replace(tzinfo=None).isoformat(" ")
+    connection = sqlite3.connect(database)
+    try:
+        tables = {name for (name,) in connection.execute("SELECT name FROM sqlite_master")}
+        # A backup from before accounts existed has no such tables.
+        if "access_invitation" in tables:
+            connection.execute(
+                "UPDATE access_invitation SET cancelled_at = ?"
+                " WHERE used_at IS NULL AND cancelled_at IS NULL",
+                (now,),
+            )
+        if disconnect and "access_viewerdevice" in tables:
+            connection.execute("UPDATE access_viewerdevice SET revoked = 1")
+        connection.commit()
+    finally:
+        connection.close()
 
 
 class Command(BaseCommand):
@@ -25,6 +52,11 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("archive", help=_("The backup .zip file."))
+        parser.add_argument(
+            "--desconectar",
+            action="store_true",
+            help=_("Also disconnect every device, of relatives and of visitors."),
+        )
 
     def unsafe(self, name):
         return CommandError(_("Unsafe path inside the backup: %(name)s") % {"name": name})
@@ -73,8 +105,28 @@ class Command(BaseCommand):
                 target.write_bytes(zipped.read(info))
                 if target == settings.ENV_FILE:
                     owner_only(target)
+            databases = {
+                Path(settings.ENV_FILE).parent / folder / name for folder, name in FOLDERS.items()
+            }
+            for database in databases & {target for _info, target in entries}:
+                try:
+                    close_invitations(database, options["desconectar"])
+                except sqlite3.Error as error:
+                    raise CommandError(
+                        _(
+                            "The files were restored, but the invitations could not be "
+                            "cancelled (%(error)s). Check the accounts before opening the site."
+                        )
+                        % {"error": error}
+                    )
         self.stdout.write(self.style.SUCCESS(_("Backup restored.")))
         self.stdout.write(_("Start the site again (servir), so it reads the restored .env."))
+        self.stdout.write(
+            _(
+                "Check the accounts and the devices in the panel: "
+                "somebody suspended after this backup is active again."
+            )
+        )
 
     def save_what_is_there(self, entries):
         names = {

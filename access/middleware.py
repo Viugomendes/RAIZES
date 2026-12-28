@@ -1,7 +1,7 @@
 """The view password: every page, photo and data file of the family needs it.
 
-The admin panel, the password page itself, the static files and robots.txt
-are public. Logged-in staff and the export (which asks Django for each page
+The admin panel, the password page itself, the invitations, the static files and
+robots.txt are public. Logged-in staff and the export (which asks Django for each page
 from inside the program) pass without a password. So does the device of a
 relative: every view finds who it is in `request.member` (None for a visitor).
 """
@@ -55,6 +55,7 @@ def _public_prefixes() -> tuple[str, ...]:
     return (
         reverse("access:enter"),
         reverse("access:leave"),
+        "/convite/",
         reverse("admin:index"),
         settings.STATIC_URL,
         "/robots.txt",

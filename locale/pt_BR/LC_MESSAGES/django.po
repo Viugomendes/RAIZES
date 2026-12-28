@@ -1341,3 +1341,110 @@ msgstr "Sim, sair"
 
 msgid "The panel login of this person was closed too."
 msgstr "O acesso desta pessoa ao painel também foi fechado."
+
+# --- Invitations (2026-12-28) ---
+
+msgid "Invitation"
+msgstr "Convite"
+
+msgid "invitation"
+msgstr "convite"
+
+msgid "invitations"
+msgstr "convites"
+
+msgid "device"
+msgstr "aparelho"
+
+msgid "token (hash)"
+msgstr "código (hash)"
+
+msgid "invited by"
+msgstr "convidado por"
+
+msgid "valid until"
+msgstr "válido até"
+
+msgid "used on"
+msgstr "usado em"
+
+msgid "cancelled on"
+msgstr "anulado em"
+
+msgid "Wait a little"
+msgstr "Espere um pouco"
+
+msgid "There were too many attempts. Wait 15 minutes and open the link again."
+msgstr "Foram tentativas demais. Espere 15 minutos e abra o link de novo."
+
+msgid "This invitation no longer works"
+msgstr "Este convite não funciona mais"
+
+msgid "Each invitation works only once and for 7 days. Ask the person who sent it to you for a new one."
+msgstr "Cada convite funciona só uma vez e por 7 dias. Peça um novo a quem enviou este para você."
+
+msgid "Invitation for %(name)s"
+msgstr "Convite para %(name)s"
+
+msgid "The panel is open in this browser, so the invitation cannot be used here. It is still good: send the link to your relative, to open it on their phone."
+msgstr "O painel está aberto neste navegador, por isso o convite não pode ser usado aqui. Ele continua valendo: envie o link ao seu familiar, para abrir no celular dele."
+
+msgid "You are now %(current)s."
+msgstr "Agora você é %(current)s."
+
+msgid "Change to %(full_name)s?"
+msgstr "Mudar para %(full_name)s?"
+
+msgid "If you change, this device will no longer open the site as %(current)s. To come back, a new invitation will be needed."
+msgstr "Se você mudar, este aparelho não vai mais abrir o site como %(current)s. Para voltar, vai ser preciso um novo convite."
+
+msgid "No, I am %(current)s"
+msgstr "Não, eu sou %(current)s"
+
+msgid "Yes, I am %(full_name)s"
+msgstr "Sim, eu sou %(full_name)s"
+
+msgid "Hello, %(name)s!"
+msgstr "Olá, %(name)s!"
+
+msgid "This invitation is only for you. Tap the button to see the family site."
+msgstr "Este convite é só para você. Toque no botão para ver o site da família."
+
+msgid "Enter"
+msgstr "Entrar"
+
+msgid "Invite to the site"
+msgstr "Convidar para o site"
+
+msgid "Copy this link and send it only to this person:"
+msgstr "Copie este link e envie só para esta pessoa:"
+
+msgid "Copy it now: for safety, this page does not show it again."
+msgstr "Copie agora: por segurança, esta página não mostra o link de novo."
+
+msgid "It works only once, until %(date)s."
+msgstr "Funciona só uma vez, até %(date)s."
+
+msgid "The earlier links of this person that were not used no longer work."
+msgstr "Os links anteriores desta pessoa que não foram usados não funcionam mais."
+
+msgid "Do not open it in this browser: it is for the phone of your relative."
+msgstr "Não abra neste navegador: o link é para o celular do seu familiar."
+
+msgid "Back to the person"
+msgstr "Voltar para a pessoa"
+
+msgid "This account is suspended. Reactivate the account before inviting."
+msgstr "Esta conta está suspensa. Reative a conta antes de convidar."
+
+msgid "Also disconnect every device, of relatives and of visitors."
+msgstr "Desconecta também todos os aparelhos, de familiares e de visitas."
+
+msgid "Check the accounts and the devices in the panel: somebody suspended after this backup is active again."
+msgstr "Confira as contas e os aparelhos no painel: alguém que foi suspenso depois desta cópia está ativo de novo."
+
+msgid "Home"
+msgstr "Início"
+
+msgid "The files were restored, but the invitations could not be cancelled (%(error)s). Check the accounts before opening the site."
+msgstr "Os arquivos foram restaurados, mas os convites não puderam ser anulados (%(error)s). Confira as contas antes de abrir o site."

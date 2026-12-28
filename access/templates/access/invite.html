@@ -1,0 +1,47 @@
+{% load i18n static %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  {# WhatsApp shows this title in its preview: never the name of the person. #}
+  <title>{% translate "Invitation" %} · {% if family_name %}{{ family_name }} · {% endif %}Raízes</title>
+  <script src="{% static 'js/theme.js' %}"></script>
+  <link rel="icon" href="{% static 'icons/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+  <script src="{% static 'js/one-tap.js' %}" defer></script>
+</head>
+<body class="enter-page">
+  <main class="enter-door">
+    <img class="enter-mark" src="{% static 'icons/favicon.svg' %}" alt="" width="72" height="72">
+    {% if state == "wait" %}
+      <h1>{% translate "Wait a little" %}</h1>
+      <p>{% translate "There were too many attempts. Wait 15 minutes and open the link again." %}</p>
+    {% elif state == "refused" %}
+      <h1>{% translate "This invitation no longer works" %}</h1>
+      <p>{% translate "Each invitation works only once and for 7 days. Ask the person who sent it to you for a new one." %}</p>
+    {% elif state == "panel" %}
+      <h1>{% blocktranslate %}Invitation for {{ name }}{% endblocktranslate %}</h1>
+      <p class="notice">{% translate "The panel is open in this browser, so the invitation cannot be used here. It is still good: send the link to your relative, to open it on their phone." %}</p>
+    {% elif state == "switch" %}
+      <h1>{% blocktranslate %}You are now {{ current }}.{% endblocktranslate %}</h1>
+      <p>{% blocktranslate %}Change to {{ full_name }}?{% endblocktranslate %}</p>
+      <p class="enter-lead">{% blocktranslate %}If you change, this device will no longer open the site as {{ current }}. To come back, a new invitation will be needed.{% endblocktranslate %}</p>
+      <a class="enter-already" href="{% url 'family:home' %}">{% blocktranslate %}No, I am {{ current }}{% endblocktranslate %}</a>
+      <form class="invite-form" method="post" data-one-tap>
+        {% csrf_token %}
+        <input type="hidden" name="switch" value="1">
+        <button type="submit" class="leave-button">{% blocktranslate %}Yes, I am {{ full_name }}{% endblocktranslate %}</button>
+      </form>
+    {% else %}
+      <h1>{% blocktranslate %}Hello, {{ name }}!{% endblocktranslate %}</h1>
+      <p>{% translate "This invitation is only for you. Tap the button to see the family site." %}</p>
+      <form class="invite-form" method="post" data-one-tap>
+        {% csrf_token %}
+        <button type="submit" class="invite-button">{% translate "Enter" %}</button>
+      </form>
+      <p class="enter-help">{% translate "This device stays connected for a year." %}</p>
+    {% endif %}
+  </main>
+</body>
+</html>

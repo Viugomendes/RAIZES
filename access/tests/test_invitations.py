@@ -1,0 +1,582 @@
+"""Personal invitations: the link that makes a relative's phone theirs."""
+import datetime
+import hashlib
+import re
+import sqlite3
+import zipfile
+from unittest import mock
+
+from django.contrib.auth import SESSION_KEY as AUTH_SESSION_KEY
+from django.core.management import CommandError
+from django.db import OperationalError, connection
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+
+from access import invitations, ratelimit
+from access.devices import connect
+from access.middleware import SESSION_KEY
+from access.models import Invitation, Member, SiteSettings, ViewerDevice
+from access.roles import ADMINISTRATORS, REVIEWERS
+from access.tests import clear_caches
+from access.tests.test_admin_login import make_staff
+from access.tests.test_commands import TempProject, run
+from access.tests.test_members import make_member
+from family.models import Person
+
+YEAR = 365 * 24 * 60 * 60
+ENTER = "Entrar"
+REFUSED = "Este convite não funciona mais"
+
+
+def path(token):
+    return f"/convite/{token}/"
+
+
+class TokenTests(TestCase):
+    def setUp(self):
+        self.member = make_member()
+
+    def test_only_the_hash_is_stored(self):
+        owner = make_staff(superuser=True)
+
+        invitation, token = invitations.create(self.member, owner)
+
+        invitation.refresh_from_db()
+        self.assertGreaterEqual(len(token), 43)  # 256 bits in base64
+        self.assertEqual(invitation.token_hash, hashlib.sha256(token.encode()).hexdigest())
+        self.assertNotIn(token, [str(value) for value in vars(invitation).values()])
+        self.assertEqual(invitation.created_by, owner)
+        self.assertEqual(invitations.find(token), invitation)
+        self.assertAlmostEqual(
+            invitation.expires_at,
+            timezone.now() + datetime.timedelta(days=7),
+            delta=datetime.timedelta(minutes=1),
+        )
+
+    def test_a_new_invitation_cancels_the_previous(self):
+        other, others_token = invitations.create(make_member("Bento"), None)
+        _first, first_token = invitations.create(self.member, None)
+        second, second_token = invitations.create(self.member, None)
+
+        self.assertIsNone(invitations.find(first_token))
+        self.assertEqual(invitations.find(second_token), second)
+        self.assertEqual(invitations.find(others_token), other)
+
+    def test_suspending_cancels_unused_invitations(self):
+        invitation, token = invitations.create(self.member, None)
+
+        self.member.suspend()
+        self.member.reactivate()
+
+        invitation.refresh_from_db()
+        self.assertIsNotNone(invitation.cancelled_at)
+        self.assertIsNone(invitations.find(token))
+
+    def test_a_used_invitation_is_not_marked_as_cancelled(self):
+        invitation, _token = invitations.create(self.member, None)
+        invitations.spend(invitation)
+
+        self.assertEqual(invitations.cancel_unused(self.member), 0)
+
+    def test_a_suspended_member_cannot_be_invited(self):
+        stale = Member.objects.get(pk=self.member.pk)
+        self.member.suspend()
+
+        # Also with a copy of the account read before the suspension.
+        for member in (self.member, stale):
+            with self.assertRaises(ValueError):
+                invitations.create(member, None)
+        self.assertFalse(Invitation.objects.exists())
+
+    def test_two_taps_at_once_create_one_device(self):
+        _invitation, token = invitations.create(self.member, None)
+        # Both taps found it usable before either one spent it.
+        first, second = invitations.find(token), invitations.find(token)
+
+        self.assertIs(invitations.spend(first), True)
+        self.assertIs(invitations.spend(second), False)
+
+    def test_what_closed_meanwhile_is_not_spent(self):
+        now = timezone.now()
+        for change in ("cancelled", "expired", "suspended"):
+            with self.subTest(change=change):
+                invitation, _token = invitations.create(self.member, None)
+                row = Invitation.objects.filter(pk=invitation.pk)
+                if change == "cancelled":
+                    row.update(cancelled_at=now)
+                elif change == "expired":
+                    row.update(expires_at=now)
+                else:
+                    # Only the status, so that nothing but it refuses.
+                    Member.objects.update(status=Member.Status.SUSPENDED)
+
+                self.assertIs(invitations.spend(invitation), False)
+                invitation.refresh_from_db()
+                self.assertIsNone(invitation.used_at)
+
+    def test_the_link_uses_the_public_address(self):
+        with override_settings(RAIZES_PUBLIC_URL="https://familia.example.org"):
+            self.assertEqual(invitations.link("abc"), "https://familia.example.org/convite/abc/")
+        with override_settings(RAIZES_PUBLIC_URL=""):
+            self.assertEqual(invitations.link("abc"), "http://localhost:8000/convite/abc/")
+
+
+@override_settings(RAIZES_VIEW_GATE=True)
+class InvitePageTests(TestCase):
+    """No family password is set in these tests: an invitation does not need one."""
+
+    def setUp(self):
+        clear_caches()
+        self.addCleanup(clear_caches)
+        self.member = make_member()
+        self.invitation, self.token = invitations.create(self.member, None)
+        self.url = path(self.token)
+
+    def assert_not_spent(self):
+        self.invitation.refresh_from_db()
+        self.assertIsNone(self.invitation.used_at)
+        self.assertEqual(invitations.find(self.token), self.invitation)
+
+    def connect_as(self, member):
+        """This browser becomes the member's, by an invitation of their own."""
+        _invitation, token = invitations.create(member, None)
+        self.assertRedirects(
+            self.client.post(path(token), {"switch": "1"}), "/", fetch_redirect_response=False
+        )
+        return ViewerDevice.objects.get(pk=self.client.session[SESSION_KEY])
+
+    def test_opening_the_link_does_not_spend_it(self):
+        for _time in range(2):
+            response = self.client.get(self.url)
+            self.assertContains(response, ENTER)
+            self.assertContains(response, "csrfmiddlewaretoken")
+        self.client.head(self.url)
+        self.assert_not_spent()
+
+        self.assertEqual(self.client.post(self.url).status_code, 302)
+
+    def test_the_title_has_no_name(self):
+        html = self.client.get(self.url).content.decode()
+
+        head, body = html.split("</head>")
+        self.assertRegex(head, r"<title>[^<]+</title>")
+        self.assertNotIn("Lia", head)
+        self.assertIn("Lia", body)
+
+    def test_the_button_connects_the_device_for_a_year(self):
+        session = self.client.session
+        session["before"] = "kept"
+        session.save()
+        self.client.cookies["sessionid"] = session.session_key
+
+        response = self.client.post(self.url, HTTP_USER_AGENT="Firefox Android")
+
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+        device = ViewerDevice.objects.get()
+        self.assertEqual(device.member, self.member)
+        self.assertEqual(device.browser, "Firefox · Android")
+        self.assertNotEqual(self.client.session.session_key, session.session_key)
+        self.assertEqual(self.client.session[SESSION_KEY], str(device.pk))
+        self.assertEqual(self.client.session.get_expiry_age(), YEAR)
+        self.assertNotIn(AUTH_SESSION_KEY, self.client.session)
+        self.invitation.refresh_from_db()
+        self.assertEqual(self.invitation.device, device)
+        self.assertIsNotNone(self.invitation.used_at)
+        self.assertEqual(self.client.get("/pt-br/").wsgi_request.member, self.member)
+
+    def test_a_second_use_is_refused(self):
+        self.client.post(self.url)
+        stranger = self.client_class()
+
+        self.assertContains(stranger.get(self.url), REFUSED, status_code=404)
+        self.assertContains(stranger.post(self.url), REFUSED, status_code=404)
+
+        self.assertEqual(ViewerDevice.objects.count(), 1)
+        self.assertNotIn(SESSION_KEY, stranger.session)
+
+    def test_expired_cancelled_unknown_and_suspended_look_the_same(self):
+        now = timezone.now()
+        tokens = {"unknown": "x" * 43}
+        for name, change in (
+            ("used", {"used_at": now}),
+            ("expired", {"expires_at": now}),
+            ("cancelled", {"cancelled_at": now}),
+            ("suspended", {}),
+        ):
+            member = make_member(name)
+            invitation, tokens[name] = invitations.create(member, None)
+            if change:
+                Invitation.objects.filter(pk=invitation.pk).update(**change)
+            else:
+                Member.objects.filter(pk=member.pk).update(status=Member.Status.SUSPENDED)
+
+        answers = set()
+        for name, token in tokens.items():
+            for method in ("get", "post"):
+                with self.subTest(name=name, method=method):
+                    response = getattr(self.client_class(), method)(path(token))
+                    self.assertEqual(response.status_code, 404)
+                    answers.add(response.content)
+        self.assertEqual(len(answers), 1)
+        self.assertIn(REFUSED, answers.pop().decode())
+        self.assertFalse(ViewerDevice.objects.exists())
+
+    def test_a_suspension_between_opening_and_tapping_wins(self):
+        self.client.get(self.url)
+        self.member.suspend()
+
+        self.assertEqual(self.client.post(self.url).status_code, 404)
+
+        self.assertFalse(ViewerDevice.objects.exists())
+
+    def test_a_second_tap_on_the_same_phone_opens_the_site(self):
+        # With the real CSRF check: the first tap has already changed the token.
+        phone = self.client_class(enforce_csrf_checks=True)
+        html = phone.get(self.url).content.decode()
+        form = {"csrfmiddlewaretoken": re.search(r'csrfmiddlewaretoken" value="(\w+)"', html)[1]}
+
+        for _tap in range(2):
+            response = phone.post(self.url, form)
+            self.assertRedirects(response, "/", fetch_redirect_response=False)
+        self.assertRedirects(phone.get(self.url), "/", fetch_redirect_response=False)
+
+        self.assertEqual(ViewerDevice.objects.count(), 1)
+
+    def test_another_member_on_this_phone_is_asked_first(self):
+        old = self.connect_as(make_member("Bento"))
+
+        for method in ("get", "post"):
+            with self.subTest(method=method):
+                response = getattr(self.client, method)(self.url)
+                self.assertContains(response, "Agora você é Bento Figueira Carvalho.")
+                self.assertContains(response, "Mudar para Lia Figueira Carvalho?")
+                self.assertContains(response, 'name="switch" value="1"')
+                self.assert_not_spent()
+                self.assertEqual(self.client.session[SESSION_KEY], str(old.pk))
+
+        response = self.client.post(self.url, {"switch": "1"})
+
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+        old.refresh_from_db()
+        self.assertTrue(old.revoked)
+        self.assertEqual(self.client.get("/pt-br/").wsgi_request.member, self.member)
+
+    def test_the_phone_of_a_suspended_member_is_asked_too(self):
+        # Its device comes back with the account: it is not replaced in silence.
+        bento = make_member("Bento")
+        self.connect_as(bento)
+        bento.suspend()
+
+        self.assertContains(self.client.post(self.url), 'name="switch" value="1"')
+
+        self.assert_not_spent()
+
+    def test_the_same_member_is_not_asked(self):
+        old = self.connect_as(self.member)
+        _invitation, token = invitations.create(self.member, None)
+
+        self.assertNotContains(self.client.get(path(token)), 'name="switch"')
+        self.assertEqual(self.client.post(path(token)).status_code, 302)
+
+        old.refresh_from_db()
+        self.assertTrue(old.revoked)
+
+    def test_a_visitor_becomes_the_member(self):
+        SiteSettings.get().set_view_password("bolo-de-fuba")
+        self.client.post("/entrar/", {"password": "bolo-de-fuba", "next": "/"})
+        visitor = ViewerDevice.objects.get()
+
+        self.assertEqual(self.client.post(self.url).status_code, 302)
+
+        visitor.refresh_from_db()
+        self.assertTrue(visitor.revoked)
+        self.assertEqual(self.client.get("/pt-br/").wsgi_request.member, self.member)
+
+    def test_the_panel_session_does_not_spend_it(self):
+        for number, superuser in enumerate((True, False)):
+            with self.subTest(superuser=superuser):
+                self.client.force_login(
+                    make_staff(f"tia{number}@example.com", f"tia{number}", superuser=superuser)
+                )
+                for method, data in (("get", {}), ("post", {}), ("post", {"switch": "1"})):
+                    response = getattr(self.client, method)(self.url, data)
+                    self.assertContains(response, "O painel está aberto neste navegador")
+                    self.assertNotContains(response, "<form")
+                    self.assertNotContains(response, "<button type=\"submit\"")
+                self.assert_not_spent()
+                self.assertFalse(ViewerDevice.objects.exists())
+
+    def test_a_failure_leaves_neither_a_spent_invitation_nor_a_device(self):
+        old = self.connect_as(make_member("Bento"))
+        cookie = self.client.cookies["sessionid"].value
+        before = dict(self.client.session)
+        self.client.raise_request_exception = False
+
+        def connect_and_fail(*args, **kwargs):
+            connect(*args, **kwargs)  # the session is already renewed
+            raise OperationalError
+
+        for name, failure in (("before", OperationalError), ("after", connect_and_fail)):
+            with (
+                self.subTest(fails=name),
+                mock.patch("access.invitations.connect", side_effect=failure),
+                self.assertLogs("django.request", "ERROR"),
+            ):
+                response = self.client.post(self.url, {"switch": "1"})
+                self.assertEqual(response.status_code, 500)
+            with self.subTest(after=name):
+                # What the request holds, not only what the browser got.
+                self.assertEqual(dict(response.wsgi_request.session), before)
+                self.assertEqual(self.client.cookies["sessionid"].value, cookie)
+                self.assertEqual(dict(self.client.session), before)
+                self.assertEqual(ViewerDevice.objects.get(), old)
+                self.assertFalse(ViewerDevice.objects.get().revoked)
+                self.assert_not_spent()
+
+        self.assertEqual(self.client.post(self.url, {"switch": "1"}).status_code, 302)
+
+    def test_csrf_is_required(self):
+        phone = self.client_class(enforce_csrf_checks=True)
+        phone.get(self.url)
+
+        with self.assertLogs("django.security.csrf", "WARNING"):
+            self.assertEqual(phone.post(self.url).status_code, 403)
+
+        self.assert_not_spent()
+        self.assertFalse(ViewerDevice.objects.exists())
+
+    def test_too_many_wrong_tokens_wait(self):
+        for _attempt in range(ratelimit.LIMIT):
+            self.assertEqual(self.client.post(path("wrong")).status_code, 404)
+
+        response = self.client.post(self.url)
+
+        self.assertContains(response, "Espere 15 minutos", status_code=429)
+        self.assert_not_spent()
+        # Another address is not affected, nor is the family password.
+        other = self.client.post(self.url, REMOTE_ADDR="10.0.0.9")
+        self.assertEqual(other.status_code, 302)
+        self.assertFalse(ratelimit.attempt("enter", "127.0.0.1"))
+
+    def test_a_good_tap_does_not_forget_the_wrong_ones(self):
+        with mock.patch("access.ratelimit.clear") as clear:
+            self.assertEqual(self.client.post(self.url).status_code, 302)
+
+        clear.assert_not_called()
+
+    def test_the_page_works_without_a_family_password(self):
+        self.assertFalse(SiteSettings.get().has_view_password)
+
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        self.assertEqual(self.client.post(self.url).status_code, 302)
+        self.assertEqual(self.client.get("/pt-br/").status_code, 200)
+
+    def test_the_headers_of_every_answer(self):
+        for name, response in (
+            ("ready", self.client.get(self.url)),
+            ("refused", self.client.get(path("wrong"))),
+            ("spent", self.client.post(self.url)),
+        ):
+            with self.subTest(answer=name):
+                self.assertEqual(response["Cache-Control"], "private, no-store")
+                self.assertEqual(response["Referrer-Policy"], "same-origin")
+                self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
+                self.assertIn("default-src 'self'", response["Content-Security-Policy"])
+
+    def test_referrer_policy_is_same_origin(self):
+        self.assertEqual(self.client.get(self.url)["Referrer-Policy"], "same-origin")
+        for other in ("/entrar/", "/painel/login/", "/robots.txt"):
+            with self.subTest(path=other):
+                self.assertEqual(
+                    self.client.get(other)["Referrer-Policy"], "strict-origin-when-cross-origin"
+                )
+
+    def test_the_page_speaks_spanish(self):
+        response = self.client.get(self.url, HTTP_ACCEPT_LANGUAGE="es")
+
+        self.assertContains(response, '<html lang="es">')
+        self.assertContains(response, "¡Hola, Lia!")
+
+
+class InvitePanelTests(TestCase):
+    def setUp(self):
+        self.person = Person.objects.create(given_name="Dalva", surname="Oliveira")
+        self.url = f"/painel/access/member/{self.person.identifier}/invite/"
+        self.page = reverse("admin:family_person_change", args=[self.person.pk])
+
+    def test_only_the_owner_can_invite(self):
+        self.assertEqual(self.client.post(self.url).status_code, 302)  # to the login
+        for number, name in enumerate((ADMINISTRATORS, REVIEWERS)):
+            with self.subTest(group=name):
+                self.client.force_login(
+                    make_staff(f"tia{number}@example.com", f"tia{number}", group=name)
+                )
+                self.assertEqual(self.client.post(self.url).status_code, 403)
+        self.assertFalse(Member.objects.exists())
+
+    def test_inviting_from_the_person_page(self):
+        owner = make_staff(superuser=True)
+        self.client.force_login(owner)
+        self.assertContains(self.client.get(self.page), f'action="{self.url}"')
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        member = Member.objects.get()
+        self.assertEqual(member.person, self.person)
+        token = re.search(r'value="http://localhost:8000/convite/([\w-]+)/"', response.content.decode())[1]
+        self.assertContains(response, "readonly")
+        self.assertEqual(invitations.find(token).member, member)
+        self.assertEqual(invitations.find(token).created_by, owner)
+        # Shown once: nowhere else in the panel, and not kept in the session.
+        for url in (
+            self.page,
+            reverse("admin:access_member_change", args=[member.pk]),
+            reverse("admin:access_invitation_changelist"),
+        ):
+            self.assertNotContains(self.client.get(url), token)
+        self.assertNotIn(token, str(dict(self.client.session)))
+
+        self.client.post(self.url)
+        self.assertEqual(Member.objects.count(), 1)
+        self.assertIsNone(invitations.find(token))
+
+    def test_a_get_invites_nobody(self):
+        self.client.force_login(make_staff(superuser=True))
+
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        unknown = self.client.post("/painel/access/member/ninguem-1900/invite/")
+        self.assertEqual(unknown.status_code, 404)
+
+        self.assertFalse(Member.objects.exists())
+
+    def test_a_suspended_account_is_not_invited(self):
+        self.client.force_login(make_staff(superuser=True))
+        Member.objects.create(person=self.person).suspend()
+
+        response = self.client.post(self.url, follow=True)
+
+        self.assertRedirects(response, self.page)
+        self.assertContains(response, "Reative a conta antes de convidar")
+        self.assertFalse(Invitation.objects.exists())
+
+    def test_the_invite_button_is_hidden_from_the_roles(self):
+        for number, name in enumerate((ADMINISTRATORS, REVIEWERS)):
+            with self.subTest(group=name):
+                self.client.force_login(
+                    make_staff(f"tia{number}@example.com", f"tia{number}", group=name)
+                )
+                response = self.client.get(self.page)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotContains(response, "/invite/")
+
+    def test_the_owner_sees_which_device_used_each_invitation(self):
+        member = Member.objects.create(person=self.person)
+        _invitation, token = invitations.create(member, None)
+        self.client_class().post(path(token), HTTP_USER_AGENT="Firefox Android")
+        listing = reverse("admin:access_invitation_changelist")
+        self.client.force_login(make_staff(superuser=True))
+
+        response = self.client.get(listing)
+
+        self.assertContains(response, "Dalva Oliveira")
+        self.assertContains(response, "Firefox · Android · 127.0.0.x")
+
+        self.client.force_login(make_staff("tia@example.com", "tia", group=ADMINISTRATORS))
+        self.assertEqual(self.client.get(listing).status_code, 403)
+
+    def test_the_owner_deletes_an_account_with_invitations(self):
+        self.client.force_login(make_staff(superuser=True))
+        member = Member.objects.create(person=self.person)
+        invitations.create(member, None)
+
+        self.client.post(
+            reverse("admin:access_member_delete", args=[member.pk]), {"post": "yes"}
+        )
+
+        self.assertFalse(Member.objects.exists())
+        self.assertFalse(Invitation.objects.exists())
+
+
+class RestoreTests(TempProject, TestCase):
+    """The backup is edited as a file: it may belong to the other data folder."""
+
+    NOTICE = "alguém que foi suspenso depois desta cópia está ativo de novo"
+
+    def backup(self, *tables):
+        """A backup whose database has these tables, as the migrations make them."""
+        source = self.root / "source.sqlite3"
+        database = sqlite3.connect(source)
+        with connection.cursor() as cursor:
+            for table in tables:
+                cursor.execute("select sql from sqlite_master where name = %s", [table])
+                database.execute(cursor.fetchone()[0])
+        if "access_invitation" in tables:
+            for name, used_at in (("waiting", None), ("used", "2026-12-01 10:00:00")):
+                database.execute(
+                    "insert into access_invitation"
+                    " (token_hash, created_at, expires_at, used_at, member_id)"
+                    " values (?, '2026-12-01 09:00:00', '2099-01-01 00:00:00', ?, 1)",
+                    (name, used_at),
+                )
+        if "access_viewerdevice" in tables:
+            for number in range(2):
+                database.execute(
+                    "insert into access_viewerdevice"
+                    " (id, name, browser, ip_prefix, password_version, created_at, last_seen, revoked)"
+                    " values (?, '', '', '', 1, '2026-12-01', '2026-12-01', 0)",
+                    (str(number),),
+                )
+        database.execute("create table person (name text)")
+        database.commit()
+        database.close()
+        archive = self.root / "raizes-2026-12-01-000000.zip"
+        with zipfile.ZipFile(archive, "w") as zipped:
+            zipped.write(source, "data/raizes.sqlite3")
+        return str(archive)
+
+    def rows(self, query):
+        database = sqlite3.connect(self.data / "raizes.sqlite3")
+        try:
+            return database.execute(query).fetchall()
+        finally:
+            database.close()
+
+    def test_restoring_cancels_unused_invitations(self):
+        output = run("restaurar", self.backup("access_invitation", "access_viewerdevice"))
+
+        cancelled = dict(self.rows("select token_hash, cancelled_at from access_invitation"))
+        self.assertIsNone(cancelled["used"])
+        # The same way Django writes it: in UTC, without the zone.
+        self.assertAlmostEqual(
+            parse_datetime(cancelled["waiting"]).replace(tzinfo=datetime.UTC),
+            timezone.now(),
+            delta=datetime.timedelta(minutes=1),
+        )
+        self.assertIn(self.NOTICE, output)
+
+    def test_restoring_keeps_devices_unless_asked(self):
+        archive = self.backup("access_invitation", "access_viewerdevice")
+
+        for options, revoked in (([], 0), (["--desconectar"], 1)):
+            with self.subTest(options=options):
+                run("restaurar", archive, *options)
+                self.assertEqual(
+                    self.rows("select revoked from access_viewerdevice"), [(revoked,)] * 2
+                )
+
+    def test_restoring_an_old_backup_without_these_tables(self):
+        output = run("restaurar", self.backup(), "--desconectar")
+
+        self.assertEqual(self.rows("select name from sqlite_master"), [("person",)])
+        self.assertIn(self.NOTICE, output)
+
+    def test_a_damaged_database_is_not_restored_in_silence(self):
+        archive = self.root / "raizes-2026-12-01-000000.zip"
+        with zipfile.ZipFile(archive, "w") as zipped:
+            zipped.writestr("data/raizes.sqlite3", "not a database")
+
+        with self.assertRaisesMessage(CommandError, "os convites não puderam ser anulados"):
+            run("restaurar", str(archive))

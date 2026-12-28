@@ -38,6 +38,9 @@ class SecurityHeadersMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
+        # The one header a view may choose: the invitation page needs its own.
+        referrer = response.headers.get("Referrer-Policy", HEADERS["Referrer-Policy"])
         for name, value in HEADERS.items():
             response.headers[name] = value
+        response.headers["Referrer-Policy"] = referrer
         return response

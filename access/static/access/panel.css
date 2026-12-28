@@ -62,6 +62,35 @@
   display: none;
 }
 
+/* "Invite to the site" on the page of a person, and the page with the link. */
+.object-tools form {
+  display: inline;
+}
+.raizes-invite {
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border: 0;
+  border-radius: 22px;
+  background: var(--button-bg, #417690);
+  color: var(--button-fg, #fff);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.raizes-invite:hover {
+  background: var(--button-hover-bg, #205067);
+}
+.raizes-invitation input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 48rem;
+  min-height: 44px;
+  font-size: 1rem;
+}
+.raizes-invitation li {
+  font-size: 0.9375rem;
+}
+
 /* Phones: every link, button and field at least 44px tall, text at least 14px. */
 @media (max-width: 767px) {
   #user-tools {

@@ -1,0 +1,14 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+{% comment %} Only the owner invites (the view checks it too: access/admin.py). {% endcomment %}
+{% block object-tools-items %}
+{{ block.super }}
+{% if user.is_superuser %}
+<li>
+  <form method="post" action="{% url 'admin:access_member_invite' original.identifier %}">
+    {% csrf_token %}
+    <button type="submit" class="raizes-invite">{% translate "Invite to the site" %}</button>
+  </form>
+</li>
+{% endif %}
+{% endblock %}

@@ -372,18 +372,20 @@ class BackupTests(TempProject, TestCase):
 
     def test_a_real_family_backup_is_restored_where_the_invented_one_is_loaded(self):
         # On a new computer the invented family (demo/) is loaded until .env says otherwise.
+        self.fill()
         archive = self.root / "raizes-2026-01-01-000000.zip"
         with zipfile.ZipFile(archive, "w") as zipped:
-            zipped.writestr("data/raizes.sqlite3", "real family")
+            zipped.write(self.data / "raizes.sqlite3", "data/raizes.sqlite3")
             zipped.writestr(".env", "RAIZES_DATASET=real\n")
         # A fresh copy: only the secret key made by the first command.
+        self.empty_data()
         self.env.write_text("RAIZES_SECRET_KEY='new-computer'\n", "utf-8")
         demo = self.root / "demo"
         demo.mkdir()
         with override_settings(DATA_DIR=demo, DATABASE_FILE=demo / "demo.sqlite3"):
             run("restaurar", str(archive))
 
-        self.assertEqual((self.data / "raizes.sqlite3").read_text("utf-8"), "real family")
+        self.assertEqual(self.rows(), [("Ana",), ("Rui",)])
         self.assertEqual(self.env.read_text("utf-8"), "RAIZES_DATASET=real\n")
 
     def test_restore_removes_old_journal_files_of_the_database(self):

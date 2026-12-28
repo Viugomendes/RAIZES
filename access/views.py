@@ -1,4 +1,4 @@
-"""The password page (/entrar/), leaving (/sair/) and robots.txt."""
+"""The password page (/entrar/), leaving (/sair/), invitations (/convite/) and robots.txt."""
 import re
 from urllib.parse import urlencode
 
@@ -8,9 +8,10 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import translation
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_POST
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
+from django.views.decorators.http import require_http_methods, require_POST
 
-from . import ratelimit
+from . import invitations, ratelimit
 from .devices import connect
 from .middleware import (
     SESSION_KEY,
@@ -26,6 +27,7 @@ from .models import SiteSettings, ViewerDevice
 _SAFE_NEXT = re.compile(r"/(?![/\\])[\x21-\x7e]*")
 NAME_MAX = 80
 SCOPE = "enter"
+INVITE_SCOPE = "invite"
 
 
 def safe_next(value: str) -> str:
@@ -117,6 +119,58 @@ def leave(request):
     request.session.pop(SESSION_KEY, None)
     devices.update(revoked=True)
     return redirect(f"{reverse('access:enter')}?{urlencode({'lang': language})}")
+
+
+@csrf_exempt  # _answer_invitation checks it
+@require_http_methods(["GET", "HEAD", "POST"])
+def invite(request, token):
+    """A personal invitation. Opening it shows a button; only the button spends it."""
+    device = current_device(request)
+    # The second tap of whoever just entered. Before the CSRF check, because the
+    # first tap changed the token of the form; it changes nothing.
+    if device is not None and invitations.was_used_by(token, device):
+        response = redirect("/")
+    else:
+        response = _answer_invitation(request, token)
+    # The address holds the token: no other site may learn it.
+    response.headers["Referrer-Policy"] = "same-origin"
+    return private(response)
+
+
+@csrf_protect
+def _answer_invitation(request, token):
+    if request.method == "POST" and ratelimit.attempt(INVITE_SCOPE, ratelimit.client_ip(request)):
+        return _invite_page(request, "wait", status=429)
+    invitation = invitations.find(token)
+    if invitation is None:
+        return _invite_page(request, "refused", status=404)
+    names = {"name": invitation.member.person.given_name, "full_name": str(invitation.member)}
+    # The panel's login would give the relative 12 hours instead of a year.
+    if request.user.is_active and request.user.is_staff:
+        return _invite_page(request, "panel", names)
+    current = _member_of_this_browser(request)
+    must_ask = current is not None and current != invitation.member
+    if request.method == "POST" and (not must_ask or request.POST.get("switch") == "1"):
+        if invitations.accept(request, invitation):
+            return redirect("/")
+        return _invite_page(request, "refused", status=404)
+    if must_ask:
+        return _invite_page(request, "switch", {**names, "current": str(current)})
+    return _invite_page(request, "ready", names)
+
+
+def _invite_page(request, state, context=None, status=200):
+    return render(request, "access/invite.html", {"state": state, **(context or {})}, status=status)
+
+
+def _member_of_this_browser(request):
+    """Also while suspended: the device comes back when the account does."""
+    device_id = request.session.get(SESSION_KEY)
+    if not is_device_id(device_id):
+        return None
+    devices = ViewerDevice.objects.select_related("member__person")
+    device = devices.filter(pk=device_id, revoked=False).first()
+    return device.member if device is not None else None
 
 
 def robots(request):
