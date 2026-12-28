@@ -5,8 +5,8 @@
 
 {% block content %}
   <h1>{% translate "Who is this?" %}</h1>
-  <p class="muted">{% translate "In these photos there is someone nobody has identified yet. If you know who it is, tell the person who takes care of the site." %}</p>
   {% if photos %}
+    <p class="muted">{% translate "In these photos there is someone nobody has identified yet. If you know who it is, tell the person who takes care of the site." %}</p>
     <ul class="photo-grid">
       {% for photo in photos %}
         <li>

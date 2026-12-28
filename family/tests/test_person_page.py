@@ -371,6 +371,14 @@ class OtherPagesTests(PersonPageTestCase):
             with self.subTest(photo=photo.caption):
                 self.assertEqual(f"/media/v/480/{photo.image.name}.jpg" in html, photo.has_unidentified_people)
 
+    def test_who_is_this_with_everybody_identified_asks_nothing(self):
+        Photo.objects.update(has_unidentified_people=False)
+
+        html = self.client.get("/pt-br/photos/who/").content.decode()
+
+        self.assertIn("já foi identificado", html)
+        self.assertNotIn("ninguém identificou", html)
+
     def test_place_link_in_a_text_opens_the_map(self):
         html = self.page("lia-carvalho-1996")
 
