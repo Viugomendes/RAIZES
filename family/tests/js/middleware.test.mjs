@@ -291,6 +291,23 @@ test("an instance blocks by itself while KV still answers with an old count", as
   assert.equal((await login(PASSWORD, { env: { RAIZES_KV: kv } })).response.status, 429);
 });
 
+test("when KV fails the password still works and wrong ones are still limited", async () => {
+  const fail = async () => {
+    throw new Error("KV daily quota exceeded");
+  };
+  const allFails = { get: fail, put: fail, delete: fail };
+  const onlyReads = { ...fakeKV(), put: fail, delete: fail }; // each quota runs out on its own
+  for (const kv of [allFails, onlyReads]) {
+    resetMemory();
+    const env = { RAIZES_KV: kv };
+    assert.equal((await login(PASSWORD, { env })).response.status, 303);
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await login("errada", { env })).response.status, 401);
+    }
+    assert.equal((await login(PASSWORD, { env })).response.status, 429);
+  }
+});
+
 test("without SITE_PASSWORD nothing is shown", async () => {
   const request = new Request("https://familia.example/pt-br/");
   let reached = false;

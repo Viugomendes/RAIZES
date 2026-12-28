@@ -230,9 +230,19 @@ function countAttempt(key, now) {
   return record;
 }
 
+// KV can fail (its free daily quota runs out, or it is down). The family must
+// still get in, and this instance's own count still limits the wrong attempts.
+async function askKV(operation) {
+  try {
+    return await operation();
+  } catch (error) {
+    return null;
+  }
+}
+
 // The wrong attempts that all the instances wrote down in KV.
 async function sharedFailures(env, key, now) {
-  const stored = env.RAIZES_KV && (await env.RAIZES_KV.get(`failures:${key}`, { type: "json" }));
+  const stored = env.RAIZES_KV && (await askKV(() => env.RAIZES_KV.get(`failures:${key}`, { type: "json" })));
   return stored && now - stored.first < FAILURE_WINDOW ? stored : { count: 0, first: now };
 }
 
@@ -240,14 +250,14 @@ async function saveFailure(env, key, record, shared) {
   if (env.RAIZES_KV) {
     // KV may answer with an old number: this instance may know a higher one.
     const value = { count: Math.max(shared.count + 1, record.count), first: Math.min(shared.first, record.first) };
-    await env.RAIZES_KV.put(`failures:${key}`, JSON.stringify(value), { expirationTtl: FAILURE_WINDOW + 60 });
+    await askKV(() => env.RAIZES_KV.put(`failures:${key}`, JSON.stringify(value), { expirationTtl: FAILURE_WINDOW + 60 }));
   }
 }
 
 async function forgetFailures(env, key) {
   memoryFailures.delete(key);
   if (env.RAIZES_KV) {
-    await env.RAIZES_KV.delete(`failures:${key}`);
+    await askKV(() => env.RAIZES_KV.delete(`failures:${key}`));
   }
 }
 
