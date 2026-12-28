@@ -10,7 +10,10 @@ const PASSWORD = "bolo-de-fuba";
 const SECRET_PAGE = "<h1>Árvore</h1> página secreta";
 
 function call(path, { method = "GET", cookie = "", body = null, ip = "1.2.3.4", lang = "pt-BR", env = {} } = {}) {
-  const headers = new Headers({ "CF-Connecting-IP": ip, "Accept-Language": lang });
+  const headers = new Headers({ "Accept-Language": lang });
+  if (ip !== null) {
+    headers.set("CF-Connecting-IP", ip);
+  }
   if (cookie) {
     headers.set("Cookie", cookie);
   }
@@ -187,6 +190,34 @@ test("the limit counts each connection separately", async () => {
   }
 
   assert.equal((await login(PASSWORD, { ip: "5.5.5.5" })).response.status, 303);
+});
+
+test("an IPv6 connection is counted by its /64, however it is written", async () => {
+  const same = ["2001:db8:0:7::1", "2001:0DB8:0000:0007:ffff:1:2:3", "2001:db8:0:7:0:0:0:9", "2001:db8::7:a:b:c:d"];
+  for (let i = 0; i < 10; i++) {
+    await login("errada", { ip: same[i % same.length] });
+  }
+
+  assert.equal((await login(PASSWORD, { ip: "2001:db8:0:7:abcd::" })).response.status, 429);
+  assert.equal((await login(PASSWORD, { ip: "2001:db8:0:8::1" })).response.status, 303);
+});
+
+test("an IPv4 address written as IPv6 is the same connection", async () => {
+  for (let i = 0; i < 10; i++) {
+    await login("errada", { ip: i % 2 ? "::ffff:9.9.9.9" : "::ffff:909:909" });
+  }
+
+  assert.equal((await login(PASSWORD, { ip: "9.9.9.9" })).response.status, 429);
+  assert.equal((await login(PASSWORD, { ip: "::ffff:9.9.9.8" })).response.status, 303);
+});
+
+test("a missing or strange address is limited too", async () => {
+  for (const ip of [null, "not:an:address"]) {
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await login("errada", { ip })).response.status, 401);
+    }
+    assert.equal((await login(PASSWORD, { ip })).response.status, 429);
+  }
 });
 
 test("a correct password clears the wrong attempts", async () => {

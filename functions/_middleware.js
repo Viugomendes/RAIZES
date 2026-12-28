@@ -191,6 +191,29 @@ function page(texts, { status, message = "", next = "/", siteTitle = "Raízes" }
   return new Response(html, { status, headers: protectHeaders(new Headers({ "Content-Type": "text/html; charset=utf-8" })) });
 }
 
+// One IPv6 client usually owns a whole /64, so it counts as one connection;
+// the same rule as access/ratelimit.py.
+function connection(request) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  if (!ip.includes(":")) {
+    return ip;
+  }
+  let address;
+  try {
+    address = new URL(`http://[${ip}]/`).hostname.slice(1, -1); // always written the same way
+  } catch (error) {
+    return ip;
+  }
+  const [left, right] = address.split("::").map((side) => (side ? side.split(":") : []));
+  const zeros = right ? new Array(8 - left.length - right.length).fill("0") : [];
+  const groups = [...left, ...zeros, ...(right || [])];
+  if (groups.slice(0, 6).join(":") === "0:0:0:0:0:ffff") {
+    // ::ffff:1.2.3.4 is the IPv4 client 1.2.3.4
+    return groups.slice(6).map((group) => parseInt(group, 16)).map((n) => `${n >> 8}.${n & 255}`).join(".");
+  }
+  return `${groups.slice(0, 4).join(":")}::/64`;
+}
+
 // Counts the attempt in this instance. Nothing here waits, so attempts that
 // arrive together cannot all read the same old number.
 function countAttempt(key, now) {
@@ -266,7 +289,7 @@ export async function onRequest(context) {
       return page(texts, { status: 400, message: texts.wrong, siteTitle });
     }
     const target = safeNext(form.get("next"));
-    const who = request.headers.get("CF-Connecting-IP") || "unknown";
+    const who = connection(request);
     // The attempt is counted before the password is checked. An instance that
     // already blocks this connection does not spend the daily quota of KV.
     const record = countAttempt(who, now);
