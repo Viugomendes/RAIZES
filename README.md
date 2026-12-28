@@ -727,7 +727,9 @@ To start the real family after trying the invented one:
 
 - **Person:** only the name is required. The identifier
   (`name-surname-year`, for example `lia-carvalho-1996`) is created by itself
-  and never changes. Dates take `14/03/1962` or just `1962`.
+  and never changes. Dates take `14/03/1962` or just `1962`. A date in the
+  future is refused; an unlikely one (a father younger than his child, say)
+  is saved, with a warning.
 - **Union:** choose the two people (or just one, when the other parent is
   unknown) and, in the table below, the children and the kind of bond
   (biological, adoptive or foster). Parents, siblings and grandchildren are

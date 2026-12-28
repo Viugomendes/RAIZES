@@ -47,6 +47,16 @@ def validate_youtube_url(value: str) -> None:
         )
 
 
+def future_date_errors(record: models.Model, *fields: str) -> dict:
+    """An error for each of these dates that has not come yet."""
+    dates = {field: parse_stored_date(getattr(record, field)) for field in fields}
+    return {
+        field: _("This date is in the future. Check the year.")
+        for field, date in dates.items()
+        if date and date.is_in_the_future
+    }
+
+
 class Place(models.Model):
     """A place, written once and reused in every person and photo."""
 
@@ -299,7 +309,10 @@ class Person(models.Model):
         )
 
     def clean(self):
-        errors = {}
+        # The dates come first: the identifier takes the year and never changes.
+        errors = future_date_errors(self, "birth_date", "death_date")
+        if self.birth and self.death and self.death.is_surely_before(self.birth):
+            errors.setdefault("death_date", _("The death date is before the birth date."))
 
         stored = self._stored_identifier()
         if stored is not None and self.identifier != stored:
@@ -308,15 +321,13 @@ class Person(models.Model):
                 "every link to this person depends on it."
             )
         elif not self.identifier:
-            self.identifier = self._new_identifier()
+            if not errors:
+                self.identifier = self._new_identifier()
         elif not is_valid_identifier(self.identifier):
             errors["identifier"] = _(
                 "Use only lowercase letters without accents, digits and hyphens, "
                 "for example: ramon-garcia-1962."
             )
-
-        if self.birth and self.death and self.death.is_surely_before(self.birth):
-            errors["death_date"] = _("The death date is before the birth date.")
 
         if self.death_date:
             self.deceased = True
@@ -428,11 +439,11 @@ class Union(models.Model):
         return self.ended or bool(self.end_date)
 
     def clean(self):
-        errors = {}
+        errors = future_date_errors(self, "start_date", "end_date")
         if self.partner1_id is not None and self.partner1_id == self.partner2_id:
             errors["partner2"] = _("A union needs two different people.")
         if self.start and self.end and self.end.is_surely_before(self.start):
-            errors["end_date"] = _("The end is before the start.")
+            errors.setdefault("end_date", _("The end is before the start."))
         if self.end_date:
             self.ended = True
         errors.update(self._descent_errors())

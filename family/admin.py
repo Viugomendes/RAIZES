@@ -8,6 +8,7 @@ from django.utils.translation import gettext_lazy as _
 
 from access.admin_site import site
 
+from .datecheck import person_date_warnings, union_date_warnings
 from .markup import LinkTargets
 from .models import TEXT_SECTIONS, ChildLink, Clip, Person, Photo, Place, Recipe, Union
 from .textcheck import person_problems, union_problems
@@ -22,11 +23,13 @@ site.site_title = "Raízes"
 site.index_title = _("Family data")
 
 
-def warn_about_text_problems(request, problems: list[str]) -> None:
-    """Show a warning for each link in a text that points nowhere.
+def show_warnings(request, problems: list[str]) -> None:
+    """Show a warning for each link in a text that points nowhere, or each
+    unlikely date.
 
     The record is saved anyway: it is normal to mention someone who will only
-    be added later. The export, however, refuses to run while problems remain.
+    be added later, and old dates are odd. The export, however, refuses to run
+    while there are broken links.
     """
     for problem in problems:
         messages.warning(request, problem)
@@ -92,7 +95,8 @@ class PersonAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
-        warn_about_text_problems(request, person_problems(obj, LinkTargets.from_database()))
+        show_warnings(request, person_problems(obj, LinkTargets.from_database()))
+        show_warnings(request, person_date_warnings(obj))
 
 
 class ChildLinkInline(admin.TabularInline):
@@ -118,7 +122,12 @@ class UnionAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
-        warn_about_text_problems(request, union_problems(obj, LinkTargets.from_database()))
+        show_warnings(request, union_problems(obj, LinkTargets.from_database()))
+
+    def save_related(self, request, form, formsets, change):
+        # The children are saved here, after the union itself.
+        super().save_related(request, form, formsets, change)
+        show_warnings(request, union_date_warnings(form.instance))
 
 
 @admin.register(Photo, site=site)

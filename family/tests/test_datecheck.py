@@ -1,0 +1,191 @@
+"""Dates that cannot be, and dates that are only unlikely."""
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.test import TestCase
+from django.utils import timezone, translation
+
+from family.datecheck import person_date_warnings, union_date_warnings
+from family.models import ChildLink, Person, Union
+
+from .base import DemoFamilyTestCase
+from .test_admin import PERSON_FORM, inline_children
+from .test_models import make_person, make_union
+
+
+class FutureDateTests(TestCase):
+    def setUp(self):
+        self.today = timezone.localdate()
+
+    def assert_refused(self, record, field):
+        with self.assertRaises(ValidationError) as caught:
+            record.full_clean()
+        self.assertEqual(list(caught.exception.message_dict), [field])
+
+    def test_birth_death_and_union_in_the_future_are_refused(self):
+        ana = make_person("Ana")
+        for date in (str(self.today.year + 1), "2962-03-14"):
+            with self.subTest(date=date):
+                self.assert_refused(Person(given_name="Leo", birth_date=date), "birth_date")
+                self.assert_refused(Person(given_name="Leo", death_date=date), "death_date")
+                self.assert_refused(Union(partner1=ana, start_date=date), "start_date")
+                self.assert_refused(Union(partner1=ana, end_date=date), "end_date")
+
+    def test_this_year_and_today_are_accepted(self):
+        make_person("Leo", birth_date=str(self.today.year))
+        make_person("Bia", birth_date=self.today.isoformat())
+
+    def test_a_refused_year_leaves_no_identifier_behind(self):
+        person = Person(given_name="Leo", birth_date="2962")
+        self.assert_refused(person, "birth_date")
+
+        person.birth_date = "1962"
+        person.full_clean()
+
+        self.assertEqual(person.identifier, "leo-1962")
+
+
+class UnlikelyDatesTests(TestCase):
+    """The warnings about one parent and one child."""
+
+    def warnings(self, parent: dict, child: dict, kind="biological") -> list[str]:
+        """The warnings of the union, the same on the page of each person."""
+        # Marked as deceased, so that nobody is "too old to be alive".
+        parent = Person.objects.create(given_name="Parent", deceased=True, **parent)
+        child = Person.objects.create(given_name="Child", deceased=True, **child)
+        union = Union.objects.create(partner1=parent)
+        ChildLink.objects.create(union=union, child=child, kind=kind)
+        with translation.override("en"):
+            found = union_date_warnings(union)
+            self.assertEqual(person_date_warnings(parent), found)
+            self.assertEqual(person_date_warnings(child), found)
+        return found
+
+    def assert_warning(self, text, parent, child):
+        with self.subTest(parent=parent, child=child):
+            found = self.warnings(parent, child)
+            self.assertEqual(len(found), 1, found)
+            self.assertIn(text, found[0])
+
+    def assert_no_warning(self, parent, child, **options):
+        with self.subTest(parent=parent, child=child, **options):
+            self.assertEqual(self.warnings(parent, child, **options), [])
+
+    def test_parent_born_after_the_child(self):
+        self.assert_warning("born after", {"birth_date": "1930"}, {"birth_date": "1900"})
+        self.assert_warning("born after", {"birth_date": "1930-05-02"}, {"birth_date": "1930-05-01"})
+
+    def test_parent_too_young(self):
+        self.assert_warning("less than 12", {"birth_date": "1930"}, {"birth_date": "1941"})
+        self.assert_warning("less than 12", {"birth_date": "1930-05-02"}, {"birth_date": "1942-05-01"})
+        self.assert_no_warning({"birth_date": "1930"}, {"birth_date": "1942"})
+        self.assert_no_warning({"birth_date": "1930-05-02"}, {"birth_date": "1942-05-02"})
+
+    def test_mother_too_old_but_a_father_may_be(self):
+        self.assert_warning("more than 60", {"birth_date": "1900", "sex": "f"}, {"birth_date": "1962"})
+        self.assert_no_warning({"birth_date": "1900", "sex": "f"}, {"birth_date": "1961"})
+        self.assert_no_warning({"birth_date": "1900", "sex": "m"}, {"birth_date": "1975"})
+        self.assert_no_warning({"birth_date": "1900"}, {"birth_date": "1975"})
+
+    def test_mother_dead_before_the_birth(self):
+        self.assert_warning("died before", {"death_date": "1950", "sex": "f"}, {"birth_date": "1951"})
+        self.assert_warning("died before", {"death_date": "1950-03-01", "sex": "f"}, {"birth_date": "1950-03-02"})
+        self.assert_no_warning({"death_date": "1950", "sex": "f"}, {"birth_date": "1950-12-31"})
+        self.assert_no_warning({"death_date": "1950-03-01", "sex": "f"}, {"birth_date": "1950-03-01"})
+
+    def test_father_dead_more_than_a_year_before_the_birth(self):
+        self.assert_warning("more than a year", {"death_date": "1950", "sex": "m"}, {"birth_date": "1952"})
+        self.assert_no_warning({"death_date": "1950", "sex": "m"}, {"birth_date": "1951"})
+        self.assert_no_warning({"death_date": "1950-03-01"}, {"birth_date": "1950-11-20"})
+
+    def test_approximate_dates_have_some_years_of_room(self):
+        about_1930 = {"birth_date": "1930", "birth_date_approximate": True}
+        self.assert_no_warning(about_1930, {"birth_date": "1938"})
+        self.assert_no_warning({"birth_date": "1930"}, {"birth_date": "1938", "birth_date_approximate": True})
+        self.assert_warning("born after", about_1930, {"birth_date": "1900"})
+        self.assert_no_warning(
+            {"death_date": "1950", "death_date_approximate": True, "sex": "f"}, {"birth_date": "1954"}
+        )
+
+    def test_nothing_is_said_about_adopted_or_foster_children(self):
+        for kind in ("adoptive", "foster"):
+            self.assert_no_warning({"birth_date": "1930"}, {"birth_date": "1900"}, kind=kind)
+
+    def test_unknown_dates_say_nothing(self):
+        self.assert_no_warning({}, {"birth_date": "1900"})
+        self.assert_no_warning({"birth_date": "1930", "death_date": "1931"}, {})
+
+
+class LongLifeTests(TestCase):
+    def warnings(self, **fields) -> list[str]:
+        with translation.override("en"):
+            return person_date_warnings(make_person("Leo", **fields))
+
+    def test_a_life_of_more_than_120_years(self):
+        self.assertEqual(len(self.warnings(birth_date="1800", death_date="1922")), 1)
+        self.assertEqual(self.warnings(birth_date="1800", death_date="1921"), [])
+        self.assertEqual(self.warnings(birth_date="1800", death_date="1925", birth_date_approximate=True), [])
+
+    def test_somebody_very_old_who_is_not_marked_as_deceased(self):
+        self.assertEqual(len(self.warnings(birth_date="1800")), 1)
+        self.assertEqual(self.warnings(birth_date="1800", deceased=True), [])
+        self.assertEqual(self.warnings(birth_date=str(timezone.localdate().year - 120)), [])
+
+
+class PanelTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("owner", password="x"))
+
+    def warnings(self, response) -> list[str]:
+        return [str(message) for message in response.context["messages"] if message.level_tag == "warning"]
+
+    def test_a_year_in_the_future_shows_an_error_and_saves_nothing(self):
+        response = self.client.post("/painel/family/person/add/", {**PERSON_FORM, "birth_date": "2962"})
+
+        self.assertIn("birth_date", response.context["adminform"].form.errors)
+        self.assertFalse(Person.objects.exists())
+
+    def test_a_union_with_unlikely_ages_is_saved_with_a_warning_for_each_parent(self):
+        ramon = make_person(birth_date="1930")
+        carmen = make_person("Carmen", "López", birth_date="1930")
+        javier = make_person("Javier", "García", birth_date="1900")
+
+        response = self.client.post(
+            "/painel/family/union/add/",
+            {
+                "partner1": str(ramon.pk),
+                "partner2": str(carmen.pk),
+                "kind": "marriage",
+                "start_date": "",
+                "end_date": "",
+                "story": "",
+                **inline_children((javier, "biological")),
+            },
+            follow=True,
+        )
+
+        self.assertTrue(ChildLink.objects.exists())
+        warnings = self.warnings(response)
+        self.assertEqual(len(warnings), 2)
+        self.assertIn("Ramón García Ortega", warnings[0])
+        self.assertIn("Carmen López", warnings[1])
+
+    def test_a_person_with_an_unlikely_age_is_saved_with_a_warning(self):
+        ramon = make_person(birth_date="1962")
+        make_union(ramon, children=[make_person("Javier", "García", birth_date="1990")])
+
+        response = self.client.post(
+            f"/painel/family/person/{ramon.pk}/change/", {**PERSON_FORM, "birth_date": "1992"}, follow=True
+        )
+
+        ramon.refresh_from_db()
+        self.assertEqual(ramon.birth_date, "1992")
+        self.assertEqual(len(self.warnings(response)), 1)
+        self.assertIn("Javier García", self.warnings(response)[0])
+
+
+class DemoFamilyTests(DemoFamilyTestCase):
+    def test_the_invented_family_has_no_warning(self):
+        warnings = [text for person in Person.objects.all() for text in person_date_warnings(person)]
+        warnings += [text for union in Union.objects.all() for text in union_date_warnings(union)]
+
+        self.assertEqual(warnings, [])
