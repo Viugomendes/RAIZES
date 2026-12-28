@@ -129,6 +129,14 @@
     return result;
   }
 
+  // Spanish says "e" instead of "y" before a name that starts with the sound
+  // "i" (Bento e Íris), but not before "hie-" or "ia-" (Rita y Iago).
+  var SOUND_I = /^h?(í|[iy](?![aeouáéóú]))/i;
+
+  function withSpanishAnd(text, name) {
+    return SOUND_I.test(name) ? text.replace(" y %(b)s", " e %(b)s") : text;
+  }
+
   // ----- Drawing ------------------------------------------------------------
 
   function render(doc, data, today, strings, lang) {
@@ -175,8 +183,12 @@
       }
       if (entry.kind === "marriage" || entry.kind === "union" || entry.kind === "dating") {
         var key = entry.kind === "marriage" ? "marriageAgo" : entry.kind === "dating" ? "datingAgo" : "unionAgo";
+        var text = p(strings[key], entry.years);
+        if (lang === "es") {
+          text = withSpanishAnd(text, people[entry.people[1]].name);
+        }
         return '<li class="mural-item">' + avatar(entry.people[0]) + avatar(entry.people[1]) + "<p>" +
-          f(p(strings[key], entry.years), { years: entry.years, a: fullLink(entry.people[0]), b: fullLink(entry.people[1]) }, { a: true, b: true }) + "</p></li>";
+          f(text, { years: entry.years, a: fullLink(entry.people[0]), b: fullLink(entry.people[1]) }, { a: true, b: true }) + "</p></li>";
       }
       if (entry.kind === "photo") {
         return '<li class="mural-item mural-item-photo">' + photoFigure(photos[entry.photo], f(p(strings.photoAgo, entry.years), { years: entry.years })) + "</li>";

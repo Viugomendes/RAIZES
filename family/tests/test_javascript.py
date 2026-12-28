@@ -263,6 +263,18 @@ class MuralPageTests(JavaScriptTestCase):
                     f'<a href="/{lang}/people/anselmo-figueira-1940/">Anselmo Figueira</a>',
                 )
 
+    def test_spanish_says_e_before_a_name_that_starts_with_the_sound_i(self):
+        # Bento and Íris, married on 5 October 2019.
+        iris = next(p for p in self.data["people"] if p["id"] == "iris-salgueiro-1994")
+        for name, word in (
+            ("Íris", "e"), ("Hilda", "e"), ("Ignacio", "e"), ("Yvonne", "e"),
+            ("Hielo", "y"), ("Iago", "y"), ("Yolanda", "y"), ("Rita", "y"),
+        ):
+            iris["name"] = name
+            with self.subTest(name=name):
+                self.assertRegex(self.page("2029-10-05", "es"), f"</a> {word} <a [^>]*>{name}</a>")
+        self.assertRegex(self.page("2029-10-05", "pt-br"), "</a> e <a [^>]*>Rita</a>")
+
     def test_a_quiet_day_shows_a_photo_a_quote_or_a_recipe(self):
         for lang in ("pt-br", "es"):
             month = "".join(self.pages([f"2026-03-{number:02d}" for number in range(1, 29)], lang))
