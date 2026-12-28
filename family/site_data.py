@@ -103,7 +103,9 @@ def update_history(today: datetime.date | None = None) -> None:
 def build_site_data(today: datetime.date | None = None) -> dict:
     today = today or datetime.date.today()
     graph = load_family_graph()
-    people = {person.identifier: person for person in Person.objects.prefetch_related("lived_in")}
+    # The places come with the people: one query each would make a big family slow.
+    with_places = Person.objects.select_related("birth_place", "death_place", "resting_place", "lives_in")
+    people = {person.identifier: person for person in with_places.prefetch_related("lived_in")}
     wanted_central = central_person_identifier()
     central = wanted_central if wanted_central in people else None
 
