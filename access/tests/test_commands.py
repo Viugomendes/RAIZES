@@ -120,6 +120,12 @@ class InstallTests(TempProject, TestCase):
         self.assertTrue(self.client.login(username=EMAIL, password=password))
         self.assertEqual(self.client.get("/painel/").status_code, 200)
 
+    def test_install_ends_in_the_chosen_language(self):
+        output = self.install()
+
+        self.assertIn("El sitio se abre en el idioma elegido.", output)
+        self.assertIn("La contraseña del panel fue enviada a", output)
+
     def test_install_sets_the_view_password_and_the_family_name(self):
         self.install()
 
