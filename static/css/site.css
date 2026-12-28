@@ -193,7 +193,8 @@ h3 {
 
 /* ---------- Header ---------- */
 /* One thin bar that steps aside while the page goes down (header.js).
-   On a phone the pages become a bar of icons at the bottom, near the thumb. */
+   On a phone the pages become a bar at the bottom, near the thumb: each icon
+   with its name. */
 
 .visually-hidden,
 .theme-label,
@@ -227,7 +228,7 @@ html {
 }
 
 /* The translucent glass lives on a layer of its own: a blur on the header
-   itself would trap the fixed bar of icons of the phone inside it. */
+   itself would trap the fixed bar of pages of the phone inside it. */
 .site-header::before {
   content: "";
   position: absolute;
@@ -602,9 +603,14 @@ html[data-theme="dark"] .theme-label-dark {
 /* ---------- Header on a phone ---------- */
 
 @media (max-width: 45rem) {
+  /* The height of the bar of pages: in rem, it grows with larger letters. */
+  :root {
+    --bottom-bar: calc(3.75rem + 1px);
+  }
+
   /* Nothing that gets the focus (or an anchor) ends up under the bars. */
   html {
-    scroll-padding-bottom: calc(57px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(var(--bottom-bar) + env(safe-area-inset-bottom));
   }
 
   .site-header {
@@ -612,14 +618,13 @@ html[data-theme="dark"] .theme-label-dark {
     padding: 0 0.35rem 0 0.9rem;
   }
 
-  /* The top bar stays: the bar of icons below does not move either. */
+  /* The top bar stays: the bar of pages below does not move either. */
   .site-header.is-away {
     transform: none;
   }
 
   .brand-name,
-  .brand-family,
-  .site-nav .nav-label {
+  .brand-family {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -632,7 +637,7 @@ html[data-theme="dark"] .theme-label-dark {
     display: none;
   }
 
-  /* The pages: icons only, fixed at the bottom of the screen. */
+  /* The pages: an icon with its name, fixed at the bottom of the screen. */
   .site-nav {
     position: fixed;
     left: 0;
@@ -651,10 +656,14 @@ html[data-theme="dark"] .theme-label-dark {
   .site-nav .nav-search {
     flex: 1;
     position: relative;
+    flex-direction: column;
     justify-content: center;
+    gap: 0.15rem;
     width: auto;
-    height: 56px;
+    min-width: 0;
+    height: 3.75rem;
     margin: 0;
+    padding: 0;
     border-radius: 0;
     color: var(--nav-icon);
   }
@@ -663,6 +672,19 @@ html[data-theme="dark"] .theme-label-dark {
   .site-nav .nav-search .icon {
     width: 26px;
     height: 26px;
+  }
+
+  /* The magnifier shows its name too (on a computer it has only the icon). */
+  .site-nav .nav-label,
+  .site-nav .nav-search .nav-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    font-size: 0.82rem;
+    line-height: 1.2;
   }
 
   .site-nav a[aria-current] {
@@ -688,7 +710,7 @@ html[data-theme="dark"] .theme-label-dark {
   }
 
   body {
-    padding-bottom: calc(57px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--bottom-bar) + env(safe-area-inset-bottom));
   }
 
   /* The search is a sheet at the top: the field first, the names right under
@@ -743,7 +765,7 @@ html[data-theme="dark"] .theme-label-dark {
     outline-offset: 0;
   }
 
-  /* The bar of icons steps aside while the sheet is open. */
+  /* The bar of pages steps aside while the sheet is open. */
   html.search-open .site-nav {
     display: none;
   }

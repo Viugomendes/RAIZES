@@ -233,8 +233,8 @@ depends on how the site is published:
 
 - **On a computer:** a thin bar at the top, with the family name and the
   icons for News, Tree and Search. It tucks away when the page scrolls down.
-- **On a phone:** the icon bar (icons only, no text) sits at the bottom of
-  the screen.
+- **On a phone:** the same three sit in a bar at the bottom of the screen,
+  each icon with its name under it.
 - **Language:** a single flag that switches to the other language
   (Portuguese and Spanish). The flag shown is the language in use; clicking
   it takes you to the other one.

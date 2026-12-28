@@ -85,7 +85,7 @@ function openTree(screen, { search = "", top = 200 } = {}) {
   // On phones the menu is a bar at the bottom of the screen; on computers it is at the top.
   const menu = element();
   menu.getBoundingClientRect = () =>
-    screen.width <= 720 ? box(0, screen.height - 57, screen.width, 57) : box(300, 0, 300, 46);
+    screen.width <= 720 ? box(0, screen.height - 61, screen.width, 61) : box(300, 0, 300, 46);
 
   const page = Object.assign(element(), {
     body: element(),

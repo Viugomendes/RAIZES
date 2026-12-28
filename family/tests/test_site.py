@@ -1,6 +1,8 @@
 """The skeleton of the site: languages, header and the language selector."""
 import re
+from pathlib import Path
 
+from django.conf import settings
 from django.test import TestCase, override_settings
 
 
@@ -109,6 +111,16 @@ class HeaderTests(TestCase):
             [re.search(r'<span class="nav-label">([^<]+)</span>', inside).group(1) for _, inside in links],
             ["Novedades", "Árbol", "Búsqueda"],
         )
+
+    def test_on_a_phone_the_name_is_under_each_icon(self):
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "site.css").read_text(encoding="utf-8")
+        phone = css[css.index("@media (max-width: 45rem)"):].split("\n}\n")[0]
+        label = re.search(r"\.site-nav \.nav-search \.nav-label \{([^}]*)\}", phone).group(1)
+
+        self.assertIn("position: static", label)
+        self.assertGreaterEqual(float(re.search(r"font-size: ([\d.]+)rem", label).group(1)) * 16, 12)
+        # What makes room for the bar follows its height.
+        self.assertEqual(phone.count("calc(var(--bottom-bar) + env(safe-area-inset-bottom))"), 2)
 
     def test_theme_script_runs_in_the_head_before_the_page_is_drawn(self):
         html = self.html("/pt-br/")
