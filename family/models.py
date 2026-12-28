@@ -3,6 +3,8 @@
 Only facts are stored here. Parents, siblings, children and grandchildren are
 never typed in: they are calculated from the unions (see kinship.py).
 """
+import datetime
+
 from django.core.exceptions import ValidationError
 from django.core.validators import (
     FileExtensionValidator,
@@ -11,8 +13,10 @@ from django.core.validators import (
 )
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from .dates import PartialDate
 from .fields import PartialDateField, parse_stored_date
 from .identifiers import MAX_LENGTH, is_valid_identifier, suggest_identifier
 from .youtube import extract_video_id
@@ -47,14 +51,10 @@ def validate_youtube_url(value: str) -> None:
         )
 
 
-def future_date_errors(record: models.Model, *fields: str) -> dict:
-    """An error for each of these dates that has not come yet."""
+def late_date_errors(record: models.Model, fields: tuple[str, ...], latest: PartialDate, message) -> dict:
+    """The message, for each of these dates that is surely after the latest one."""
     dates = {field: parse_stored_date(getattr(record, field)) for field in fields}
-    return {
-        field: _("This date is in the future. Check the year.")
-        for field, date in dates.items()
-        if date and date.is_in_the_future
-    }
+    return {field: message for field, date in dates.items() if date and latest.is_surely_before(date)}
 
 
 class Place(models.Model):
@@ -310,7 +310,14 @@ class Person(models.Model):
 
     def clean(self):
         # The dates come first: the identifier takes the year and never changes.
-        errors = future_date_errors(self, "birth_date", "death_date")
+        # Tomorrow is accepted: it has already begun for a relative further east.
+        tomorrow = timezone.localdate() + datetime.timedelta(days=1)
+        errors = late_date_errors(
+            self,
+            ("birth_date", "death_date"),
+            PartialDate(tomorrow.year, tomorrow.month, tomorrow.day),
+            _("This date is in the future. Check the year."),
+        )
         if self.birth and self.death and self.death.is_surely_before(self.birth):
             errors.setdefault("death_date", _("The death date is before the birth date."))
 
@@ -439,7 +446,13 @@ class Union(models.Model):
         return self.ended or bool(self.end_date)
 
     def clean(self):
-        errors = future_date_errors(self, "start_date", "end_date")
+        # A wedding may already be planned for this year or the next.
+        errors = late_date_errors(
+            self,
+            ("start_date", "end_date"),
+            PartialDate(timezone.localdate().year + 1),
+            _("This date is too far in the future. Check the year."),
+        )
         if self.partner1_id is not None and self.partner1_id == self.partner2_id:
             errors["partner2"] = _("A union needs two different people.")
         if self.start and self.end and self.end.is_surely_before(self.start):

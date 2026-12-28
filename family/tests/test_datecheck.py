@@ -1,4 +1,9 @@
 """Dates that cannot be, and dates that are only unlikely."""
+import datetime
+from unittest import mock
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
@@ -12,27 +17,45 @@ from .test_admin import PERSON_FORM, inline_children
 from .test_models import make_person, make_union
 
 
-class FutureDateTests(TestCase):
-    def setUp(self):
-        self.today = timezone.localdate()
+def clock_at(year, month, day, hour=12):
+    """The computer's clock, in the family's time zone."""
+    moment = datetime.datetime(year, month, day, hour, 30, tzinfo=ZoneInfo(settings.TIME_ZONE))
+    return mock.patch("django.utils.timezone.now", return_value=moment)
 
+
+class FutureDateTests(TestCase):
     def assert_refused(self, record, field):
         with self.assertRaises(ValidationError) as caught:
             record.full_clean()
         self.assertEqual(list(caught.exception.message_dict), [field])
 
-    def test_birth_death_and_union_in_the_future_are_refused(self):
-        ana = make_person("Ana")
-        for date in (str(self.today.year + 1), "2962-03-14"):
-            with self.subTest(date=date):
-                self.assert_refused(Person(given_name="Leo", birth_date=date), "birth_date")
-                self.assert_refused(Person(given_name="Leo", death_date=date), "death_date")
-                self.assert_refused(Union(partner1=ana, start_date=date), "start_date")
-                self.assert_refused(Union(partner1=ana, end_date=date), "end_date")
+    def test_birth_and_death_after_tomorrow_are_refused(self):
+        with clock_at(2026, 12, 28):
+            for field in ("birth_date", "death_date"):
+                for date in ("2026-12-30", "2027", "2962", "2962-03-14"):
+                    with self.subTest(field=field, date=date):
+                        self.assert_refused(Person(given_name="Leo", **{field: date}), field)
+                # Tomorrow has already begun for a relative further east.
+                for date in ("2026", "2026-12-28", "2026-12-29"):
+                    with self.subTest(field=field, date=date):
+                        Person(given_name="Leo", **{field: date}).full_clean()
 
-    def test_this_year_and_today_are_accepted(self):
-        make_person("Leo", birth_date=str(self.today.year))
-        make_person("Bia", birth_date=self.today.isoformat())
+    def test_a_planned_union_is_accepted_until_the_end_of_next_year(self):
+        ana = make_person("Ana")
+        with clock_at(2026, 12, 28):
+            for field in ("start_date", "end_date"):
+                for date in ("2028", "2028-01-01", "2962"):
+                    with self.subTest(field=field, date=date):
+                        self.assert_refused(Union(partner1=ana, **{field: date}), field)
+                for date in ("2027", "2027-12-31"):
+                    with self.subTest(field=field, date=date):
+                        Union(partner1=ana, **{field: date}).full_clean()
+
+    def test_the_day_is_the_one_of_the_family_not_the_utc_one(self):
+        ana = make_person("Ana")
+        with clock_at(2026, 12, 31, hour=23):  # already 1 January in UTC
+            self.assert_refused(Person(given_name="Leo", birth_date="2027-01-02"), "birth_date")
+            self.assert_refused(Union(partner1=ana, start_date="2028"), "start_date")
 
     def test_a_refused_year_leaves_no_identifier_behind(self):
         person = Person(given_name="Leo", birth_date="2962")

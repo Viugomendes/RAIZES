@@ -8,7 +8,6 @@ import re
 from dataclasses import dataclass
 from functools import total_ordering
 
-from django.utils import timezone
 from django.utils.dates import MONTHS
 from django.utils.translation import gettext as _
 
@@ -77,11 +76,6 @@ class PartialDate:
         if self.is_complete and other.is_complete:
             return self._sort_key() < other._sort_key()
         return self.year < other.year
-
-    @property
-    def is_in_the_future(self) -> bool:
-        today = timezone.localdate()
-        return PartialDate(today.year, today.month, today.day).is_surely_before(self)
 
     def display(self, approximate: bool = False) -> str:
         """The date as shown on the site, in the active language."""
