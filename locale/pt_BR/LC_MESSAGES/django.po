@@ -383,12 +383,8 @@ msgstr "Esta pessoa já é filha desta união."
 msgid "A person cannot be a child of their own union."
 msgstr "Uma pessoa não pode ser filha da própria união."
 
-msgid ""
-"This person is an ancestor of one of the partners, so cannot also be their "
-"child."
-msgstr ""
-"Esta pessoa é antepassada de um dos parceiros, então não pode ser também "
-"filha dele."
+msgid "This person is an ancestor of one of the partners, so cannot also be their child."
+msgstr "Esta pessoa é antepassada de alguém do casal, então não pode estar também entre os filhos."
 
 # --- Página da pessoa ---
 msgid "The details about this person have not been confirmed yet."
@@ -428,7 +424,7 @@ msgid "Siblings"
 msgstr "Irmãos"
 
 msgid "Half-siblings"
-msgstr "Meio-irmãos"
+msgstr "Meios-irmãos"
 
 msgid "Step-siblings"
 msgstr "Irmãos de criação"
@@ -685,7 +681,7 @@ msgid "rests"
 msgstr "descansa"
 
 msgid "No place with coordinates matches these filters."
-msgstr "Nenhum lugar com coordenadas corresponde a estes filtros."
+msgstr "Nenhum lugar do mapa corresponde a estes filtros."
 
 msgid "Map images: OpenStreetMap. They are loaded from the OpenStreetMap servers."
 msgstr "Imagens do mapa: OpenStreetMap. Elas vêm dos servidores do OpenStreetMap."
@@ -869,8 +865,8 @@ msgstr[1] "Há %(years)s anos, %(a)s e %(b)s começavam a namorar"
 
 msgid "%(years)s year ago, %(a)s and %(b)s started their life together"
 msgid_plural "%(years)s years ago, %(a)s and %(b)s started their life together"
-msgstr[0] "Há %(years)s ano, %(a)s e %(b)s começavam a vida juntos"
-msgstr[1] "Há %(years)s anos, %(a)s e %(b)s começavam a vida juntos"
+msgstr[0] "Há %(years)s ano, %(a)s e %(b)s começavam a vida em comum"
+msgstr[1] "Há %(years)s anos, %(a)s e %(b)s começavam a vida em comum"
 
 msgid "%(years)s year ago, %(name)s passed away"
 msgid_plural "%(years)s years ago, %(name)s passed away"

@@ -126,7 +126,7 @@ class BasicDataTests(PersonPageTestCase):
 
         self.assertIn("Bento Figueira Carvalho", row(basic, "Irmãos"))
         self.assertNotIn("Nina", row(basic, "Irmãos"))
-        self.assertIn("Nina Figueira Pinheiro", row(basic, "Meio-irmãos"))
+        self.assertIn("Nina Figueira Pinheiro", row(basic, "Meios-irmãos"))
         self.assertIn("Otávio Macieira Pinheiro", row(basic, "Irmãos de criação"))
 
     def test_child_raised_by_the_grandparents_is_not_a_sibling_of_the_mother(self):
@@ -140,7 +140,7 @@ class BasicDataTests(PersonPageTestCase):
         self.assertEqual(lia_page.count('href="/pt-br/people/helena-figueira-1970/"'), 1)  # only as a parent
         self.assertIn("Dalva", row(lia_page, "Pais"))
         self.assertEqual(row(helena_page, "Irmãos").count("<a "), 7)
-        self.assertEqual(row(helena_page, "Meio-irmãos"), "")
+        self.assertEqual(row(helena_page, "Meios-irmãos"), "")
         self.assertEqual(row(helena_page, "Irmãos de criação"), "")
 
     def test_eight_siblings(self):

@@ -365,7 +365,7 @@ class UnionAdminTests(AdminTestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "é antepassada de um dos parceiros")
+        self.assertContains(response, "é antepassada de alguém do casal")
         self.assertFalse(javier_union.child_links.exists())
 
 

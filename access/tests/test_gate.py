@@ -102,7 +102,7 @@ class GateTests(TestCase):
         response = self.enter(password="errada", HTTP_ACCEPT_LANGUAGE="es")
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Contraseña equivocada")
+        self.assertContains(response, "Contraseña incorrecta")
         self.assertFalse(ViewerDevice.objects.exists())
         self.assertNotIn(SESSION_KEY, self.client.session)
 

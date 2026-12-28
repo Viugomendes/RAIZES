@@ -384,12 +384,8 @@ msgstr "Esta persona ya es hija de esta unión."
 msgid "A person cannot be a child of their own union."
 msgstr "Una persona no puede ser hija de su propia unión."
 
-msgid ""
-"This person is an ancestor of one of the partners, so cannot also be their "
-"child."
-msgstr ""
-"Esta persona es antepasada de uno de los miembros de la pareja, así que no "
-"puede ser también su hija."
+msgid "This person is an ancestor of one of the partners, so cannot also be their child."
+msgstr "Esta persona es antepasada de alguien de la pareja, así que no puede estar también entre los hijos."
 
 # --- Página de la persona ---
 msgid "The details about this person have not been confirmed yet."
@@ -429,7 +425,7 @@ msgid "Siblings"
 msgstr "Hermanos"
 
 msgid "Half-siblings"
-msgstr "Medio hermanos"
+msgstr "Medios hermanos"
 
 msgid "Step-siblings"
 msgstr "Hermanos de crianza"
@@ -686,7 +682,7 @@ msgid "rests"
 msgstr "descansa"
 
 msgid "No place with coordinates matches these filters."
-msgstr "Ningún lugar con coordenadas coincide con estos filtros."
+msgstr "Ningún lugar del mapa coincide con estos filtros."
 
 msgid "Map images: OpenStreetMap. They are loaded from the OpenStreetMap servers."
 msgstr "Imágenes del mapa: OpenStreetMap. Se cargan desde los servidores de OpenStreetMap."
@@ -870,8 +866,8 @@ msgstr[1] "Hace %(years)s años, %(a)s y %(b)s empezaban a salir"
 
 msgid "%(years)s year ago, %(a)s and %(b)s started their life together"
 msgid_plural "%(years)s years ago, %(a)s and %(b)s started their life together"
-msgstr[0] "Hace %(years)s año, %(a)s y %(b)s empezaban su vida juntos"
-msgstr[1] "Hace %(years)s años, %(a)s y %(b)s empezaban su vida juntos"
+msgstr[0] "Hace %(years)s año, %(a)s y %(b)s empezaban su vida en común"
+msgstr[1] "Hace %(years)s años, %(a)s y %(b)s empezaban su vida en común"
 
 msgid "%(years)s year ago, %(name)s passed away"
 msgid_plural "%(years)s years ago, %(name)s passed away"
@@ -929,10 +925,10 @@ msgid "The family site is closed until a view password is set in the panel."
 msgstr "El sitio de la familia está cerrado hasta que se defina una contraseña de visualización en el panel."
 
 msgid "Too many wrong attempts. Wait 15 minutes and try again."
-msgstr "Demasiados intentos equivocados. Espera 15 minutos y vuelve a intentarlo."
+msgstr "Demasiados intentos fallidos. Espera 15 minutos e inténtalo de nuevo."
 
 msgid "Wrong password. Check it and try again."
-msgstr "Contraseña equivocada. Revísala y vuelve a intentarlo."
+msgstr "Contraseña incorrecta. Revísala e inténtalo de nuevo."
 
 msgid "Family password"
 msgstr "Contraseña de la familia"
@@ -965,7 +961,7 @@ msgid "E-mail"
 msgstr "Correo electrónico"
 
 msgid "Wrong e-mail or password. Check them and try again."
-msgstr "Correo electrónico o contraseña equivocados. Revísalos y vuelve a intentarlo."
+msgstr "Correo electrónico o contraseña incorrectos. Revísalos e inténtalo de nuevo."
 
 msgid "Forgot the password"
 msgstr "Olvidé la contraseña"
@@ -1091,7 +1087,7 @@ msgid "Open on the home network: http://%(ip)s:%(port)d/"
 msgstr "Abre en la red de la casa: http://%(ip)s:%(port)d/"
 
 msgid "Open on this computer: http://localhost:%(port)d/"
-msgstr "Abre en este computador: http://localhost:%(port)d/"
+msgstr "Abre en este ordenador: http://localhost:%(port)d/"
 
 msgid "Password the family types to open the site (8+ characters)."
 msgstr "Contraseña que la familia escribe para abrir el sitio (8 o más caracteres)."
@@ -1121,7 +1117,7 @@ msgid "The backup is empty."
 msgstr "La copia de seguridad está vacía."
 
 msgid "The e-mail could not be sent (e-mail is not configured yet; see the README, section about e-mail). Write this panel password down now, it will not be shown again:"
-msgstr "No se pudo enviar el correo (el correo aún no está configurado; ve el README, sección sobre correo). Anota ahora esta contraseña del panel, no se mostrará de nuevo:"
+msgstr "No se pudo enviar el correo (el correo aún no está configurado; consulta el README, sección sobre correo). Anota ahora esta contraseña del panel, no se mostrará de nuevo:"
 
 msgid "The panel password was sent to %(email)s."
 msgstr "La contraseña del panel fue enviada a %(email)s."
@@ -1166,7 +1162,7 @@ msgid "A backup with this name already exists. Wait a second and try again."
 msgstr "Ya existe una copia con este nombre. Espera un segundo e inténtalo de nuevo."
 
 msgid "Address to listen on (default 127.0.0.1: this computer only)."
-msgstr "Dirección en la que escuchar (por defecto 127.0.0.1: solo este computador)."
+msgstr "Dirección en la que escuchar (por defecto 127.0.0.1: solo este ordenador)."
 
 msgid "Debug mode is on (RAIZES_DEBUG) and it shows pieces of the code, so servir does not start. Set RAIZES_DEBUG=false in .env and try again. To work on the code, use python manage.py runserver."
 msgstr "El modo de depuración está activado (RAIZES_DEBUG) y muestra partes del código; por eso servir no arranca. Pon RAIZES_DEBUG=false en el .env e inténtalo de nuevo. Para trabajar en el código, usa python manage.py runserver."
@@ -1175,7 +1171,7 @@ msgid "The view password is off (RAIZES_VIEW_GATE=false), so servir does not sta
 msgstr "La contraseña de visualización está desactivada (RAIZES_VIEW_GATE=false); por eso servir no arranca: el sitio de la familia quedaría abierto a cualquiera. Pon RAIZES_VIEW_GATE=true en el .env e inténtalo de nuevo."
 
 msgid "RAIZES_PROXY_HEADER is set, so the site only listens on this computer (the tunnel or the proxy brings the visits). Remove --rede or --host."
-msgstr "RAIZES_PROXY_HEADER está definido; por eso el sitio solo escucha en este computador (el túnel o el proxy trae las visitas). Quita el --rede o el --host."
+msgstr "RAIZES_PROXY_HEADER está definido; por eso el sitio solo escucha en este ordenador (el túnel o el proxy trae las visitas). Quita el --rede o el --host."
 
 msgid "Open the site to the devices of the home network (listens on 0.0.0.0)."
 msgstr "Abre el sitio a los dispositivos de la red de la casa (escucha en 0.0.0.0)."
@@ -1267,7 +1263,7 @@ msgid "Family photos"
 msgstr "Fotos de la familia"
 
 msgid "Photo without caption"
-msgstr "Foto sin descripción"
+msgstr "Foto sin pie"
 
 # --- Páginas del sitio (2026-12-28) ---
 msgid "More filters"
