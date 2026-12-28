@@ -5,6 +5,8 @@
 
 # Backups hold the private data and .env.
 /backups/
+# What `restaurar` uses while it runs (it holds private data).
+/restaurar-*/
 
 # The exported site (it contains whatever data was exported), and the two folders
 # an export uses while it runs.

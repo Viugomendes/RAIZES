@@ -1,4 +1,5 @@
 """Commands to install, serve, back up and restore (never touching data/ or demo/)."""
+import errno
 import io
 import logging
 import os
@@ -481,7 +482,7 @@ class BackupTests(TempProject, SimpleTestCase):
                     run("restaurar", str(archive))
 
                 self.assertEqual(self.contents(), before)
-                self.assertEqual(list(self.backups.iterdir()), [archive])
+                self.assertEqual(list(self.root.glob("restaurar-*")), [])
 
     def test_what_cannot_be_put_back_is_kept_and_its_place_is_said(self):
         self.fill()
@@ -501,9 +502,25 @@ class BackupTests(TempProject, SimpleTestCase):
         ):
             run("restaurar", str(archive))
 
-        (kept,) = self.backups.glob("restaurar-*/old")
+        (kept,) = self.root.glob("restaurar-*/old")
         self.assertIn(str(kept), str(caught.exception))
         self.assertTrue((kept / "data" / "raizes.sqlite3").is_file())
+
+    def test_the_backups_may_be_on_another_disk(self):
+        self.fill()
+        archive = self.make_backup()
+        rename = Path.rename
+
+        def refuse_another_disk(source, target):
+            if (self.backups in source.parents) != (self.backups in Path(target).parents):
+                raise OSError(errno.EXDEV, "another disk")
+            return rename(source, target)
+
+        with mock.patch.object(Path, "rename", refuse_another_disk):
+            run("restaurar", str(archive))
+
+        self.assertEqual(self.rows(), [("Ana",), ("Rui",)])
+        self.assertEqual(list(self.root.glob("restaurar-*")), [])
 
     def test_the_backup_env_wins_over_the_one_of_this_computer(self):
         self.fill()

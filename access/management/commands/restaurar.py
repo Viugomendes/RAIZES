@@ -4,8 +4,8 @@ The backup wins: its data folder and its `.env` (family, secret key, e-mail)
 take the place of what is here, whole: a file that is not in the backup does not
 stay. What was here is first saved in backups/. If something fails, nothing changes.
 """
+import secrets
 import sqlite3
-import tempfile
 import zipfile
 from contextlib import closing, contextmanager
 from pathlib import Path, PurePosixPath
@@ -105,11 +105,11 @@ class Command(BaseCommand):
 
     def restore(self, zipped, entries):
         """Prepare everything in a folder apart, and only then swap it with what is here."""
-        # In backups/, as private as the backups and on the same disk as the data.
-        backups = settings.RAIZES_BACKUP_DIR
-        backups.mkdir(parents=True, exist_ok=True)
-        owner_only(backups, 0o700)
-        work = Path(tempfile.mkdtemp(prefix="restaurar-", dir=backups))
+        # Beside the data folder: the same disk, so it can be moved in one step.
+        work = Path(settings.ENV_FILE).parent / f"restaurar-{secrets.token_hex(4)}"
+        # Not mkdtemp: on Windows only this account could then read the restored data.
+        work.mkdir()
+        owner_only(work, 0o700)
         new, old = work / "new", work / "old"
         new.mkdir()
         old.mkdir()
