@@ -227,6 +227,11 @@ class HomeHeroTests(DemoFamilyTestCase):
         self.assertIn("lia-carvalho-1996", leaves[0]["photo"])
         self.assertEqual(len({leaf["photo"] for leaf in leaves}), len(LEAVES))
 
+    def test_without_a_photo_of_the_central_person_every_leaf_is_still_used(self):
+        Person.objects.filter(identifier="lia-carvalho-1996").update(photo="")
+
+        self.assertTrue(all(leaf["photo"] for leaf in build_home_hero()["leaves"]))
+
     def test_without_photos_the_leaves_are_empty(self):
         Person.objects.update(photo="")
 

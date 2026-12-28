@@ -145,7 +145,8 @@ terminal en la misma carpeta y repite solo el paso 7.
 ## Haz el árbol de tu familia
 
 1. **Instálalo de verdad.** Si `servir` está en marcha, páralo antes con `Ctrl+C`. Hace
-   las mismas preguntas y empieza con el árbol vacío. La familia inventada queda aparte.
+   las mismas preguntas, ya en el idioma que elegiste, y empieza con el árbol vacío. La
+   familia inventada queda aparte.
 
    Windows:
 
@@ -218,14 +219,16 @@ Empieza por la primera opción. Puedes cambiar más adelante sin perder nada.
 | **Un servidor alquilado** | Desde unos 5 USD al mes | Siempre encendido, y editar desde cualquier lugar | [Cómo](manual/hosting.md#paid-server--domain) |
 
 Las tres últimas tienen más pasos y sus guías están en inglés: pide ayuda a quien se
-maneje mejor con los ordenadores en tu familia. Con una dirección en internet también
-puedes [invitar a cada familiar](manual/the-panel.md#inviting-a-relative) con un código
-QR o un mensaje de WhatsApp, y el sitio le dice qué es cada persona para él o ella.
+maneje mejor con los ordenadores en tu familia. En Cloudflare Pages la familia solo mira:
+tú editas en tu ordenador y vuelves a publicar. Con las otras dos también puedes
+[invitar a cada familiar](manual/the-panel.md#inviting-a-relative) con un código QR o un
+mensaje de WhatsApp, y el sitio le dice qué es cada persona para él o ella.
 
 ## Tus datos son tuyos
 
-- Tu familia vive solo en la carpeta `data`, en el lugar donde pongas Raízes en marcha.
-  Nadie más la recibe.
+- Tu familia vive en la carpeta `data`, en el lugar donde pongas Raízes en marcha. Nadie
+  más la recibe, salvo que elijas Cloudflare Pages o un servidor alquilado: entonces esa
+  empresa guarda el sitio por ti.
 - Las fotos y grabaciones se enseñan sin sus datos ocultos, como el lugar donde se
   hicieron. Los originales nunca se publican.
 - No subas nunca las carpetas `data` o `backups`, ni el archivo `.env`, a GitHub ni a

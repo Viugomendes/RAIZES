@@ -12,6 +12,7 @@
 | `family/kinship.py` | The kinship rules: parents, siblings, grandchildren, generation, side, distance |
 | `family/markup.py` | Turns the texts into HTML (Markdown, links, minutes) |
 | `family/person_page.py` | Gathers what a person's page shows |
+| `family/home_hero.py` | The drawn tree at the top of the News |
 | `family/tree_layout.py` | The skeleton of the tree: where each person goes |
 | `family/tree_skin.py` | The skin of the tree: colours, shapes and lines |
 | `family/export.py` | The static export to `dist/` |
@@ -21,4 +22,5 @@
 | `static/js/` | News board, search, maps, tree and the kinship rules in the browser |
 | `functions/_middleware.js` | The password on Cloudflare |
 | `demo/family.toml` | The invented family |
+| `family/demo_art.py` | Draws the portraits and photos of the invented family |
 | `locale/` | The interface texts in Portuguese and Spanish |

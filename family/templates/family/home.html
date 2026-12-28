@@ -12,7 +12,7 @@
         <ul class="hero-facts">
           <li>{% blocktranslate count counter=hero.people %}<strong>{{ counter }}</strong> person{% plural %}<strong>{{ counter }}</strong> people{% endblocktranslate %}</li>
           {% if hero.photos %}<li>{% blocktranslate count counter=hero.photos %}<strong>{{ counter }}</strong> photo{% plural %}<strong>{{ counter }}</strong> photos{% endblocktranslate %}</li>{% endif %}
-          {% if hero.places %}<li>{% blocktranslate count counter=hero.places %}<strong>{{ counter }}</strong> place{% plural %}<strong>{{ counter }}</strong> places{% endblocktranslate %}</li>{% endif %}
+          {% if hero.recipes %}<li>{% blocktranslate count counter=hero.recipes %}<strong>{{ counter }}</strong> recipe{% plural %}<strong>{{ counter }}</strong> recipes{% endblocktranslate %}</li>{% endif %}
         </ul>
         <p class="hero-actions">
           <a class="button button-main" href="{% url 'family:tree' %}">{% translate "See the tree" %}</a>

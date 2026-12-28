@@ -2,10 +2,11 @@
 leaves are portraits of the family."""
 from access.config import central_person_identifier
 
-from .models import Person, Photo, Place
+from .models import Person, Photo, Recipe
 
 # Centre and radius of each leaf that holds a portrait, in the drawing of
-# _home_tree.html. The first one, in the middle, is for the central person.
+# _home_tree.html. The first one, in the middle, is for the
+# central person, if there is a photo of them.
 LEAVES = [
     (210, 118, 44),
     (118, 142, 34),
@@ -23,7 +24,7 @@ def build_home_hero() -> dict:
     central = with_photo.pop(central_person_identifier(), None)
     others = list(with_photo.values())
     # Spread over the generations, from the oldest to the youngest.
-    room = len(LEAVES) - 1
+    room = len(LEAVES) - bool(central)
     chosen = [others[index * (len(others) - 1) // (room - 1)] for index in range(room)] if len(others) > room else others
     portraits = ([central] if central else []) + chosen
     leaves = [
@@ -34,5 +35,5 @@ def build_home_hero() -> dict:
         "leaves": leaves,
         "people": Person.objects.count(),
         "photos": Photo.objects.count(),
-        "places": Place.objects.count(),
+        "recipes": Recipe.objects.count(),
     }

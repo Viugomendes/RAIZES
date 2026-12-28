@@ -241,7 +241,7 @@ class InstallTests(TempProject, TestCase):
         password = password_in(output, user)
         self.assertTrue(password)
         self.assertEqual(output.count(password), 1)
-        self.assertIn("README", output)
+        self.assertIn("manual/email.md", output)
         self.assertNotIn(password, "\n".join(logs.output))
 
     @override_settings(RAIZES_EMAIL_CONFIGURED=False)

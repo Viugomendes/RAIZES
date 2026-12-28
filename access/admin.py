@@ -46,7 +46,7 @@ class SiteSettingsAdmin(admin.ModelAdmin):
                         "The site published on Cloudflare Pages has its own password: changing it "
                         "here only affects the site served by this program. To change that one, run "
                         "npx wrangler pages secret put SITE_PASSWORD, then publish the site again "
-                        "(see the README). Its devices are not listed here."
+                        "(see manual/cloudflare-pages.md). Its devices are not listed here."
                     ),
                 ),
             },

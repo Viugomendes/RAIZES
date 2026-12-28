@@ -145,8 +145,8 @@ terminal in the same folder and repeat only step 7.
 ## Make your own family tree
 
 1. **Install it for real.** If `servir` is running, stop it first with `Ctrl+C`. This
-   asks the same questions and starts with an empty tree. The invented family stays
-   apart.
+   asks the same questions, now in the language you chose, and starts with an empty tree.
+   The invented family stays apart.
 
    Windows:
 
@@ -219,15 +219,16 @@ Start with the first option. You can change later without losing anything.
 | **Cloudflare Pages** | Free | Relatives far away, with your computer off | [How](manual/cloudflare-pages.md) |
 | **A rented server** | From about US$ 5 a month | Always on, and editing from anywhere | [How](manual/hosting.md#paid-server--domain) |
 
-The last three have more steps: ask whoever is handy with computers in your family. With
-an address on the internet you can also
-[invite each relative](manual/the-panel.md#inviting-a-relative) with a QR code or a
-WhatsApp message, and the site tells them what each person is to them.
+The last three have more steps: ask whoever is handy with computers in your family. On
+Cloudflare Pages the family only looks: you edit on your computer and publish again. With
+the other two you can also [invite each relative](manual/the-panel.md#inviting-a-relative)
+with a QR code or a WhatsApp message, and the site tells them what each person is to them.
 
 ## Your data is yours
 
-- Your family lives only in the `data` folder, in the place where you run Raízes.
-  Nobody else receives it.
+- Your family lives in the `data` folder, in the place where you run Raízes. Nobody else
+  receives it, unless you choose Cloudflare Pages or a rented server: then that company
+  keeps the site for you.
 - Photos and recordings are shown without their hidden data, such as the place where
   they were taken. The originals are never published.
 - Never upload the `data` or `backups` folders, or the `.env` file, to GitHub or

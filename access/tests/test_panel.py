@@ -114,7 +114,7 @@ class SettingsPageTests(TestCase):
         # Without a new publication the old password goes on working there.
         with translation.override("en"):
             description = str(SiteSettingsAdmin.fieldsets[1][1]["description"])
-        self.assertIn("SITE_PASSWORD, then publish the site again (see the README)", description)
+        self.assertIn("SITE_PASSWORD, then publish the site again (see manual/cloudflare-pages.md)", description)
 
 
 class ConnectedPageTests(TestCase):

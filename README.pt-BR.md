@@ -144,7 +144,7 @@ mesma pasta e repita só o passo 7.
 ## Faça a árvore da sua família
 
 1. **Instale para valer.** Se o `servir` estiver ligado, pare antes com `Ctrl+C`. Ele faz
-   as mesmas perguntas e começa com a árvore vazia. A família inventada fica à parte.
+   as mesmas perguntas, já no idioma que você escolheu, e começa com a árvore vazia. A família inventada fica à parte.
 
    Windows:
 
@@ -217,14 +217,16 @@ Comece pela primeira opção. Você pode mudar depois sem perder nada.
 | **Um servidor alugado** | A partir de uns US$ 5 por mês | Sempre ligado, e editar de qualquer lugar | [Como](manual/hosting.md#paid-server--domain) |
 
 As três últimas têm mais passos e os guias estão em inglês: peça ajuda a quem se dá melhor
-com computadores na família. Com um endereço na internet você também pode
+com computadores na família. No Cloudflare Pages a família só olha: você edita no seu
+computador e publica de novo. Com as outras duas você também pode
 [convidar cada parente](manual/the-panel.md#inviting-a-relative) com um código QR ou uma
 mensagem de WhatsApp, e o site conta o que cada pessoa é para ele ou ela.
 
 ## Os dados são seus
 
-- A sua família fica só na pasta `data`, no lugar onde você liga o Raízes. Ninguém mais
-  recebe esses dados.
+- A sua família fica na pasta `data`, no lugar onde você liga o Raízes. Ninguém mais recebe
+  esses dados, a não ser que você escolha o Cloudflare Pages ou um servidor alugado: aí
+  essa empresa guarda o site para você.
 - As fotos e gravações aparecem sem os dados escondidos, como o lugar onde foram feitas.
   Os originais nunca são publicados.
 - Nunca envie as pastas `data` ou `backups`, nem o arquivo `.env`, para o GitHub ou outro

@@ -13,7 +13,7 @@
 //
 // Every instance of this function counts the attempts in its own memory, which
 // also stops many attempts sent at once. A KV namespace bound as RAIZES_KV (see
-// README) shares the count between instances, but up to a minute late: together
+// manual/cloudflare-pages.md) shares the count between instances, but up to a minute late: together
 // they slow guessing down, they are not an exact limit. The real protection is
 // a long password.
 

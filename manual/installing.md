@@ -4,7 +4,13 @@
 
 If you already did the [Quick start](../README.md#try-it-in-five-minutes), go
 straight to `instalar` below. Otherwise, get the project folder as explained
-there. In a terminal inside it, create a virtual environment and install the
+there, or with Git:
+
+```
+git clone https://github.com/Viugomendes/RAIZES.git
+```
+
+In a terminal inside it, create a virtual environment and install the
 packages:
 
 Windows (PowerShell):
@@ -22,6 +28,11 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
+
+If PowerShell refuses to run `Activate.ps1`, run
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and start again from
+that line. Or do not activate anything and write `.venv\Scripts\python` instead of
+`python` in every command.
 
 Then, in the same terminal:
 
@@ -47,7 +58,14 @@ To bring a family that already exists on another computer, do not run
 
 Before bringing in new code, make a backup (`python manage.py backup`). If
 the real family is in `data/`, check that `.env` has `RAIZES_DATASET=real`
-(installations from before `instalar` may not have it). Then:
+(installations from before `instalar` may not have it).
+
+**If you downloaded the ZIP,** download it again and unzip it into a new folder. There,
+install the packages as [above](#installing-and-updating), and bring the family from the
+copy you just made, as in [Moving to another place](everyday.md#moving-to-another-place).
+Keep the old folder until you see that everything is there.
+
+**If you use Git:**
 
 ```
 git pull

@@ -13,6 +13,11 @@ and activate the virtual environment. Do this once in every new terminal:
 source .venv/bin/activate         # macOS / Linux
 ```
 
+If PowerShell refuses to run `Activate.ps1`, run
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and start again from
+that line. Or do not activate anything and write `.venv\Scripts\python` instead of
+`python` in every command.
+
 | What for | Command |
 |---|---|
 | Open the site and the panel | `python manage.py servir` |

@@ -1153,11 +1153,21 @@ html[data-theme="dark"] .theme-label-dark {
   flex-wrap: wrap;
   align-items: center;
   gap: 0 0.45rem;
+  position: relative;
+  min-height: 44px;
   max-width: 100%;
   padding: 0.2rem 0.8rem 0.2rem 0.25rem;
   border: 1px solid var(--line);
   border-radius: 1.4rem;
   background: var(--paper);
+}
+
+/* The whole chip can be touched, not only the name. */
+.relatives li a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
 }
 
 .chip-avatar {
