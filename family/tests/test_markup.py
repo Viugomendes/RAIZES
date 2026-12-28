@@ -1,7 +1,7 @@
 """Texts of the pages: Markdown, [[links]] and [mm:ss] interview minutes."""
 from django.test import SimpleTestCase
 
-from family.markup import LinkTargets, linked_people, render_text
+from family.markup import LinkTargets, TextRenderer, linked_people, render_text
 
 TARGETS = LinkTargets(
     people={"ramon-garcia-1962": "Ramón García Ortega", "marta-garcia-1964": "Marta García"},
@@ -21,6 +21,23 @@ class LinkedPeopleTests(SimpleTestCase):
         text = "[[lia-1996]], [[ bento-1993 | o Bento ]], [[lugar:recife]], [[receita:bolo]], lia-1990"
 
         self.assertEqual(linked_people(text), {"lia-1996", "bento-1993"})
+
+
+class TextRendererTests(SimpleTestCase):
+    def test_one_text_leaves_nothing_behind_for_the_next(self):
+        renderer = TextRenderer(TARGETS)
+        texts = [
+            ("[[ninguem-1]] e [site][a]\n\n[a]: https://example.com", None),
+            ("Olha [04:12] em `x`", VIDEO),
+            ("Olha [04:12] e [site][a]", None),
+            ("", VIDEO),
+            ("> **Sempre** [[lugar:valencia]]", None),
+        ]
+
+        results = [renderer.render(text, video_id) for text, video_id in texts]
+
+        self.assertEqual(results, [render(text, video_id) for text, video_id in texts])
+        self.assertEqual([len(result.problems) for result in results], [1, 0, 1, 0, 0])
 
 
 class MarkdownTests(SimpleTestCase):

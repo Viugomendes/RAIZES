@@ -15,6 +15,7 @@ import html
 import re
 import xml.etree.ElementTree as etree
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import markdown
 from django.urls import reverse
@@ -138,9 +139,10 @@ class _WikiLinkProcessor(InlineProcessor):
 
 
 class _TimestampProcessor(InlineProcessor):
-    def __init__(self, pattern, md, video_id: str | None, problems: list[str]):
+    video_id: str | None = None  # the interview of the text being converted
+
+    def __init__(self, pattern, md, problems: list[str]):
         super().__init__(pattern, md)
-        self.video_id = video_id
         self.problems = problems
 
     def handleMatch(self, match, data):
@@ -211,10 +213,9 @@ class _SafeLinksProcessor(Treeprocessor):
 
 
 class _RaizesExtension(Extension):
-    def __init__(self, targets: LinkTargets, video_id: str | None, problems: list[str]):
+    def __init__(self, targets: LinkTargets, problems: list[str]):
         super().__init__()
         self.targets = targets
-        self.video_id = video_id
         self.problems = problems
 
     def extendMarkdown(self, md):
@@ -233,23 +234,44 @@ class _RaizesExtension(Extension):
             _PRIORITY,
         )
         md.inlinePatterns.register(
-            _TimestampProcessor(_TIMESTAMP, md, self.video_id, self.problems),
+            _TimestampProcessor(_TIMESTAMP, md, self.problems),
             "raizes_timestamp",
             _PRIORITY - 1,
         )
 
 
-def render_text(text: str, targets: LinkTargets, video_id: str | None = None) -> Rendered:
-    """Convert a text to HTML and report every link that points nowhere.
+class TextRenderer:
+    """Converts several texts with the same targets, one after the other.
 
-    `video_id` is the code of the person's interview; without it, [mm:ss]
-    cannot become a link and is reported as a problem.
+    Building the converter takes longer than using it. Never share a renderer
+    between requests: it keeps the problems of the text being converted.
     """
-    if not (text or "").strip():
-        return Rendered(mark_safe(""), [])
-    problems: list[str] = []
-    converter = markdown.Markdown(
-        extensions=["nl2br", "sane_lists", _RaizesExtension(targets, video_id, problems)],
-        output_format="html",
-    )
-    return Rendered(mark_safe(converter.convert(text)), problems)
+
+    def __init__(self, targets: LinkTargets):
+        self._targets = targets
+        self._problems: list[str] = []
+
+    @cached_property  # most texts are empty and never need it
+    def _converter(self) -> markdown.Markdown:
+        return markdown.Markdown(
+            extensions=["nl2br", "sane_lists", _RaizesExtension(self._targets, self._problems)],
+            output_format="html",
+        )
+
+    def render(self, text: str, video_id: str | None = None) -> Rendered:
+        """Convert a text to HTML and report every link that points nowhere.
+
+        `video_id` is the code of the person's interview; without it, [mm:ss]
+        cannot become a link and is reported as a problem.
+        """
+        if not (text or "").strip():
+            return Rendered(mark_safe(""), [])
+        self._problems.clear()
+        self._converter.reset()
+        self._converter.inlinePatterns["raizes_timestamp"].video_id = video_id
+        return Rendered(mark_safe(self._converter.convert(text)), list(self._problems))
+
+
+def render_text(text: str, targets: LinkTargets, video_id: str | None = None) -> Rendered:
+    """Convert a single text (see TextRenderer)."""
+    return TextRenderer(targets).render(text, video_id)

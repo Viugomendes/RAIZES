@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 from zoneinfo import ZoneInfo
 
+import markdown
 from django.conf import settings
 from django.db import connection
 from django.test import TestCase, override_settings
@@ -91,6 +92,16 @@ class PhraseTests(TestCase):
         text = self.phrases("> Olha [04:12]", interview_url="https://youtu.be/dQw4w9WgXcQ")
 
         self.assertEqual(text, ["Olha 04:12"])
+
+    def test_all_the_quotes_share_one_markdown_converter(self):
+        with mock.patch("family.markup.markdown.Markdown", wraps=markdown.Markdown) as created:
+            for _number in range(5):
+                self.phrases("> Oi, **tia**")
+
+            created.reset_mock()
+            build_site_data()
+
+        self.assertEqual(created.call_count, 1)
 
     def test_quotes_make_no_query_per_person(self):
         self.phrases("> Oi, [[dalva-1]]")

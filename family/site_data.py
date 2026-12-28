@@ -26,7 +26,7 @@ from access.config import central_person_identifier
 from .dates import PartialDate
 from .graph import load_family_graph
 from .images import AVATAR, LARGE, THUMB, variant_url
-from .markup import LinkTargets, render_text
+from .markup import LinkTargets, TextRenderer
 from .models import TEXT_SECTIONS, Person, Photo, Place, Recipe, Union
 
 NEWS_DAYS = 30  # "new on the site" shows what was first published in these days
@@ -48,14 +48,14 @@ def _url(name: str, width: int) -> str:
     return variant_url(name, width).lstrip("/")
 
 
-def _plain_text(text: str, targets: LinkTargets, video_id: str | None) -> str:
+def _plain_text(text: str, renderer: TextRenderer, video_id: str | None) -> str:
     """The text as it reads on the page, without marks: links keep their words."""
     # "1962. ..." would become the first item of a list and lose its number.
     text = _LIST_NUMBER.sub(r"\1\\.", text)
-    return " ".join(html.unescape(strip_tags(render_text(text, targets, video_id).html)).split())
+    return " ".join(html.unescape(strip_tags(renderer.render(text, video_id).html)).split())
 
 
-def _phrases(person: Person, targets: LinkTargets) -> list[str]:
+def _phrases(person: Person, renderer: TextRenderer) -> list[str]:
     """Quotes ("> ...") written in the texts of a person, as plain text."""
     found = []
     for key, _title in TEXT_SECTIONS:
@@ -67,7 +67,7 @@ def _phrases(person: Person, targets: LinkTargets) -> list[str]:
             if match:
                 lines.append(match[1].strip())
             elif lines:
-                text = _plain_text(" ".join(lines), targets, person.youtube_id)
+                text = _plain_text(" ".join(lines), renderer, person.youtube_id)
                 if text:
                     found.append(text)
                 lines = []
@@ -206,6 +206,7 @@ def build_site_data(today: datetime.date | None = None, served: bool = False) ->
         places={slug: place["name"] for slug, place in places.items()},
         recipes={recipe["slug"]: recipe["title"] for recipe in recipes},
     )
+    renderer = TextRenderer(targets)
     people_data = []
     phrases = []
     for identifier in graph.people:  # ordered by birth, like the kinship rules
@@ -238,7 +239,7 @@ def build_site_data(today: datetime.date | None = None, served: bool = False) ->
                 "recipes": recipe_counts.get(identifier, 0),
             }
         )
-        phrases += [{"text": text, "person": identifier} for text in _phrases(person, targets)]
+        phrases += [{"text": text, "person": identifier} for text in _phrases(person, renderer)]
 
     stored_unions = {union.pk: union for union in Union.objects.all()}
     unions = []
