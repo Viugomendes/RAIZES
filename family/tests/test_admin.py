@@ -82,6 +82,13 @@ class PersonAdminTests(AdminTestCase):
         self.assertEqual(person.birth_date, "1962-03-14")
         self.assertEqual(person.tag_list, ["músico", "emigrante"])
 
+    def test_the_birth_can_be_hidden_from_visitors(self):
+        self.client.post("/painel/family/person/add/", {**PERSON_FORM, "hide_birth_details": "on"})
+
+        person = Person.objects.get()
+        self.assertTrue(person.hide_birth_details)
+        self.assertEqual(person.birth_date, "1962-03-14")  # nothing is lost
+
     def test_invalid_date_shows_an_error_in_portuguese(self):
         response = self.client.post(
             "/painel/family/person/add/", {**PERSON_FORM, "birth_date": "31/02/1962"}

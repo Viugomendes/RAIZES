@@ -186,7 +186,7 @@ def places_of(person: Person, photos: list) -> list[dict]:
         if role not in entry["roles"]:
             entry["roles"].append(role)
 
-    add(person.birth_place, _("born"))
+    add(person.visible_birth_place, _("born"))
     for place in person.lived_in.all():
         add(place, _("lived"))
     if not person.is_deceased:

@@ -142,6 +142,16 @@ class Person(models.Model):
         on_delete=models.PROTECT,
         related_name="people_born",
     )
+    hide_birth_details = models.BooleanField(
+        _("show only the year of birth"),
+        default=False,
+        help_text=_(
+            "Visitors then see neither the day and month of birth nor the birth place, and "
+            "this person no longer appears in the birthdays of the news. Texts, captions, "
+            "photos and other places (lives in, lived in) do not change: check that they do "
+            "not tell it. If the site is already published, publish it again."
+        ),
+    )
 
     deceased = models.BooleanField(
         _("deceased"),
@@ -248,8 +258,23 @@ class Person(models.Model):
 
     @property
     def birth(self):
-        """The birth date as a PartialDate, or None if unknown."""
+        """The birth date as a PartialDate, or None if unknown.
+
+        It is the real one, for the panel and the checks. What visitors see
+        comes from visible_birth and visible_birth_place.
+        """
         return parse_stored_date(self.birth_date)
+
+    @property
+    def visible_birth(self):
+        """The birth date as visitors may know it: only the year when it is hidden."""
+        if self.birth and self.hide_birth_details:
+            return PartialDate(self.birth.year)
+        return self.birth
+
+    @property
+    def visible_birth_place(self) -> Place | None:
+        return None if self.hide_birth_details else self.birth_place
 
     @property
     def death(self):
@@ -265,7 +290,9 @@ class Person(models.Model):
 
     @property
     def birth_display(self) -> str:
-        return self.birth.display(self.birth_date_approximate) if self.birth else ""
+        """The birth date as the site shows it to visitors."""
+        birth = self.visible_birth
+        return birth.display(self.birth_date_approximate) if birth else ""
 
     @property
     def death_display(self) -> str:

@@ -152,6 +152,17 @@ def _published_dates(today: datetime.date) -> dict[str, str]:
     return dates
 
 
+def _places_to_hide(people, people_data: list[dict], photos: list[dict]) -> set[str]:
+    """Hidden birth places that nothing else on the site uses: a city alone in
+    the list, with nobody linked to it, would tell whose it is."""
+    hidden = {person.birth_place.slug for person in people if person.hide_birth_details and person.birth_place}
+    shown = {photo["place"] for photo in photos}
+    for person in people_data:
+        shown |= {person["birthPlace"], person["deathPlace"], person["restingPlace"], person["livesIn"]}
+        shown |= set(person["livedIn"])
+    return hidden - shown
+
+
 def build_site_data(today: datetime.date | None = None, served: bool = False) -> dict:
     """`served`: asked from a site that Django serves, not written by an export."""
     today = today or (timezone.localdate() if served else datetime.date.today())
@@ -221,14 +232,14 @@ def build_site_data(today: datetime.date | None = None, served: bool = False) ->
                 "otherNames": person.other_names,
                 "initials": person.initials,
                 "years": person.years_display,
-                "birth": _date(person.birth),
+                "birth": _date(person.visible_birth),
                 "birthApprox": person.birth_date_approximate,
                 "death": _date(person.death),
                 "deathApprox": person.death_date_approximate,
                 "deceased": person.is_deceased,
                 "occupation": person.occupation,
                 "tags": person.tag_list,
-                "birthPlace": person.birth_place.slug if person.birth_place_id else None,
+                "birthPlace": person.visible_birth_place.slug if person.visible_birth_place else None,
                 "deathPlace": person.death_place.slug if person.death_place_id else None,
                 "restingPlace": person.resting_place.slug if person.resting_place_id else None,
                 "livesIn": person.lives_in.slug if person.lives_in_id and not person.is_deceased else None,
@@ -240,6 +251,9 @@ def build_site_data(today: datetime.date | None = None, served: bool = False) ->
             }
         )
         phrases += [{"text": text, "person": identifier} for text in _phrases(person, renderer)]
+
+    for slug in _places_to_hide(people.values(), people_data, photos):
+        del places[slug]
 
     stored_unions = {union.pk: union for union in Union.objects.all()}
     unions = []

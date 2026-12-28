@@ -119,7 +119,10 @@ class PersonAdmin(LeftoverFilesMixin, admin.ModelAdmin):
             _("Who"),
             {"fields": ("given_name", "surname", "nickname", "other_names", "sex", "identifier")},
         ),
-        (_("Birth"), {"fields": ("birth_date", "birth_date_approximate", "birth_place")}),
+        (
+            _("Birth"),
+            {"fields": ("birth_date", "birth_date_approximate", "birth_place", "hide_birth_details")},
+        ),
         (
             _("Death"),
             {

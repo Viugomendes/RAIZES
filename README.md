@@ -752,7 +752,12 @@ To start the real family after trying the invented one:
   (`name-surname-year`, for example `lia-carvalho-1996`) is created by itself
   and never changes. Dates take `14/03/1962` or just `1962`. A birth or
   death in the future is refused; an unlikely date (a father younger than his
-  child, say) is saved, with a warning.
+  child, say) is saved, with a warning. If you tick "show only the
+  year of birth", visitors do not see the day, the month or the birth place of
+  that person, who also leaves the birthdays of the news board (texts and
+  captions are not changed). Publish the site again for it to take effect;
+  [the older deployments](#changing-the-password-of-the-published-site) still
+  have the date.
 - **Union:** choose the two people (or just one, when the other parent is
   unknown) and, in the table below, the children and the kind of bond
   (biological, adoptive or foster). Parents, siblings and grandchildren are
