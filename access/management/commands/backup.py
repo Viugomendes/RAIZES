@@ -39,10 +39,18 @@ def files_to_save(data: Path) -> set[Path]:
     def fail(error):
         raise error  # os.walk skips in silence a folder it cannot read
 
+    files = set()
+    # The photos may be on another disk, with a link to them here.
+    for place, folders, names in os.walk(data, onerror=fail, followlinks=True):
+        folder = Path(place)
+        above = [parent for parent in folder.parents if parent.is_relative_to(data)]
+        if folder.resolve() in [parent.resolve() for parent in above]:
+            folders.clear()  # a link to a folder that holds it: it would never end
+            continue
+        files.update(folder / name for name in names)
     return {
         path
-        for folder, _folders, names in os.walk(data, onerror=fail)
-        for path in (Path(folder, name) for name in names)
+        for path in files
         if path.relative_to(data).parts[0] not in LEFT_OUT
         and not path.name.endswith(JOURNAL_SUFFIXES)
     }

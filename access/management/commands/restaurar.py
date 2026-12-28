@@ -71,11 +71,7 @@ class Command(BaseCommand):
             return settings.ENV_FILE
         if parts[0] in FOLDERS:
             # The data folders sit next to .env, in the project folder.
-            folder = Path(settings.ENV_FILE).parent / parts[0]
-            target = folder.joinpath(*parts[1:])
-            if folder.resolve() not in target.resolve().parents:
-                raise self.unsafe(name)
-            return target
+            return Path(settings.ENV_FILE).parent.joinpath(*parts)
         raise CommandError(
             _("This backup does not belong here (unexpected entry: %(name)s).") % {"name": name}
         )
@@ -133,6 +129,11 @@ class Command(BaseCommand):
         try:
             for info, target in entries:
                 path = new / target.relative_to(project)
+                # Checked in the new folder: the one in use may hold links to another disk.
+                if target != settings.ENV_FILE:
+                    folder = new / target.relative_to(project).parts[0]
+                    if folder.resolve() not in path.resolve().parents:
+                        raise self.unsafe(info.filename)
                 if info.is_dir():
                     path.mkdir(parents=True, exist_ok=True)
                     continue
@@ -140,6 +141,8 @@ class Command(BaseCommand):
                 path.write_bytes(zipped.read(info))
                 if target == settings.ENV_FILE:
                     owner_only(path)
+        except CommandError:
+            raise
         except Exception as error:
             raise CommandError(
                 _("The backup could not be read (%(error)s). Nothing was replaced.")

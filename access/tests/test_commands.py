@@ -522,6 +522,42 @@ class BackupTests(TempProject, SimpleTestCase):
         self.assertEqual(self.rows(), [("Ana",), ("Rui",)])
         self.assertEqual(list(self.root.glob("restaurar-*")), [])
 
+    def link(self, link, folder):
+        """A folder that is really somewhere else (on Windows, a junction: no special rights)."""
+        if os.name == "nt":
+            import _winapi
+
+            _winapi.CreateJunction(str(folder), str(link))
+        else:
+            link.symlink_to(folder, target_is_directory=True)
+
+    def test_photos_on_another_disk_are_saved_and_never_deleted(self):
+        self.fill()
+        elsewhere = self.root / "elsewhere"
+        (self.data / "media").rename(elsewhere)
+        self.link(self.data / "media", elsewhere)
+        archive = self.make_backup()
+        with zipfile.ZipFile(archive) as zipped:
+            self.assertEqual(zipped.read("data/media/foto.jpg"), b"jpeg-bytes")
+        (elsewhere / "later.jpg").write_bytes(b"added later")
+
+        run("restaurar", str(archive))
+
+        # The restored photos are in a normal folder; the ones of the other disk stay there.
+        self.assertEqual((self.data / "media").resolve(), self.data.resolve() / "media")
+        self.assertEqual([p.name for p in (self.data / "media").iterdir()], ["foto.jpg"])
+        self.assertEqual(sorted(p.name for p in elsewhere.iterdir()), ["foto.jpg", "later.jpg"])
+        self.assertEqual(list(self.root.glob("restaurar-*")), [])
+
+    def test_a_link_that_goes_round_in_circles_does_not_trap_the_backup(self):
+        self.fill()
+        self.link(self.data / "media" / "again", self.data / "media")
+
+        with zipfile.ZipFile(self.make_backup()) as zipped:
+            photos = [name for name in zipped.namelist() if name.endswith(".jpg")]
+
+        self.assertEqual(photos, ["data/media/foto.jpg"])
+
     def test_the_backup_env_wins_over_the_one_of_this_computer(self):
         self.fill()
         archive = self.make_backup()
