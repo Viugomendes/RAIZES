@@ -95,7 +95,8 @@ test("a forged or changed cookie is refused", async () => {
   const session = sessionFrom((await login(PASSWORD)).response);
   const [name, value] = session.split("=");
   const [issued, signature] = value.split(".");
-  for (const forged of [`${name}=${Number(issued) + 1}.${signature}`, `${name}=${issued}.x${signature.slice(1)}`, `${name}=abc`, `${name}=`]) {
+  const changed = (signature[0] === "x" ? "y" : "x") + signature.slice(1); // never the real one
+  for (const forged of [`${name}=${Number(issued) + 1}.${signature}`, `${name}=${issued}.${changed}`, `${name}=abc`, `${name}=`]) {
     const { reached } = await call("/pt-br/", { cookie: forged });
     assert.equal(reached(), false, forged);
   }
