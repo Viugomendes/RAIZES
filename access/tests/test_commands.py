@@ -28,6 +28,7 @@ from access.models import SiteSettings
 from access.passwords import generate_admin_password
 from access.tests.test_settings import BASE_DIR, ENV_NAMES
 from config.env import get_or_create_secret_key, set_env_values
+from config.files import ATTEMPTS, rename
 
 EMAIL = "dona@example.com"
 # What restaurar says of a backup made before the newest migrations.
@@ -314,6 +315,35 @@ class FreshCloneInstallTests(SimpleTestCase):
             database.close()
         self.assertEqual(emails, [(EMAIL,)])
         self.assertIn("RAIZES_LANGUAGE=es", (root / ".env").read_text("utf-8"))
+
+
+class RenameTests(SimpleTestCase):
+    """An antivirus may hold a file just written for a moment."""
+
+    def rename(self, failures, system):
+        source = mock.Mock()
+        source.rename.side_effect = [PermissionError("held")] * failures + [None]
+        with (
+            mock.patch("config.files.os.name", system),
+            mock.patch("config.files.time.sleep") as sleep,
+        ):
+            try:
+                rename(source, "target")
+            finally:
+                self.tries, self.pauses = source.rename.call_count, sleep.call_count
+
+    def test_windows_tries_again_for_a_while(self):
+        self.rename(3, "nt")
+        self.assertEqual((self.tries, self.pauses), (4, 3))
+
+        with self.assertRaises(PermissionError):
+            self.rename(ATTEMPTS, "nt")
+        self.assertEqual(self.tries, ATTEMPTS)
+
+    def test_elsewhere_it_fails_at_once(self):
+        with self.assertRaises(PermissionError):
+            self.rename(1, "posix")
+        self.assertEqual(self.tries, 1)
 
 
 class BackupTests(TempProject, SimpleTestCase):
@@ -640,6 +670,42 @@ class BackupTests(TempProject, SimpleTestCase):
                 self.assertRaisesMessage(CommandError, gettext(BUSY)),
             ):
                 run("backup")
+        self.assertEqual(list(self.backups.glob("*")), [])
+
+    def test_a_photo_dated_before_1980_is_saved(self):
+        self.fill()
+        os.utime(self.data / "media" / "foto.jpg", (0, 0))
+
+        with zipfile.ZipFile(self.make_backup()) as zipped:
+            self.assertEqual(zipped.read("data/media/foto.jpg"), b"jpeg-bytes")
+
+    def test_emails_and_cache_stay_out_in_any_case(self):
+        self.fill()
+        (self.data / "Emails").mkdir()
+        (self.data / "Emails" / "reset.log").write_text("secret", "utf-8")
+        archive = self.make_backup()
+        with zipfile.ZipFile(archive, "a") as zipped:
+            self.assertFalse([name for name in zipped.namelist() if "mails" in name])
+            zipped.writestr("data/EMAILS/old.log", "secret")
+            zipped.writestr("data/Cache/old.jpg", "copy")
+
+        self.empty_data()
+        run("restaurar", str(archive))
+
+        self.assertEqual(sorted(p.name for p in self.data.iterdir()), ["media", "raizes.sqlite3"])
+
+    def test_a_folder_that_cannot_be_read_stops_the_backup(self):
+        self.fill()
+        scandir = os.scandir
+
+        def refuse_media(folder):
+            if Path(folder).name == "media":
+                raise PermissionError(errno.EACCES, "no access", str(folder))
+            return scandir(folder)
+
+        with mock.patch("os.scandir", refuse_media), self.assertRaisesRegex(CommandError, "media"):
+            run("backup")
+
         self.assertEqual(list(self.backups.glob("*")), [])
 
     def test_the_backup_env_wins_over_the_one_of_this_computer(self):
