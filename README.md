@@ -620,11 +620,12 @@ npx wrangler pages deployment delete <DEPLOYMENT_ID> --project-name raizes
 ```
 
 The first command shows the ID of each one. Repeat the second for every
-deployment except the newest, which is the site itself. If it refuses because
-the deployment has an alias, add `--force`. It cannot be undone, but nothing is
-lost: the site can always be exported again. Do not use "Rollback to this
-deployment" in the dashboard for a deployment from before the change: the old
-password would come back with it.
+deployment except the newest, which is the site itself. The list may show only
+some of them: list and delete again until only the newest is left. If it
+refuses because the deployment has an alias, add `--force`. It cannot be
+undone, but nothing is lost: the site can always be exported again. Do not use
+"Rollback to this deployment" in the dashboard for a deployment from before the
+change: the old password would come back with it.
 
 Cloudflare's pages:
 [secrets](https://developers.cloudflare.com/pages/functions/bindings/#secrets),
@@ -643,7 +644,7 @@ It slows guessing down a lot, but it is not an exact limit:
 - If `RAIZES_KV` fails or its free daily quota runs out, each copy goes on
   counting alone and the right password still works.
 - Somebody with many addresses gets 10 attempts with each one. An IPv6
-  connection counts as one address (its /64).
+  connection counts by its /64, but one person may have many /64s.
 
 That is why the password must be long: with four random words from a list of
 several thousand, even all the 100,000 requests of every day would need
