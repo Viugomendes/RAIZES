@@ -16,11 +16,11 @@
     {% if not central %}
       <p class="notice">
         {% if wanted_central %}
-          {% translate "The central person was not found:" %} <code>{{ wanted_central }}</code>.
+          {% translate "The central person was not found, so everybody is drawn at the same size." %}
         {% else %}
           {% translate "No central person has been chosen, so everybody is drawn at the same size." %}
         {% endif %}
-        {% translate "Write the identifier of a person in RAIZES_CENTRAL_PERSON, in the .env file." %}
+        {% translate "The person who takes care of the site can choose one in the panel, under site settings." %}
       </p>
     {% endif %}
 

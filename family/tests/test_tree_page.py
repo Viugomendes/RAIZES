@@ -298,7 +298,7 @@ class TreePageTests(DemoFamilyTestCase):
     def test_tree_without_a_central_person_is_drawn_with_a_notice(self):
         html = self.client.get("/pt-br/tree/").content.decode()
 
-        self.assertIn("RAIZES_CENTRAL_PERSON", html)
+        self.assert_says_where_to_choose(html)
         self.assertEqual(html.count('class="person'), Person.objects.count())
         self.assertNotIn("central\"", html)
 
@@ -306,8 +306,15 @@ class TreePageTests(DemoFamilyTestCase):
     def test_central_person_that_does_not_exist_gives_a_notice(self):
         html = self.client.get("/pt-br/tree/").content.decode()
 
-        self.assertIn("someone-else-1900", html)
-        self.assertIn("RAIZES_CENTRAL_PERSON", html)
+        self.assertNotIn("someone-else-1900", html)
+        self.assert_says_where_to_choose(html)
+
+    def assert_says_where_to_choose(self, html):
+        # The family reads this page: nothing about files or variables.
+        notice = re.search(r'<p class="notice">.*?</p>', html, re.DOTALL).group(0)
+        self.assertIn("The person who takes care of the site can choose one in the panel, under site settings.", notice)
+        self.assertNotIn(".env", notice)
+        self.assertNotIn("RAIZES_", notice)
 
 
 class SmallTreeTests(TestCase):
