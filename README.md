@@ -46,8 +46,17 @@ in Portuguese and Spanish; this README is in English.
 
 ## Quick start: try the invented family
 
-You need Python 3.12 or newer and Git. In a terminal, inside the project
-folder:
+You need [Python](https://www.python.org/downloads/) 3.12 or newer.
+
+First, get the project folder. On the
+[GitHub page of the project](https://github.com/Viugomendes/RAIZES), choose
+**Code > Download ZIP** and unzip it. If you use Git, run this instead:
+
+```
+git clone https://github.com/Viugomendes/RAIZES.git
+```
+
+Then open a terminal inside that folder and run:
 
 Windows (PowerShell):
 
@@ -59,6 +68,10 @@ python manage.py instalar --demo
 python manage.py load_demo
 python manage.py servir
 ```
+
+If PowerShell refuses to run `Activate.ps1`, run
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and start again from
+that line.
 
 macOS / Linux:
 
@@ -85,8 +98,10 @@ When you are ready for your own family, see
 
 ## Install
 
-You need Python 3.12 or newer and Git. In a terminal, inside the project
-folder, create a virtual environment and install the packages:
+If you already did the [Quick start](#quick-start-try-the-invented-family), go
+straight to `instalar` below. Otherwise, get the project folder as explained
+there. In a terminal inside it, create a virtual environment and install the
+packages:
 
 Windows (PowerShell):
 
@@ -95,9 +110,6 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
-
-If PowerShell refuses to run `Activate.ps1`, run
-`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and try again.
 
 macOS / Linux:
 
@@ -769,7 +781,8 @@ To start the real family after trying the invented one:
   the person leaves the birthdays of the news board. Texts and captions do not
   change: check that they do not tell it. If the site is on Cloudflare, publish
   it again; [the older publications](#changing-the-password-of-the-published-site)
-  still have the date until you delete them.
+  still have the date until you delete them. Restoring a backup made before you
+  ticked it turns it off again: tick it once more.
 - **Union:** choose the two people (or just one, when the other parent is
   unknown) and, in the table below, the children and the kind of bond
   (biological, adoptive or foster). Parents, siblings and grandchildren are
