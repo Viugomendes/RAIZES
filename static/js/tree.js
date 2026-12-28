@@ -65,7 +65,7 @@
     clearTimeout(hintTimer);
     hintTimer = setTimeout(function () {
       hint.classList.remove("visible");
-    }, 2200);
+    }, 4500); // time to read it
   }
 
   // Convert a point of the screen to a point of the drawing.

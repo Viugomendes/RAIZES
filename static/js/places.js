@@ -73,7 +73,7 @@
       clearTimeout(timer);
       timer = setTimeout(function () {
         hint.classList.remove("visible");
-      }, 2200);
+      }, 4500); // time to read it
     }
 
     // One finger scrolls the page on phones (two fingers still zoom and move).

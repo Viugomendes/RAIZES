@@ -1,6 +1,8 @@
 """The page of a person, with its 10 sections, and the other pages of the site."""
 import re
 
+from django.conf import settings
+
 from family.models import ChildLink, Person, Photo, Recipe, Union
 from family.textcheck import all_text_problems
 
@@ -350,6 +352,13 @@ class GalleryContentsTests(PersonPageTestCase):
 
         self.assertIn(photo.caption, gallery)
         self.assertEqual(gallery.count('class="tagged"'), gallery.count('class="photo-link"') - 1)
+
+    def test_names_and_dates_under_the_photos_are_14_pixels_or_more(self):
+        css = (settings.BASE_DIR / "static" / "css" / "site.css").read_text(encoding="utf-8")
+        rule = re.search(r"\.photo-grid \.years,\s*\.tagged \{[^}]*font-size: ([\d.]+)rem", css)
+
+        self.assertIsNotNone(rule)
+        self.assertGreaterEqual(float(rule.group(1)) * 16, 14)
 
     def test_photo_with_someone_unidentified_links_to_who_is_this(self):
         gallery = section(self.page("helena-figueira-1970"), "gallery")

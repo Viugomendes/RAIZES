@@ -92,6 +92,14 @@ test("the zoom buttons have the names of the page, not the English ones of Leafl
   assert.deepEqual({ ...seen.zoom }, { zoomInTitle: "Aproximar", zoomOutTitle: "Afastar" });
 });
 
+test("the hint of the two fingers stays long enough to read it", () => {
+  const { parts, seen } = openMap(FAMILY);
+  parts["family-map"].fire("touchstart", { touches: [{}] });
+
+  assert.equal(seen.delays.length, 1);
+  assert.ok(seen.delays[0] >= 4000 && seen.delays[0] <= 5000);
+});
+
 test("the list has every place in order, with a link to each person", () => {
   const { parts } = openMap(FAMILY);
   const html = parts["map-places-list"].innerHTML;
