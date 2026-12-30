@@ -1179,8 +1179,8 @@ msgstr "RAIZES_PROXY_HEADER está definido; por eso el sitio solo escucha en est
 msgid "Open the site to the devices of the home network (listens on 0.0.0.0)."
 msgstr "Abre el sitio a los dispositivos de la red de la casa (escucha en 0.0.0.0)."
 
-msgid "Saves the data folder and .env into backups/raizes-YYYY-MM-DD-HHMMSS.zip."
-msgstr "Guarda la carpeta de datos y el .env en backups/raizes-AAAA-MM-DD-HHMMSS.zip."
+msgid "Saves the data folder and .env into backups/raizes-real-YYYY-MM-DD-HHMMSS.zip."
+msgstr "Guarda la carpeta de datos y el .env en backups/raizes-real-AAAA-MM-DD-HHMMSS.zip."
 
 msgid "The backup failed (%(error)s). Nothing was saved."
 msgstr "La copia falló (%(error)s). No se guardó nada."
@@ -1854,8 +1854,8 @@ msgstr "No se borró nada."
 msgid "Files erased: %(count)d."
 msgstr "Archivos borrados: %(count)d."
 
-msgid "They will be erased for good. Only the backups you already made will still have them."
-msgstr "Se borrarán para siempre. Solo las copias de seguridad que ya hiciste los seguirán teniendo."
+msgid "They will be erased for good. Only the backups you already made, and the sites you already exported or published, will still have them."
+msgstr "Se borrarán para siempre. Solo las copias de seguridad que ya hiciste, y los sitios que ya exportaste o publicaste, los seguirán teniendo."
 
 msgid "Type %(word)s to erase them: "
 msgstr "Escribe %(word)s para borrarlos: "
@@ -2087,3 +2087,67 @@ msgid "<strong>%(counter)s</strong> recipe"
 msgid_plural "<strong>%(counter)s</strong> recipes"
 msgstr[0] "<strong>%(counter)s</strong> receta"
 msgstr[1] "<strong>%(counter)s</strong> recetas"
+
+msgid "The family that must be saved. If another one is loaded, the command stops."
+msgstr "La familia que hay que guardar. Si está cargada otra, el comando se detiene."
+
+msgid "REAL family"
+msgstr "familia REAL"
+
+msgid "invented family (demo)"
+msgstr "familia inventada (demostración)"
+
+msgid "Saving the %(family)s: %(file)s"
+msgstr "Guardando la %(family)s: %(file)s"
+
+msgid "It has %(count)d person."
+msgid_plural "It has %(count)d people."
+msgstr[0] "Tiene %(count)d persona."
+msgstr[1] "Tiene %(count)d personas."
+
+msgid "The backup is INCOMPLETE: these files of the family are not in the media folder.%(files)s\nEverything else was saved in %(archive)s. Look for them in an older backup, or replace them in the panel, and make another one. Do not delete the older backups yet."
+msgstr "La copia está INCOMPLETA: estos archivos de la familia no están en la carpeta media.%(files)s\nTodo lo demás se guardó en %(archive)s. Búscalos en una copia más antigua, o cámbialos en el panel, y haz otra copia. No borres todavía las copias antiguas."
+
+msgid "The family loaded is “%(loaded)s”, not “%(expected)s”. Nothing was saved. Check RAIZES_DATASET in .env."
+msgstr "La familia cargada es «%(loaded)s», no «%(expected)s». No se guardó nada. Revisa RAIZES_DATASET en .env."
+
+msgid "The invented family is loaded, but there is a real one in %(file)s. Nothing was saved. To save the real one, write RAIZES_DATASET=real in .env and try again. To save the invented one: python manage.py backup --familia demo"
+msgstr "Está cargada la familia inventada, pero hay una real en %(file)s. No se guardó nada. Para guardar la real, escribe RAIZES_DATASET=real en .env e inténtalo de nuevo. Para guardar la inventada: python manage.py backup --familia demo"
+
+msgid "Restore also a backup that lacks photos or recordings of the family."
+msgstr "Restaura también una copia a la que le faltan fotos o grabaciones de la familia."
+
+msgid "The backup lacks these files of the family:%(files)s\nNothing was replaced. Use another backup, or add --aceitar-incompleta at the end to restore it without them."
+msgstr "A la copia le faltan estos archivos de la familia:%(files)s\nNo se reemplazó nada. Usa otra copia, o añade --aceitar-incompleta al final para restaurarla sin ellos."
+
+msgid "Restored without these files of the family:%(files)s"
+msgstr "Restaurada sin estos archivos de la familia:%(files)s"
+
+msgid "The originals of these photos or recordings are missing, so no smaller copy will be erased (it may be all that is left of them):%(files)s"
+msgstr "Faltan los originales de estas fotos o grabaciones, así que no se borrará ninguna copia reducida (puede ser lo único que queda de ellas):%(files)s"
+
+msgid "In %(folder)s: %(count)d copy of a photo or recording no longer used, %(size)s."
+msgid_plural "In %(folder)s: %(count)d copies of photos or recordings no longer used, %(size)s."
+msgstr[0] "En %(folder)s: %(count)d copia de una foto o grabación que ya no se usa, %(size)s."
+msgstr[1] "En %(folder)s: %(count)d copias de fotos o grabaciones que ya no se usan, %(size)s."
+
+msgid "This identifier was of a person who was deleted, and texts may still have links to them. Choose another one, or leave it empty."
+msgstr "Este identificador fue de una persona borrada, y puede haber textos que todavía la enlazan. Elige otro, o déjalo vacío."
+
+msgid "The recipe “%(title)s” already uses %(slug)s. Capital and small letters are not enough to tell two recipes apart."
+msgstr "La receta «%(title)s» ya usa %(slug)s. Las mayúsculas y minúsculas no bastan para distinguir dos recetas."
+
+msgid "The site was not exported: the pages of some recipes would be the same file."
+msgstr "El sitio no se exportó: las páginas de algunas recetas serían el mismo archivo."
+
+msgid "Change the identifier of one of these recipes: %(recipes)s"
+msgstr "Cambia el identificador de una de estas recetas: %(recipes)s"
+
+msgid "The export failed, so do not publish now: the folder may still hold an older site."
+msgstr "La exportación falló, así que no publiques ahora: la carpeta puede tener todavía un sitio más antiguo."
+
+msgid "Family exported: invented family (demo)."
+msgstr "Familia exportada: familia inventada (demostración)."
+
+msgid "Family exported: REAL family."
+msgstr "Familia exportada: familia REAL."

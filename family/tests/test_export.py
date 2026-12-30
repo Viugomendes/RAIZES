@@ -261,6 +261,21 @@ class ExportSafetyTests(ExportTestCase):
 
         self.assertEqual(self.read("pt-br/people/lia-carvalho-1996/index.html"), before)
 
+    def test_two_recipes_that_would_share_a_file_stop_the_export(self):
+        export_site(self.output)
+        before = self.read("es/index.html")
+        # Only from before the panel refused it.
+        Recipe.objects.create(slug="Bolo", title="Bolo de milho")
+        Recipe.objects.create(slug="bolo", title="Bolo de fubá")
+
+        with self.assertRaises(ExportError) as caught:
+            export_site(self.output)
+
+        (problem,) = caught.exception.problems
+        for text in ("Bolo de milho", "Bolo de fubá", "(Bolo)", "(bolo)"):
+            self.assertIn(text, problem)
+        self.assertEqual(self.read("es/index.html"), before)
+
     def test_folder_that_was_not_created_by_the_export_is_never_erased(self):
         self.output.mkdir()
         (self.output / "family-photos.txt").write_text("precious")
@@ -450,6 +465,23 @@ class ExportCommandTests(ExportTestCase):
 
         self.assertIn("[[ninguem-silva-1900]]", str(caught.exception))
         self.assertFalse(self.output.exists())
+
+    def test_a_failed_export_says_that_the_previous_site_is_still_there(self):
+        call_command("export_site", output=str(self.output), stdout=StringIO())
+        Person.objects.filter(identifier="lia-carvalho-1996").update(work="[[ninguem-silva-1900]]")
+
+        with translation.override("en"), self.assertRaises(CommandError) as caught:
+            call_command("export_site", output=str(self.output), stdout=StringIO())
+
+        self.assertIn("do not publish", str(caught.exception))
+
+    def test_command_says_which_family_was_exported(self):
+        output = StringIO()
+
+        with translation.override("en"):
+            call_command("export_site", output=str(self.output), stdout=output)
+
+        self.assertIn("invented family", output.getvalue())
 
     def test_default_export_folder_is_dist(self):
         self.assertEqual(Path(settings.RAIZES_EXPORT_DIR), Path(settings.BASE_DIR) / "dist")

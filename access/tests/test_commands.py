@@ -1,4 +1,5 @@
 """Commands to install, serve, back up and restore (never touching data/ or demo/)."""
+import datetime
 import errno
 import io
 import logging
@@ -17,12 +18,14 @@ from unittest import mock, skipUnless
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
 from django.db import DatabaseError, connections
 from django.db.migrations.loader import MigrationLoader
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import translation
 from django.utils.translation import gettext
+from PIL import Image
 
 from access.management.commands import restaurar
 from access.management.commands.backup import snapshot
@@ -31,6 +34,8 @@ from access.passwords import generate_admin_password
 from access.tests.test_settings import BASE_DIR, ENV_NAMES
 from config.env import get_or_create_secret_key, set_env_values
 from config.files import ATTEMPTS, rename
+from family.demo import make_tone
+from family.images import make_clean_copy, make_variant
 from family.models import Clip, Person, Photo, Recipe
 
 EMAIL = "dona@example.com"
@@ -405,7 +410,7 @@ class BackupTests(TempProject, SimpleTestCase):
             names = zipped.namelist()
         self.assertIn(".env", names)
         self.assertFalse([name for name in names if "cache" in name])
-        self.assertRegex(archive.name, r"^raizes-\d{4}-\d{2}-\d{2}-\d{6}\.zip$")
+        self.assertRegex(archive.name, r"^raizes-real-\d{4}-\d{2}-\d{2}-\d{6}\.zip$")
 
         self.empty_data()
         self.env.unlink()
@@ -710,8 +715,9 @@ class BackupTests(TempProject, SimpleTestCase):
         self.fill()
         scandir = os.scandir
 
-        def refuse_media(folder):
-            if Path(folder).name == "media":
+        def refuse_media(folder="."):
+            # Erasing a temporary folder asks with a number (an open folder), not a path.
+            if not isinstance(folder, int) and Path(folder).name == "media":
                 raise PermissionError(errno.EACCES, "no access", str(folder))
             return scandir(folder)
 
@@ -719,6 +725,126 @@ class BackupTests(TempProject, SimpleTestCase):
             run("backup")
 
         self.assertEqual(list(self.backups.glob("*")), [])
+
+    # ----- A backup that lacks files the family uses -----
+
+    def lose_a_photo(self):
+        """A family with four files in the database; one photo is not on the disk."""
+        self.fill_with_the_real_tables()
+        with closing(sqlite3.connect(self.data / "raizes.sqlite3")) as database:
+            database.execute(
+                "insert into family_photo (id, image, date, caption, has_unidentified_people, created_at)"
+                " values (7, 'photos/praia.jpg', '', '', 0, '2026-01-01'),"
+                " (8, 'photos/festa.jpg', '', '', 0, '2026-01-01')"
+            )
+            database.execute(
+                "insert into family_clip (id, file, caption, date, created_at)"
+                " values (3, 'clips/avo.mp3', '', '', '2026-01-01')"
+            )
+            database.commit()
+        for name in ("photos/festa.jpg", "clips/avo.mp3"):
+            path = self.data / "media" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"content")
+
+    def incomplete_backup(self):
+        with translation.override("en"), self.assertRaises(CommandError) as caught:
+            run("backup")
+        (archive,) = self.backups.glob("*.zip")
+        return archive, str(caught.exception)
+
+    def test_a_backup_without_a_photo_in_use_is_kept_but_is_not_a_success(self):
+        self.lose_a_photo()
+
+        archive, message = self.incomplete_backup()
+
+        self.assertRegex(archive.name, r"^raizes-real-incompleta-\d{4}-")
+        self.assertIn(archive.name, message)
+        self.assertIn("photos/praia.jpg", message)
+        self.assertIn("photo 7", message)
+        self.assertNotIn("festa.jpg", message)
+        with zipfile.ZipFile(archive) as zipped:
+            self.assertIn("data/media/photos/festa.jpg", zipped.namelist())
+
+    def test_a_backup_without_a_recording_in_use_names_it(self):
+        self.lose_a_photo()
+        (self.data / "media" / "clips" / "avo.mp3").unlink()
+
+        _archive, message = self.incomplete_backup()
+
+        self.assertIn("audio or video clip 3: clips/avo.mp3", message)
+
+    def test_an_incomplete_backup_is_only_restored_when_asked(self):
+        self.lose_a_photo()
+        archive, _message = self.incomplete_backup()
+        # The copy here is the good one: it has the photo.
+        (self.data / "media" / "photos" / "praia.jpg").write_bytes(b"found again")
+        before = self.contents()
+
+        with self.assertRaisesRegex(CommandError, "photos/praia.jpg"):
+            run("restaurar", str(archive))
+
+        self.assertEqual(self.contents(), before)
+        self.assertEqual(list(self.backups.iterdir()), [archive])
+
+        output = run("restaurar", str(archive), "--aceitar-incompleta")
+
+        self.assertIn("photos/praia.jpg", output)
+        self.assertFalse((self.data / "media" / "photos" / "praia.jpg").exists())
+        self.assertTrue((self.data / "media" / "photos" / "festa.jpg").exists())
+
+    def test_what_is_here_can_be_incomplete_when_a_good_backup_is_restored(self):
+        self.lose_a_photo()
+        photo = self.data / "media" / "photos" / "praia.jpg"
+        photo.write_bytes(b"content")
+        archive = self.make_backup()
+        photo.unlink()
+
+        run("restaurar", str(archive))
+
+        self.assertEqual(photo.read_bytes(), b"content")
+        (safety,) = self.backups.glob("antes-de-restaurar-*.zip")
+        self.assertIn("incompleta", safety.name)
+
+    # ----- Which family is saved -----
+
+    def test_the_backup_says_which_family_it_saves(self):
+        self.fill_with_the_real_tables()
+        with translation.override("en"):
+            output = run("backup")
+
+        self.assertIn("REAL", output)
+        self.assertIn("raizes.sqlite3", output)
+        self.assertIn("0 people", output)
+
+    def test_a_job_that_expects_another_family_stops(self):
+        self.fill()
+
+        with self.assertRaisesRegex(CommandError, "RAIZES_DATASET"):
+            run("backup", "--familia", "demo")
+
+        self.assertFalse(self.backups.exists())
+        run("backup", "--familia", "real")
+        self.assertEqual(len(list(self.backups.glob("raizes-real-*.zip"))), 1)
+
+    def test_the_invented_family_is_not_saved_by_mistake_in_place_of_the_real_one(self):
+        self.fill()
+        demo = self.root / "demo"
+        demo.mkdir()
+        shutil.copy(self.data / "raizes.sqlite3", demo / "demo.sqlite3")
+        with override_settings(DATA_DIR=demo, DATABASE_FILE=demo / "demo.sqlite3"):
+            with self.assertRaisesRegex(CommandError, "RAIZES_DATASET=real"):
+                run("backup")
+            self.assertFalse(self.backups.exists())
+
+            run("backup", "--familia", "demo")
+            shutil.rmtree(self.data)
+            self.assertEqual(len(list(self.backups.glob("raizes-demo-*.zip"))), 1)
+            with mock.patch("access.management.commands.backup.datetime") as clock:
+                clock.datetime.now.return_value = datetime.datetime(2030, 1, 1)
+                run("backup")
+
+        self.assertEqual(len(list(self.backups.glob("raizes-demo-*.zip"))), 2)
 
     def test_the_backup_env_wins_over_the_one_of_this_computer(self):
         self.fill()
@@ -1171,7 +1297,8 @@ class CleanUpTests(TempProject, TestCase):
     def setUp(self):
         super().setUp()
         self.media = self.data / "media"
-        override = override_settings(MEDIA_ROOT=self.media)
+        self.cache = self.data / "cache"
+        override = override_settings(MEDIA_ROOT=self.media, RAIZES_CACHE_DIR=self.cache)
         override.enable()
         self.addCleanup(override.disable)
         # One file for each field that holds files, all of them in use.
@@ -1238,7 +1365,7 @@ class CleanUpTests(TempProject, TestCase):
         (self.media / "photos" / "a\u0303o.jpg").write_bytes(b"x")
         Photo.objects.create(image="photos/\xe3o.jpg")
 
-        self.assertNotIn("o.jpg\n", run("limpar").replace("bolo.jpg", ""))
+        self.assertNotIn("o.jpg (", run("limpar").replace("bolo.jpg", ""))
 
     def junction(self, link, target):
         """A Windows folder that is really another one (needs no permission)."""
@@ -1317,6 +1444,65 @@ class CleanUpTests(TempProject, TestCase):
             run("limpar", apagar=True)
 
         self.assertEqual(self.files(), {*self.used, "photos/apagada.jpg"})
+
+    # ----- The smaller copies in the cache folder -----
+
+    def make_copies(self):
+        """A real photo and a real recording, in use, with their copies made."""
+        image = io.BytesIO()
+        Image.new("RGB", (600, 400), "green").save(image, "PNG")
+        photo = Photo.objects.create(image=SimpleUploadedFile("copia.png", image.getvalue()))
+        clip = Clip.objects.create(file=SimpleUploadedFile("copia.wav", make_tone(0.1)))
+        return photo, clip, make_variant(photo.image.name, 480), make_clean_copy(clip.file.name)
+
+    def test_the_copies_of_a_deleted_photo_or_recording_are_erased_too(self):
+        photo, clip, small, clean = self.make_copies()
+        photo.delete()
+        clip.delete()
+
+        listed = run("limpar")
+
+        self.assertTrue(small.is_file() and clean.is_file())
+        self.assertIn(str(self.cache), listed)
+        with self.answer("apagar"):
+            run("limpar", apagar=True)
+        self.assertFalse(small.exists() or clean.exists())
+        self.assertEqual(self.files(), set(self.used))
+
+    def test_copies_left_by_an_older_cleaning_are_erased(self):
+        photo, _clip, small, clean = self.make_copies()
+        Path(photo.image.path).unlink()
+        photo.delete()
+        for name in self.unused:
+            (self.media / name).unlink()
+
+        with self.answer("apagar"):
+            run("limpar", apagar=True)
+
+        self.assertFalse(small.exists())
+        self.assertTrue(clean.is_file())
+
+    def test_the_copies_in_use_and_foreign_files_stay(self):
+        _photo, _clip, small, clean = self.make_copies()
+        foreign = self.cache / "480" / "notes.txt"
+        foreign.write_text("mine", "utf-8")
+
+        with self.answer("apagar"):
+            run("limpar", apagar=True)
+
+        self.assertTrue(small.is_file() and clean.is_file() and foreign.is_file())
+
+    def test_with_an_original_missing_no_copy_is_erased(self):
+        # The copy may be all that is left of that photo.
+        photo, clip, small, clean = self.make_copies()
+        Path(photo.image.path).unlink()
+        clip.delete()
+
+        with self.answer("apagar"):
+            output = run("limpar", apagar=True)
+
+        self.assertTrue(small.is_file() and clean.is_file())
+        self.assertIn(photo.image.name, output)
 
     def test_with_nothing_to_erase_it_asks_nothing(self):
         for name in self.unused:

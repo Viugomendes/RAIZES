@@ -39,10 +39,17 @@ A few details:
 - `backup` makes one `.zip` with the whole family and the passwords of `.env`,
   and shows where it is. Anyone who has the file can read it: keep it in a
   private place, on another disk if you can. The site may stay open meanwhile.
+  It first says which family it saves, the real or the invented one, and the
+  name of the file says it too (`raizes-real-...`). For a task that runs alone, add
+  `--familia real`: it stops if the invented one is loaded.
+- If a photo or recording of the family is not in the `media/` folder, `backup`
+  ends with an error and lists what is missing. The rest is saved in a file with
+  `incompleta` in its name. Keep the older backups until you find what is missing.
 - `restaurar` puts a copy back. Stop `servir` first (`Ctrl+C`). Everything
   becomes as it was in the copy, so a photo added later is no longer there. What
   you had before is saved first, in `backups/antes-de-restaurar-....zip`. If
-  something fails, everything goes back to how it was.
+  something fails, everything goes back to how it was. A copy that lacks a photo
+  or recording is refused; to restore it without them, add `--aceitar-incompleta`.
 - After `restaurar`, invitations that were not used yet no longer work: invite
   again. The accounts, the devices and the family password are the ones of the
   copy: an account you suspended or a phone you disconnected after it is active
@@ -50,8 +57,9 @@ A few details:
   disconnect every phone and computer, add `--desconectar` at the end of the
   command.
 - `limpar` only shows a list. `python manage.py limpar --apagar` asks you to
-  type a word and then erases those files for good; the backups you already
-  made still have them.
+  type a word and then erases those files for good, with their smaller copies in
+  `cache/`. The backups you already made, and the sites you already exported or
+  published, still have them.
 - `load_demo` erases and recreates the invented family's data. It prints its
   view password: the one in `RAIZES_DEMO_PASSWORD` in `.env`, or a new one
   every time. It refuses to run with the real family.
@@ -67,7 +75,7 @@ Press `Ctrl+C` in the terminal to stop the server.
 After `export_site`, double-click `dist/index.html`: the site works straight
 from the disk. If some text links to a person who does not exist, the export
 stops and lists what needs fixing. If an export fails, the previous site stays
-as it was.
+in `dist/`: do not publish it by mistake.
 
 Opened from the disk, the map images may not show (OpenStreetMap refuses
 requests that do not come from a website address). With `servir` and on a
