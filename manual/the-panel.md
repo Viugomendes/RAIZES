@@ -38,7 +38,9 @@ Safety, in short:
 
 - **Person:** only the name is required. The identifier
   (`name-surname-year`, for example `lia-carvalho-1996`) is created by itself
-  and never changes. Dates take `14/03/1962` or just `1962`. A birth or a death
+  and never changes. If you delete a person, nobody else receives that
+  identifier: the texts that mention them cannot start to speak of another
+  person. Dates take `14/03/1962` or just `1962`. A birth or a death
   in the future is refused; an unlikely date (a father younger than his child,
   say) is saved, with a warning.
 - **A person who prefers not to show their birthday:** tick "show only the year

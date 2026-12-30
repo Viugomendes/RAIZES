@@ -39,12 +39,23 @@ the project folder.
    then see an error page until midnight UTC, and never the family
    ([Cloudflare's explanation](https://developers.cloudflare.com/pages/functions/routing/#fail-open--closed)).
 
-**Every time you want to publish** (the first time too):
+## Publishing
+
+Every time you want to publish (the first time too), on Windows (PowerShell):
 
 ```
-python manage.py export_site
-npx wrangler pages deploy
+python manage.py export_site; if ($?) { npx wrangler pages deploy }
 ```
+
+On macOS or Linux:
+
+```
+python manage.py export_site && npx wrangler pages deploy
+```
+
+Written like this, in one line, nothing is published when the export fails. On
+two lines, a failed export would be followed by publishing the **previous** site,
+perhaps with something you had just removed.
 
 The last command shows the address of the site. Open it: you must see a page
 that asks for the password, and the family only after typing it.
@@ -85,9 +96,9 @@ The password page is in [functions/_middleware.js](../functions/_middleware.js).
 
    ```
    npx wrangler pages secret put SITE_PASSWORD
-   python manage.py export_site
-   npx wrangler pages deploy
    ```
+
+   Then export and publish with the line for your system, [above](#publishing).
 
    Everyone has to type the new password.
 

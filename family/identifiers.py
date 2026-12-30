@@ -3,6 +3,7 @@
 It is the address of the person's page and the name used in [[links]], so it
 never changes after it is created.
 """
+import hashlib
 import re
 import unicodedata
 from collections.abc import Callable
@@ -18,6 +19,11 @@ _PARTICLES = {"da", "de", "do", "das", "dos", "del", "la", "las", "los", "e", "y
 def is_valid_identifier(identifier: str) -> bool:
     """Lowercase letters and digits, in groups separated by single hyphens."""
     return bool(_IDENTIFIER.match(identifier or ""))
+
+
+def digest_of(identifier: str) -> str:
+    """What is kept of the identifier of a deleted person: not the name in it."""
+    return hashlib.sha256(identifier.encode()).hexdigest()
 
 
 def _plain_words(text: str) -> list[str]:

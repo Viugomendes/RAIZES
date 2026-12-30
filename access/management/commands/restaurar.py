@@ -22,12 +22,19 @@ from django.db.migrations.loader import MigrationLoader
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from access.management.commands.backup import LEFT_OUT, check_database, make_backup
+from access.management.commands.backup import (
+    FOLDERS as FAMILIES,
+    LEFT_OUT,
+    check_database,
+    listed,
+    make_backup,
+    missing_files,
+)
 from config.env import owner_only
 from config.files import remove_folder, swap
 
 # The data folders a backup can hold, and the database inside each one.
-FOLDERS = {"data": "raizes.sqlite3", "demo": "demo.sqlite3"}
+FOLDERS = dict(FAMILIES.values())
 # The name Django gives to the database of the backup while it is being prepared.
 ALIAS = "being_restored"
 
@@ -78,6 +85,11 @@ class Command(BaseCommand):
             action="store_true",
             help=_("Also disconnect every device, of relatives and of visitors."),
         )
+        parser.add_argument(
+            "--aceitar-incompleta",
+            action="store_true",
+            help=_("Restore also a backup that lacks photos or recordings of the family."),
+        )
 
     def unsafe(self, name):
         return CommandError(_("Unsafe path inside the backup: %(name)s") % {"name": name})
@@ -117,7 +129,7 @@ class Command(BaseCommand):
             if not entries:
                 raise CommandError(_("The backup is empty."))
             disconnect = options["desconectar"]
-            has_database = self.restore(zipped, entries, disconnect)
+            has_database = self.restore(zipped, entries, disconnect, options["aceitar_incompleta"])
         self.stdout.write(self.style.SUCCESS(_("Backup restored.")))
         self.stdout.write(_("Start the site again (servir), so it reads the restored .env."))
         if has_database:
@@ -143,7 +155,7 @@ class Command(BaseCommand):
                 )
             )
 
-    def restore(self, zipped, entries, disconnect):
+    def restore(self, zipped, entries, disconnect, accept_incomplete):
         """Prepare everything in a folder apart, and only then swap it with what is here.
 
         True when the backup has a database: accounts, devices and the family password.
@@ -164,6 +176,7 @@ class Command(BaseCommand):
                 self.prepare_database(database)
                 # After the update: an older database gets these tables from it.
                 self.close_invitations(database, disconnect)
+                self.check_files(database, accept_incomplete)
             self.save_what_is_there(names)
             self.put_in_place(new, old)
             remove_folder(old)
@@ -236,6 +249,29 @@ class Command(BaseCommand):
                 % {"error": error}
             )
 
+    def check_files(self, database, accept_incomplete):
+        """Refuse a backup that lacks a photo the family uses, unless that was accepted."""
+        try:
+            missing = missing_files(database, database.parent / "media")
+        except sqlite3.Error as error:
+            raise CommandError(
+                _("The database of the backup cannot be used (%(error)s). Nothing was replaced.")
+                % {"error": error}
+            )
+        if not missing:
+            return
+        if not accept_incomplete:
+            raise CommandError(
+                _(
+                    "The backup lacks these files of the family:%(files)s\nNothing was replaced. Use "
+                    "another backup, or add --aceitar-incompleta at the end to restore it without them."
+                )
+                % {"files": listed(missing)}
+            )
+        self.stdout.write(
+            _("Restored without these files of the family:%(files)s") % {"files": listed(missing)}
+        )
+
     def close_invitations(self, database, disconnect):
         try:
             close_invitations(database, disconnect)
@@ -280,7 +316,7 @@ class Command(BaseCommand):
         for name in names or [settings.DATA_DIR.name]:
             folder = project / name
             if settings.ENV_FILE.is_file() or (folder.is_dir() and any(folder.iterdir())):
-                saved = make_backup("antes-de-restaurar", folder, folder / FOLDERS[name], self.say_damaged)
+                saved, _missing = make_backup("antes-de-restaurar", folder, folder / FOLDERS[name], self.say_damaged)
                 self.stdout.write(
                     _("What was there before was saved first in %(file)s.") % {"file": saved}
                 )

@@ -173,11 +173,13 @@ pointing to it. Caddy takes care of `https://` by itself.
 5. A backup every day at 3 a.m.: run `crontab -e` as `raizes` and add
 
    ```
-   0 3 * * * cd /home/raizes/Raizes && .venv/bin/python manage.py backup
+   0 3 * * * cd /home/raizes/Raizes && .venv/bin/python manage.py backup --familia real
    ```
 
-   The copies go to `backups/`. Now and then, download one to your computer
-   and delete the old ones.
+   With `--familia real` it stops, instead of saving the invented family, if
+   `.env` is wrong. The copies go to `backups/`. One with `incompleta` in its name
+   lacks a photo or recording: run the command by hand to see which. Now and
+   then, download one to your computer and delete the old ones.
 
 With `RAIZES_PUBLIC_URL=https://...` and `RAIZES_PROXY_HEADER` set (both
 options above ask for both), the site turns on HTTPS-only cookies and tells

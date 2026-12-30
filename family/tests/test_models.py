@@ -1,10 +1,11 @@
 """The data models and their validations."""
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import ProtectedError
 from django.test import TestCase
 from django.utils import translation
 
-from family.models import ChildLink, Person, Place, Union
+from family.models import ChildLink, Person, Place, Recipe, RetiredIdentifier, Union
 
 
 def make_person(given_name="Álvaro", surname="Figueira Nogueira", **fields) -> Person:
@@ -66,6 +67,45 @@ class PersonIdentifierTests(TestCase):
             make_person(identifier="alvaro-figueira-1962")
 
         self.assertIn("identifier", caught.exception.message_dict)
+
+    def test_the_identifier_of_a_deleted_person_is_never_given_to_another(self):
+        # The stories that mention the first one would silently name the second.
+        make_person("Ana Lúcia", "Silva Lima", birth_date="1980").delete()
+
+        second = make_person("Ana Maria", "Silva Castro", birth_date="1980")
+
+        self.assertEqual(second.identifier, "ana-silva-1980-2")
+
+    def test_deleting_several_people_at_once_reserves_every_identifier(self):
+        make_person("Ana", "Silva", birth_date="1980")
+        make_person("Rui", "Silva", birth_date="1981")
+        Person.objects.all().delete()
+
+        self.assertEqual(make_person("Ana", "Silva", birth_date="1980").identifier, "ana-silva-1980-2")
+        self.assertEqual(make_person("Rui", "Silva", birth_date="1981").identifier, "rui-silva-1981-2")
+
+    def test_the_identifier_of_a_deleted_person_cannot_be_typed(self):
+        make_person(identifier="ana-silva-1980").delete()
+
+        with self.assertRaises(ValidationError) as caught:
+            make_person(identifier="ana-silva-1980")
+        self.assertIn("identifier", caught.exception.message_dict)
+        with self.assertRaises(ValueError):
+            Person(given_name="Ana", identifier="ana-silva-1980").save()
+
+    def test_a_deletion_that_is_undone_reserves_nothing(self):
+        person = make_person(identifier="ana-silva-1980")
+        with self.assertRaises(RuntimeError), transaction.atomic():
+            person.delete()
+            raise RuntimeError
+
+        Person.objects.get(identifier="ana-silva-1980").full_clean()
+        self.assertFalse(RetiredIdentifier.objects.exists())
+
+    def test_the_name_of_a_deleted_person_is_not_kept(self):
+        make_person(identifier="ana-silva-1980").delete()
+
+        self.assertNotIn("ana", RetiredIdentifier.objects.get().digest)
 
     def test_identifier_does_not_change_when_name_or_date_is_corrected(self):
         person = make_person(birth_date="1962")
@@ -334,3 +374,21 @@ class ChildLinkTests(TestCase):
 
         self.assertEqual(ChildLink.objects.count(), 0)
         self.assertTrue(Person.objects.filter(pk=self.pedro.pk).exists())
+
+
+class RecipeTests(TestCase):
+    def test_an_identifier_that_differs_only_in_capitals_is_rejected(self):
+        # On Windows and macOS both pages would be the same file.
+        Recipe.objects.create(slug="bolo", title="Bolo da avó")
+
+        with self.assertRaises(ValidationError) as caught:
+            Recipe(slug="Bolo", title="Bolo de milho").full_clean()
+
+        self.assertEqual(list(caught.exception.message_dict), ["slug"])
+        self.assertIn("Bolo da avó", str(caught.exception))
+
+    def test_a_recipe_can_be_saved_again(self):
+        recipe = Recipe.objects.create(slug="Bolo", title="Bolo")
+
+        recipe.slug = "bolo"
+        recipe.full_clean()

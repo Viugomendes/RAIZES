@@ -18,7 +18,7 @@ from django.db import transaction
 from access.models import Member
 
 from . import demo_art
-from .models import ChildLink, Clip, Person, Photo, Place, Recipe, Union
+from .models import ChildLink, Clip, Person, Photo, Place, Recipe, RetiredIdentifier, Union
 
 DEMO_FILE = Path(settings.BASE_DIR) / "demo" / "family.toml"
 
@@ -67,6 +67,7 @@ def _delete_family_data() -> None:
     Clip.objects.all().delete()
     Member.objects.all().delete()  # it protects its person
     Person.objects.all().delete()
+    RetiredIdentifier.objects.all().delete()  # the invented family comes back the same
     Place.objects.all().delete()
 
 

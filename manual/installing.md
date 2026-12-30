@@ -56,9 +56,10 @@ To bring a family that already exists on another computer, do not run
 
 ## Updating an older installation
 
-Before bringing in new code, make a backup (`python manage.py backup`). If
-the real family is in `data/`, check that `.env` has `RAIZES_DATASET=real`
-(installations from before `instalar` may not have it).
+If the real family is in `data/`, first check that `.env` has `RAIZES_DATASET=real`
+(installations from before `instalar` may not have it). Then, before bringing in new
+code, make a backup: `python manage.py backup --familia real`. It stops if the family
+loaded is not the real one.
 
 **If you downloaded the ZIP,** download it again and unzip it into a new folder. There,
 install the packages as [above](#installing-and-updating), and bring the family from the

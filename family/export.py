@@ -28,7 +28,7 @@ from django_distill.utils import get_langs
 from access.middleware import exporting
 from config.files import rename, swap
 
-from .models import Clip
+from .models import Clip, Recipe
 from .images import URL_PREFIX, VariantError, make_clean_copy, make_variant, media_fields, parse_variant_path
 from .site_data import update_history
 from .textcheck import all_text_problems
@@ -95,6 +95,13 @@ def export_site(output_dir: Path | str | None = None) -> ExportReport:
             problems,
         )
 
+    problems = _shared_files()
+    if problems:
+        raise ExportError(
+            _("The site was not exported: the pages of some recipes would be the same file."),
+            problems,
+        )
+
     try:
         _start_folder(new)
         pages = _write_site(new)
@@ -116,6 +123,19 @@ def export_site(output_dir: Path | str | None = None) -> ExportReport:
         files=len(files),
         size=sum(path.stat().st_size for path in files),
     )
+
+
+def _shared_files() -> list[str]:
+    """Recipes whose addresses differ only in capitals: on Windows and macOS their
+    pages are the same file. (The identifiers of people have no capitals.)"""
+    recipes: dict[str, list[str]] = {}
+    for slug, title in Recipe.objects.order_by("pk").values_list("slug", "title"):
+        recipes.setdefault(slug.lower(), []).append(f"“{title}” ({slug})")
+    return [
+        _("Change the identifier of one of these recipes: %(recipes)s") % {"recipes": ", ".join(same)}
+        for same in recipes.values()
+        if len(same) > 1
+    ]
 
 
 def _write_site(output_dir: Path) -> int:

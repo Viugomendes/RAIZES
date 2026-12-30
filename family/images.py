@@ -32,6 +32,7 @@ WIDTHS = (TREE, AVATAR, THUMB, LARGE)
 URL_PREFIX = "v"  # /media/v/<width>/<original name>.jpg
 QUALITY = 82
 CACHE_VERSION = 2  # 2: JPEG comments are removed too
+CLEAN_FOLDER = "clips"  # of the cache, beside one folder for each width
 RECORDING_VERSION = 3  # raised whenever a copy could come out different
 
 
@@ -85,6 +86,26 @@ def _key(version: int, name: str, original: Path) -> str:
     ).hexdigest()[:20]
 
 
+def _variant_file(name: str, original: Path, width: int) -> Path:
+    return Path(f"{width}") / f"{_key(CACHE_VERSION, name, original)}.jpg"
+
+
+def _clean_file(name: str, original: Path) -> Path:
+    return Path(CLEAN_FOLDER) / f"{_key(RECORDING_VERSION, name, original)}{original.suffix.lower()}"
+
+
+def copies_of(name: str) -> set[Path]:
+    """Every copy of this file that may be in the cache folder, relative to it.
+
+    Empty when the original is missing: the copies are named after it.
+    """
+    try:
+        original = _original(name)
+    except VariantError:
+        return set()
+    return {_clean_file(name, original), *(_variant_file(name, original, width) for width in WIDTHS)}
+
+
 def _put_in_cache(cached: Path, write) -> None:
     """Write a copy with `write(temporary_path)` and give it its final name.
 
@@ -112,7 +133,7 @@ def make_variant(name: str, width: int) -> Path:
     if width not in WIDTHS:
         raise VariantError(f"unknown width: {width}")
     original = _original(name)
-    cached = Path(settings.RAIZES_CACHE_DIR) / f"{width}" / f"{_key(CACHE_VERSION, name, original)}.jpg"
+    cached = Path(settings.RAIZES_CACHE_DIR) / _variant_file(name, original, width)
     if cached.is_file():
         return cached
 
@@ -146,8 +167,7 @@ def make_clean_copy(name: str) -> Path:
     """Make (or reuse) the copy of a recording without its hidden data."""
     original = _original(name)
     extension = original.suffix.lower()
-    key = _key(RECORDING_VERSION, name, original)
-    cached = Path(settings.RAIZES_CACHE_DIR) / "clips" / f"{key}{extension}"
+    cached = Path(settings.RAIZES_CACHE_DIR) / _clean_file(name, original)
     if cached.is_file():
         return cached
     try:

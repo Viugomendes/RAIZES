@@ -21,4 +21,4 @@
   computer or, if you rent one, your server.
 - **When you delete or replace** a photo or recording, it leaves the site but
   its file stays in `media/` and goes into every backup. The command `limpar`
-  (see [Everyday commands](everyday.md)) shows and erases those files.
+  (see [Everyday commands](everyday.md)) shows and erases those files, and their smaller copies.

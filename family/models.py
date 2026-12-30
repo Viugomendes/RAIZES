@@ -12,13 +12,15 @@ from django.core.validators import (
     MinValueValidator,
 )
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from .dates import PartialDate
 from .fields import PartialDateField, parse_stored_date
-from .identifiers import MAX_LENGTH, is_valid_identifier, suggest_identifier
+from .identifiers import MAX_LENGTH, digest_of, is_valid_identifier, suggest_identifier
 from .recordings import RecordingError, clean_recording
 from .youtube import extract_video_id
 
@@ -333,7 +335,8 @@ class Person(models.Model):
             self.given_name,
             self.surname,
             self.birth_year,
-            lambda candidate: Person.objects.filter(identifier=candidate).exists(),
+            lambda candidate: Person.objects.filter(identifier=candidate).exists()
+            or RetiredIdentifier.has(candidate),
         )
 
     def clean(self):
@@ -363,6 +366,11 @@ class Person(models.Model):
                 "Use only lowercase letters without accents, digits and hyphens, "
                 "for example: alvaro-figueira-1962."
             )
+        elif stored is None and RetiredIdentifier.has(self.identifier):
+            errors["identifier"] = _(
+                "This identifier was of a person who was deleted, and texts may still "
+                "have links to them. Choose another one, or leave it empty."
+            )
 
         if self.death_date:
             self.deceased = True
@@ -382,9 +390,37 @@ class Person(models.Model):
             )
         if not self.identifier:
             self.identifier = self._new_identifier()
+        elif stored is None and RetiredIdentifier.has(self.identifier):
+            raise ValueError(f"The identifier {self.identifier!r} was of a person who was deleted.")
         if self.death_date:
             self.deceased = True
         super().save(*args, **kwargs)
+
+
+class RetiredIdentifier(models.Model):
+    """The identifier of a deleted person, which nobody else can receive.
+
+    The stories and the history of publications keep it: given to another person,
+    they would silently speak of somebody else.
+    """
+
+    digest = models.CharField(max_length=64, unique=True)
+
+    class Meta:
+        default_permissions = ()  # not in the panel, nor in its roles
+
+    def __str__(self):
+        return self.digest
+
+    @classmethod
+    def has(cls, identifier: str) -> bool:
+        return cls.objects.filter(digest=digest_of(identifier)).exists()
+
+
+@receiver(post_delete, sender=Person)
+def retire_identifier(instance, using, **kwargs):
+    """In the same transaction as the deletion, also when several are deleted at once."""
+    RetiredIdentifier.objects.using(using).get_or_create(digest=digest_of(instance.identifier))
 
 
 class Union(models.Model):
@@ -763,3 +799,19 @@ class Recipe(models.Model):
 
     def __str__(self):
         return self.title
+
+    def clean(self):
+        # On Windows and macOS "Bolo" and "bolo" are the same folder: one page
+        # of the exported site would take the place of the other.
+        same = Recipe.objects.filter(slug__iexact=self.slug).exclude(pk=self.pk)
+        other = same.exclude(slug=self.slug).first()  # the very same one: `unique` says so
+        if other:
+            raise ValidationError(
+                {
+                    "slug": _(
+                        "The recipe “%(title)s” already uses %(slug)s. Capital and small "
+                        "letters are not enough to tell two recipes apart."
+                    )
+                    % {"title": other.title, "slug": other.slug}
+                }
+            )
